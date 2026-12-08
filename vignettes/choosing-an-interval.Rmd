@@ -1,0 +1,380 @@
+---
+title: "Choosing an interval"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Choosing an interval}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+`reintervals` computes four interval types for a linear mixed model and picks
+the computational engine automatically from the fitted model. This vignette
+lists, for each model structure, the intervals available, the default method,
+and the known limitations.
+
+```{r setup, message = FALSE}
+library(reintervals)
+library(lme4)
+```
+
+```{r evidence, include = FALSE}
+## class words and unit counts are read from the package's evidence table
+ev <- utils::getFromNamespace(".validation_evidence", "reintervals")
+cw <- utils::getFromNamespace(".class_word", "reintervals")
+cls <- function(o, v) ev$classes$class[ev$classes$option == o & ev$classes$value == v]
+units <- function(o, v) ev$classes$evidence[ev$classes$option == o & ev$classes$value == v]
+tested <- function(o, v) ev$classes$tested[ev$classes$option == o & ev$classes$value == v]
+```
+
+## The four intervals
+
+| Verb | Answers |
+|---|---|
+| `ci_lmm()` | Confidence interval for the mean. |
+| `pi_lmm()` | Prediction interval for a single future observation. |
+| `ti_lmm()` | Tolerance interval covering a proportion `P` of the population. |
+| `new_group_mean_lmm()` | Interval for the mean of one new, as-yet-unobserved group (CInew / new-batch-mean). |
+
+## The engines
+
+| Engine (`method`) | Used for | Reference |
+|---|---|---|
+| `ems-mls` | Random-intercept designs and the balanced fixed-slope design (expected-mean-square / observed-information MLS); the new-group-mean interval on nested, crossed, and one-way-with-covariates designs. | Francq, Lin & Hoyer (2019), extended by the package to unbalanced, covariate and fixed-slope designs; the new-group-mean interval is a package construction |
+| `anova-mls` | Single-observation / unbalanced fixed-slope (stability) tolerance intervals, and the intercept-only one-way tolerance interval without a covariate (unweighted group-mean ANOVA); the new-group-mean interval on the fixed-slope design with one grouping factor and on the intercept-only one-way design. | Montes, Burdick & Leblond (2019); Hoffman & Kringle (2005); the new-group-mean interval is a package construction around their center |
+| `reml` | Random-slope confidence and prediction intervals (REML-based t-intervals), and the `slope_ngm_method = "reml"` / `"broad-inference"` new-group-mean intervals. | Francq, Lin & Hoyer (2019), extended by the package to random slopes: `K - 1` df for the CI (package rule); a Satterthwaite df on the REML observed-information covariance for the PI |
+| `fv-anova` | Random-slope new-group-mean interval (the default) and the `slope_pi_method = "fv-anova"` prediction interval: per-lot OLS fitted values at `t0`, lot-mean ANOVA. | Package-original (see `?lmm_interval_control`) |
+| `gpq` | Every random-slope tolerance interval: both targets (future observation, batch mean), two- and one-sided, singular fits included (generalized pivotal quantity, Monte-Carlo; default `M = 20000`). | Oliva-Aviles & Hauser (2025) |
+
+Until 0.2.0, random-slope tolerance intervals defaulted to a REML closed-form
+MLS interval (`method = "reml-mls"`). It was removed in 1.0.0 in favor of
+the GPQ engine; `method = "reml-mls"`
+now signals an error of class `reintervals_error_defunct`. The random-slope CI,
+PI, which were tagged `"reml-mls"` too, are now tagged `"reml"`, and the default
+new-group-mean interval is `"fv-anova"`. The 1.0.0 defaults change some of
+their numbers (`NEWS.md`; `vignette("validation-summary")`).
+
+`method =` can override the automatic choice within the engines that are
+valid for the model (see *Choosing the method by hand*).
+
+## Which interval for which model
+
+Rows are model structures. `ems`, `anova`, `reml`, `fv-anova` and `gpq` are
+the engine tags, and the superscript letters refer to the notes below the
+table. CI_new (`new_group_mean_lmm()`)
+targets the true mean of a new innermost cell: a new group (one-way), a new
+B-within-A cell (nested), a new (a, b) cell (crossed), or a new lot at `t0`
+(fixed and random slope) ^h^.
+
+| Model / situation | CI | PI | TI | CI_new |
+|---|---|---|---|---|
+| Random intercept, one-way, intercept only (`y ~ 1 + (1 | g)`; balanced or unbalanced) | `ems` | `ems` | `anova` ^g^ | `anova` ^h^ |
+| Random intercept, one-way with one covariate (between- or within-group; balanced or unbalanced) | `ems` | `ems` | `ems` | `ems` ^h^ |
+| Random intercept, nested (balanced or unbalanced; intercept only or one within-group covariate) | `ems` | `ems` | `ems` | `ems` |
+| Random intercept, crossed with interaction (balanced/unbalanced; >2 VCs; with one within-group covariate: balanced) | `ems` | `ems` | `ems` | `ems` |
+| Random intercept, crossed without interaction | `ems` ^i^ | `ems` ^i^ | error ^a^ | error ^a^ |
+| Random intercept, three grouping factors other than crossed with interaction (off-catalog; e.g. three-level nesting) | `ems` ^i^ | `ems` ^i^ | error ^a^ | error ^a^ |
+| Random intercept, ≥4 grouping factors (off-catalog) | `ems` ^i^ | `ems` ^i^ | error ^a^ | error ^a^ |
+| Random intercept + fixed slope, clean balanced | `ems` | `ems` | `ems` | `anova` ^h^ |
+| Random intercept + fixed slope, single-obs / staggered / unbalanced | `ems` ^b^ | `ems` ^b^ | `anova` ^c^ | `anova` ^h^ |
+| Random intercept, nested or crossed, + fixed slope | `ems` ^j^ | `ems` ^j^ | error ^j^ | `ems` ^j^ |
+| Any other design outside the simulated set (e.g. a random intercept with a within-group covariate and another covariate) | as the row of its model ^i^ | as the row of its model ^i^ | as the row of its model ^i^ | as the row of its model ^i^ |
+| Random slope, future-observation target, any fit | `reml` ^e^ | `reml` ^e^ | `gpq` ^e^ | `fv-anova` ^e^ |
+| Random slope, batch-mean target (`over = "group_mean"`) | none ^d^ | none ^d^ | `gpq` | none ^d^ |
+| Random slope + ≥2 fixed effects | error ^f^ | error ^f^ | error ^f^ | error ^f^ |
+| Random intercept, one grouping factor, `ti_lmm(method = "gpq")` | not applicable | not applicable | `gpq` ^k^ | not applicable |
+| Random intercept, `ti_lmm()` with the MLS engine that `"auto"` does not choose | not applicable | not applicable | `ems` or `anova` ^l^ | not applicable |
+| Random intercept, `ti_lmm()` with `lmm_interval_control(reroute = TRUE)` | not applicable | not applicable | `gpq` on the rerouted rows ^m^ | not applicable |
+| Raw vectors, no fitted model: `ti_anova_raw()` | not applicable | not applicable | `anova` ^n^ | not applicable |
+| Raw vectors, no fitted model: `ti_gpq_raw()` | not applicable | not applicable | `gpq` ^n^ | not applicable |
+
+^a^ These designs have no closed-form variance decomposition, so `ti_lmm()`
+and `new_group_mean_lmm()` signal an error. CI and PI remain available
+(note ^i^).
+
+^b^ The default df rules (Kenward-Roger standard error with the df capped at
+the containment df for the CI; the Francq et al. df capped likewise for the PI)
+pass on single-observation and staggered designs in validation step 13b. The
+0.2.0 rules (`ci_df = "satterthwaite"`, `pi_df = "francq-satterthwaite"`)
+under-cover there and signal a limitation warning when chosen.
+
+^c^ `ti_lmm()` re-routes to the Montes ANOVA closed form (`anova-mls`), which is
+`r cw("method (ti_lmm)", "auto: anova-mls")` (`r units("method (ti_lmm)", "auto: anova-mls")`;
+see `vignette("validation-summary")`, including its failing regions without a
+warning).
+
+^d^ `over = "group_mean"` (batch-mean) is a `ti_lmm()` argument only. The
+batch-mean *tolerance* target is on the default route only for random-slope
+models; on a random intercept with a single random factor it needs
+`method = "gpq"` (note ^k^). For other
+designs, `new_group_mean_lmm()` gives an interval for a new batch's mean; it is
+available for random-intercept, fixed-slope, and random-slope models. The
+coverage verbs carry no batch-mean target.
+
+^e^ Every random-slope tolerance interval is GPQ, singular fits included;
+`attr(., "diagnostics")$route_reason` is `"auto"` (or `"method"` when
+`method = "gpq"` is passed). The CI uses the REML variance with `K - 1` df
+(`construction = "k-minus-1"`). The PI is the REML-based t-interval with its
+Satterthwaite df. When that df is unavailable it falls back to the containment
+df (`attr(., "diagnostics")$df_rule`). At confidence 0.95 it signals a
+limitation warning on every random-slope fit, singular or not (other levels:
+*Limitations in this version*). CI_new uses the per-lot fitted-value construction `"fv-anova"`,
+which needs two distinct time points per lot. The CI and PI carry
+`method = "reml"`, CI_new `method = "fv-anova"`.
+
+^f^ Random-slope support is limited to a single continuous covariate (`~ 1 + x`)
+in this version. In the stability use case it is time, but any continuous
+predictor works.
+
+^g^ `ti_lmm()` uses the Hoffman & Kringle (2005) closed form (`anova-mls`),
+the one-way case of the unweighted-means ANOVA interval.
+`method = "ems-mls"` gives the Francq et al. (2019) interval instead (see
+*Choosing the method by hand*).
+
+^h^ The new-group-mean interval is `center ± t_df · sqrt(W)`. On fixed-slope and
+intercept-only one-way designs (`anova-mls`) the center is the unweighted mean of
+the lot means (at `t0` for a fixed slope). There `W = S2_L (1 + 1/I)`, plus
+`S2_E (t0 - tbar)^2 / S_tt` with a slope, and the df is a Satterthwaite df
+(`I - 1` without a slope). On nested and one-way-with-covariates designs
+(`ems-mls`), `W = V_F + Σ k_j EMS_j` over the random terms, with the top
+factor's df `A - 1`. Crossed designs use the same `W` with a Satterthwaite df
+in which `V_F` is attached to the two main effects. `W`, `df`, and the rule
+are in `attr(., "diagnostics")`. These are the `ngm_method = "package"`
+constructions. The validation studies simulated them on
+`r tested("ngm_method", "package")`, with the result
+`r units("ngm_method", "package")`. `vignette("validation-summary")` therefore
+puts them in class `r cls("ngm_method", "package")`
+("`r cw("ngm_method", "package")`"; the classes are defined in that
+vignette). A limitation warning names the failing
+region, which is fixed-slope designs with few lots (at confidence 0.95; other
+levels: *Limitations in this version*).
+
+^i^ Not validated. No cell of the validation studies fits a crossed design
+without interaction, a design with three grouping factors other than two
+crossed factors with their interaction (for example three-level nesting,
+`(1 | a) + (1 | a:b) + (1 | a:b:c)`), or a design with four or more grouping
+factors. The CI and PI on these designs therefore have no simulation evidence.
+They are computed and signal a warning of class
+`reintervals_warning_unvalidated`. More generally, every verb signals this
+warning, once per call and naming the design, on a model whose design is
+outside the simulated set: the design classes of the validation-study grid
+cells (random-effect structure; intercept only, one between- or within-group
+covariate, or a fixed time slope, read from the column space of the
+fixed-effects model matrix, so `y ~ 0 + f` with `f` a factor counts as
+`y ~ 1 + f`; balance where the routing depends on it).
+For example, a random intercept with a within-group covariate and another
+covariate warns. `vignette("validation-summary")` lists the covered design
+classes and the not-simulated design rows.
+
+^j^ A random intercept with nested or crossed grouping factors and one numeric
+covariate that varies within groups. `ti_lmm()` refuses these designs for every
+method with an error of class `reintervals_error_design`: the fixed-slope
+tolerance interval is defined for one grouping factor. The confidence and
+prediction intervals are computed, and the new-group-mean interval on nested
+and crossed-with-interaction designs (crossed without interaction: an error,
+as without a slope). They are
+`r cw("design (ci_lmm, pi_lmm, new_group_mean_lmm)", "random intercept, nested, with a fixed slope")`:
+no cell of the validation studies has these designs, so each call signals
+`reintervals_warning_unvalidated`, naming the design; see
+`vignette("validation-summary")`.
+
+^k^ The random-intercept GPQ engine of Oliva-Aviles & Hauser (2025), for a
+model with a single random factor, both targets and every side. `"auto"` never
+chooses it. Class `r cls("method (ti_lmm)", "gpq (random intercept)")`,
+`r cw("method (ti_lmm)", "gpq (random intercept)")`
+(`r units("method (ti_lmm)", "gpq (random intercept)")`): the group-mean target,
+and the two-sided observation target with the default
+`gpq_two_sided = "approx"`, under-cover in part of the grid and warn there.
+With `gpq_two_sided = "content"` the two-sided limit solves the content
+criterion draw by draw, an adaptation of Algorithm 2 of Chen & van der Vaart
+(2022) to the GPQ draws (centered at the GPQ median).
+See `vignette("validation-summary")`.
+
+^l^ Forcing `method = "ems-mls"` or `"anova-mls"` against the engine that
+`"auto"` chooses, on the intercept-only one-way design and the fixed-slope
+design with one grouping factor (see *Choosing the method by hand*). Class
+`r cls("method (ti_lmm)", "forced ems-mls")` for the two-sided interval
+(`r units("method (ti_lmm)", "forced ems-mls")` for each engine), and a
+warning names the region. The one-sided forced limits were not simulated
+(`r units("method (ti_lmm)", "forced ems-mls, one-sided")`) and are class
+`r cls("method (ti_lmm)", "forced ems-mls, one-sided")`. See
+`vignette("validation-summary")`.
+
+^m^ With `reroute = TRUE`, each two-sided `ems-mls` or `anova-mls` row with
+`R > ti_reroute_R` and `df_T_hat >= ti_reroute_dfT` is recomputed with the
+random-intercept GPQ and the content criterion (`gpq_two_sided = "content"`),
+on fits with a single random factor; other rows are unchanged. Class
+`r cls("reroute", "TRUE (ti_reroute_dfT 20)")`,
+`r cw("reroute", "TRUE (ti_reroute_dfT 20)")`
+(`r units("reroute", "TRUE (ti_reroute_dfT 20)")`), and every call where it
+applies signals a warning of class `reintervals_warning_unvalidated`. See
+`vignette("validation-summary")`.
+
+^n^ The raw-vector functions run a tolerance-interval engine on data vectors
+without a fitted model. `ti_anova_raw()` takes `y`, `lot` and an optional
+`time`: the Hoffman & Kringle (2005) interval without a time covariate and the
+Montes et al. (2019) interval with one, the `anova-mls` engine of `ti_lmm()`.
+`ti_gpq_raw()` takes `y`, `time` and `batch`: the random-slope GPQ engine of
+`ti_lmm()`. Neither has a validation class of its own. Each runs the engine of
+the matching `ti_lmm()` route (class
+`r cls("method (ti_lmm)", "auto: anova-mls")` and class
+`r cls("method (ti_lmm)", "auto: gpq (random slope)")`). `ti_anova_raw()` reproduces
+the published Hoffman & Kringle (2007) and Montes et al. (2019) examples, and
+`ti_gpq_raw()` equals an independent implementation of the GPQ interval. See
+`vignette("validation-summary")`.
+
+## Confidence-interval degrees of freedom
+
+For random-intercept models (including the fixed-slope design), `ci_lmm()` uses
+the Kenward-Roger standard error (`pbkrtest::vcovAdj()`; Kenward & Roger 1997)
+with `df = min(df_KR, df_C)`: the Kenward-Roger df capped at the
+containment df, `A - 1` for one-way and nested designs (one less per
+between-group fixed effect), `min(A, B) - 1` for crossed designs and `K - 1` for
+the fixed-slope design. This is `ci_df = "capped-kr"`, the rule selected in
+validation step 13b. A Kenward-Roger computation that fails on a fit is an
+error, never a silent fallback. The df source is reported in
+`attr(., "diagnostics")$df_method` (`"containment"` where the cap binds) and the
+rule in the `construction` column. Random-slope models use `K - 1` df
+(`slope_ci_df = "k-minus-1"`). The other values, and the coverage behind each
+choice, are in `vignette("validation-summary")`.
+
+## One-sided intervals
+
+Every verb accepts `sides = "lower"` or `"upper"`.
+
+| Interval | One-sided construction | Status |
+|---|---|---|
+| CI, PI, new-group mean (all engines) | same center, variance, and df as the two-sided interval, with `t_{1-alpha}` | available |
+| TI, `anova-mls` (Hoffman-Kringle one-way; Montes fixed slope) | Hoffman's (2010) one-sided limit: `Yhat ∓ (z_P sqrt(U) + z_{1-alpha} sqrt(Vhat(Yhat)))` with the two-sided MLS bound `U` (Graybill & Wang 1980) | available (published: Hoffman 2010; Montes et al. 2019) |
+| TI, `ems-mls` (Francq) | the same structure with Francq's MLS bound on the total variance and `Vhat = V_F` | available (the package's extension of Hoffman 2010; `r cw("method (ti_lmm)", "auto: ems-mls")`) |
+| TI, random slope | the one-sided GPQ limit: the lower or upper beta-quantile of the generalized pivotal quantity (`gpq`), on every fit including singular ones | available (Oliva-Aviles & Hauser 2025; simulated at `M = 20000`, both targets; `r cw("method (ti_lmm)", "auto: gpq (random slope)")`) |
+
+## Choosing the method by hand
+
+By default `method = "auto"` selects the one engine valid for the model. For
+most models a request for a different engine is an error. Two cases, both for
+tolerance intervals, accept the other MLS engine; a random intercept with a
+single random factor also accepts `"gpq"` (note ^k^).
+
+- Intercept-only one-way TI (`y ~ 1 + (1 | g)`, one grouping factor, no
+  covariates). The default is `"anova-mls"` (Hoffman & Kringle 2005, balanced or
+  unbalanced, two-sided); `"ems-mls"` (Francq et al. 2019) is also accepted. The
+  two coincide on balanced data with a non-singular fit and differ on singular or
+  unbalanced data.
+- Fixed-slope (random intercept + fixed slope) TI with one grouping factor,
+  any balance. `"anova-mls"`
+  (Montes) and `"ems-mls"` are both accepted, clean balanced designs included. The
+  default is `"ems-mls"` on a clean balanced design and `"anova-mls"` on a
+  single-observation / unbalanced one, which is
+  `r cw("method (ti_lmm)", "auto: anova-mls")` for that structure.
+  Forcing the engine that `"auto"` does not use is
+  `r cw("method (ti_lmm)", "forced ems-mls")` two-sided (a warning names the
+  failing region) and `r cw("method (ti_lmm)", "forced ems-mls, one-sided")`
+  one-sided. It is mainly useful for
+  comparison.
+
+For a random-slope tolerance interval `"gpq"` is the only engine (`"auto"` and
+`"gpq"` are equivalent); `"reml-mls"` is defunct.
+
+## Worked examples
+
+On a random-intercept + fixed-slope model with a clean balanced design, the CI
+and the TI use `ems-mls`.
+
+```{r ex-ems}
+fm <- lmer(Reaction ~ Days + (1 | Subject), data = sleepstudy)
+ci_lmm(fm, newdata = data.frame(Days = 5))
+ti_lmm(fm, newdata = data.frame(Days = 5), P = 0.99)
+```
+
+On a random-slope model the CI and PI use the REML-based t-interval (`reml`),
+and the new-group-mean interval uses the per-lot fitted-value construction
+(`fv-anova`).
+
+```{r ex-slope}
+fs <- lmer(Reaction ~ Days + (Days | Subject), data = sleepstudy)
+ci_lmm(fs, newdata = data.frame(Days = 5))
+```
+
+Its tolerance intervals use GPQ for both targets. GPQ is a Monte Carlo method,
+so a seed makes the result reproducible. The default `M = 20000` is the size
+used in validation; `M = 2000` here only keeps the vignette fast to build.
+
+```{r ex-gpq}
+ctl <- lmm_interval_control(seed = 1, M = 2000)
+ti_lmm(fs, newdata = data.frame(Days = 5), P = 0.99, control = ctl)
+ti_lmm(fs, newdata = data.frame(Days = 5), P = 0.99, sides = "lower", control = ctl)
+ti_lmm(fs, newdata = data.frame(Days = 5), P = 0.99,
+       over = "group_mean", control = ctl)
+```
+
+## Limitations in this version
+
+- Every option value and default route has a validation class; the designs
+  that no study simulated (notes ^i^ and ^j^: every design outside the
+  simulated set) are class c and warn. Where a construction under-covered, a warning of class
+  `reintervals_warning_limitation` names the region and the worst measured
+  coverage, except in the regions listed under *Failing regions without a
+  warning* in `vignette("validation-summary")`.
+- The confidence, prediction and new-group-mean defaults were validated at
+  confidence `r paste(sprintf("%.2f", ev$tested_levels$ci_lmm), collapse = ", ")`
+  (0.95 in steps 13 and 13b, the others in step 13c), and their class can
+  differ by level. The limitation warnings in the notes above are those at
+  0.95; at the other tested levels each default warns by its class there,
+  naming the level and the failing region at that level. The random-slope
+  prediction interval (`slope_pi_method = "reml"`) is class b at every tested
+  level and warns there on every random-slope fit, singular or not.
+  Non-default arms
+  away from 0.95, and any other level, are not validated and warn. See
+  *Confidence levels* in `vignette("validation-summary")`.
+- Tolerance and new-group-mean intervals require a closed-form variance
+  decomposition. On crossed-no-interaction designs, other three-factor
+  designs and ≥4-factor designs, `ti_lmm()` and `new_group_mean_lmm()` error.
+  CI and PI remain available on these designs but are not validated and warn
+  (note ^i^).
+- `ti_lmm()` refuses a random intercept with nested or crossed grouping
+  factors and a fixed slope, for every method (note ^j^). CI, PI and the
+  new-group-mean interval are computed there, are not validated and warn.
+- Batch-mean tolerance intervals (`over = "group_mean"`) are available on
+  the default route only for random-slope models. For a random-intercept model
+  with a single random factor, `ti_lmm(method = "gpq")` gives them, and the
+  observation target, through the Oliva-Aviles & Hauser (2025) GPQ engine. That
+  route is `r cw("method (ti_lmm)", "gpq (random intercept)")`: the group-mean
+  target, and the two-sided observation target with the default
+  `gpq_two_sided = "approx"`, under-cover in part of the grid and warn there.
+- Random-slope models are supported for a single continuous covariate (note ^f^).
+
+## References
+
+- Chen XG, van der Vaart AW (2022). Bayesian tolerance regions, with an
+  application to linear mixed models. arXiv:2209.08496.
+  doi:10.48550/arXiv.2209.08496
+- Francq BG, Lin D, Hoyer W (2019). Confidence, prediction, and tolerance in
+  linear mixed models. *Statistics in Medicine* 38(30):5603-5622.
+  doi:10.1002/sim.8386
+- Graybill FA, Wang C-M (1980). Confidence intervals on nonnegative linear
+  combinations of variances. *Journal of the American Statistical
+  Association* 75(372):869-873. doi:10.1080/01621459.1980.10477565
+- Hoffman D (2010). One-sided tolerance limits for balanced and unbalanced
+  random effects models. *Technometrics* 52(3):303-312.
+  doi:10.1198/TECH.2010.09171
+- Hoffman D, Kringle R (2005). Two-sided tolerance intervals for balanced and
+  unbalanced random effects models. *Journal of Biopharmaceutical Statistics*
+  15(2):283-293. doi:10.1081/BIP-200048826
+- Hoffman D, Kringle R (2007). A total error approach for the validation of
+  quantitative analytical methods. *Pharmaceutical Research* 24(6):1157-1164.
+  doi:10.1007/s11095-007-9242-3
+- Kenward MG, Roger JH (1997). Small sample inference for fixed effects from
+  restricted maximum likelihood. *Biometrics* 53(3):983-997.
+  doi:10.2307/2533558
+- Montes RO, Burdick RK, Leblond DJ (2019). Simple approach to calculate random
+  effects model tolerance intervals to set release and shelf-life
+  specification limits of pharmaceutical products. *PDA Journal of
+  Pharmaceutical Science and Technology* 73(1):39-59.
+  doi:10.5731/pdajpst.2018.008839
+- Oliva-Aviles C, Hauser P (2025). Tolerance intervals under a class of
+  unbalanced linear mixed models. *Technometrics* 67(2):193-202.
+  doi:10.1080/00401706.2024.2407324

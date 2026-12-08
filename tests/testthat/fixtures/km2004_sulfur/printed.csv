@@ -1,0 +1,13 @@
+# Printed values of Krishnamoorthy K, Mathew T (2004). One-sided tolerance limits in balanced and unbalanced one-way random models based on generalized confidence intervals. Technometrics 46(1):44-52. doi:10.1198/004017004000000103. Section 7, Example 2 (p. 52): sulfur content, k = 4 bottles, n = 2 measurements each; summary statistics and the (p, gamma) = (0.99, 0.95) upper tolerance limits for the true-value distribution N(mu, sigma_tau^2): the approximation G3tilde, eq. (18), and the simulated G3, eq. (19), from 10000 simulations
+# Transcribed from the printed Example 2 on 2026-12-03; verified by recomputing G3tilde = 4.9207 from the printed statistics with eq. (18) (test-oracle-km2004.R).
+# dp = printed decimal places
+quantity,value,dp
+k,4,0
+n,2,0
+p,0.99,2
+gamma,0.95,2
+xbar,4.64375,5
+ss_tau,0.0105375,7
+ss_e,0.0164500,7
+G3tilde,4.9207,4
+G3,4.9058,4

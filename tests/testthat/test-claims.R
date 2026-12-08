@@ -1,0 +1,680 @@
+# Gates of the claims register (data-raw/validation/claims_map.csv): each test
+# asserts a behaviour that the documentation states (vignettes, README, NEWS,
+# Rd, condition messages) and that no other test asserted. The register names
+# these tests; data-raw/validation/make_claims.R checks that they exist.
+
+lmer_q <- function(f, d, ...) suppressWarnings(suppressMessages(lme4::lmer(f, data = d, ...)))
+
+## every condition of an expression: the value (or error) and the warnings,
+## each as "<first class> <limitation or option>"
+caught <- function(expr) {
+  ws <- list()
+  val <- tryCatch(withCallingHandlers(expr, warning = function(w) {
+    ws[[length(ws) + 1L]] <<- w
+    invokeRestart("muffleWarning")
+  }), error = function(e) e)
+  list(val = val, warn = ws)
+}
+warn_ids <- function(r, class) {
+  w <- Filter(function(x) inherits(x, class), r$warn)
+  vapply(w, function(x) if (!is.null(x$limitation)) x$limitation else
+    if (!is.null(x$option)) x$option else "", "")
+}
+
+fs_fit <- function(B, seed = 2) {
+  d <- vfun_sim(B = B, times = c(0, 3, 6, 9, 12), s2_0 = 2, s2_1 = 0, s01 = 0,
+                s2e = 0.7, seed = seed)
+  lmer_q(y ~ time + (1 | batch), d)
+}
+sing_rs_fit <- function() {
+  lc <- lme4::lmerControl(check.conv.singular = "ignore", calc.derivs = FALSE)
+  dn <- vfun_sim(B = 10, times = c(0, 3, 6, 9, 12, 18, 24), s2_0 = 2.0,
+                 s2_1 = 1e-6, s01 = 0, s2e = 0.7, seed = 1)
+  lmer_q(y ~ time + (1 | batch) + (0 + time | batch), dn, control = lc)
+}
+ss_rs <- function() lmer_q(Reaction ~ Days + (Days | Subject), lme4::sleepstudy)
+ss_ri <- function() lmer_q(Reaction ~ Days + (1 | Subject), lme4::sleepstudy)
+
+test_that("claims: lmm_interval_control() defaults to M = 20000 and returns the documented elements", {
+  ctl <- lmm_interval_control()
+  expect_identical(ctl$M, 20000L)
+  expect_named(ctl, c("seed", "M", "ci_df", "slope_ci_df", "pi_df", "ngm_method",
+                      "slope_ngm_method", "slope_pi_method", "gpq_two_sided",
+                      "pi_df_ratio", "reroute", "ti_reroute_R", "ti_reroute_dfT"))
+  ## the studies ran every GPQ unit at the default M
+  cl <- reintervals:::.validation_evidence$classes
+  expect_match(cl$evidence[cl$option == "M" & startsWith(cl$value, "below 20000")],
+               "M = 20000", fixed = TRUE)
+})
+
+test_that("claims: pbkrtest is a hard dependency (Imports)", {
+  imp <- utils::packageDescription("reintervals")$Imports
+  expect_match(imp, "pbkrtest", fixed = TRUE)
+})
+
+test_that("claims: the default random-slope PI at 0.95 signals the slope_pi_method:reml limitation on every random-slope fit, singular or not; a random-intercept fit does not", {
+  fs <- sing_rs_fit()
+  skip_if_not(isTRUE(lme4::isSingular(fs)), "fixture fit is not singular here")
+  fn <- ss_rs()
+  expect_false(lme4::isSingular(fn))
+  side_word <- c(two.sided = "Two-sided", lower = "Lower one-sided", upper = "Upper one-sided")
+  s <- reintervals:::.validation_evidence$numbers$slope_pi_singular
+  for (fit in list(list(m = fs, nd = data.frame(time = c(0, 6))),
+                   list(m = fn, nd = data.frame(Days = 5)))) for (sd in names(side_word)) {
+    r <- caught(pi_lmm(fit$m, fit$nd, sides = sd))
+    expect_false(inherits(r$val, "error"))
+    expect_identical(warn_ids(r, "reintervals_warning_limitation"), "slope_pi_method:reml")
+    w <- Filter(function(x) inherits(x, "reintervals_warning_limitation"), r$warn)[[1]]
+    expect_identical(w$option, "slope_pi_method")
+    expect_identical(w$value, "reml")
+    expect_equal(w$level, 0.95)
+    msg <- conditionMessage(w)
+    expect_match(msg, paste0("The random-slope prediction interval at confidence 0.95 ",
+                             "(slope_pi_method = \"reml\", the default) is validated with limitations."),
+                 fixed = TRUE)
+    ## the regions of the requested side, from the evidence
+    for (reg in reintervals:::.limitation_rows("slope_pi_method:reml", sd)$region)
+      expect_match(msg, reg, fixed = TRUE)
+    for (o in setdiff(names(side_word), sd))
+      expect_false(grepl(paste0(side_word[[o]], " intervals"), msg, fixed = TRUE))
+    ## the step-13 coverage on singular fits, and the hybrid alternative
+    x <- s[s$side == sd & s$below_nominal > 0, ]
+    expect_match(msg, reintervals:::.fmt_rng(x$lo, x$hi), fixed = TRUE)
+    expect_match(msg, "slope_pi_method = \"hybrid\"", fixed = TRUE)
+    expect_match(msg, "vignette(\"validation-summary\")", fixed = TRUE)
+    expect_match(msg, "returned unchanged", fixed = TRUE)
+  }
+  ## the interval with the warning caught is the interval with it muffled
+  r <- caught(pi_lmm(fn, data.frame(Days = 5)))
+  expect_identical(r$val, suppressWarnings(pi_lmm(fn, data.frame(Days = 5)),
+                                           classes = "reintervals_warning_limitation"))
+  ## a random-intercept fit does not get it
+  r2 <- caught(pi_lmm(ss_ri(), data.frame(Days = 5), sides = "two.sided"))
+  expect_length(warn_ids(r2, "reintervals_warning_limitation"), 0L)
+})
+
+test_that("claims: the default new-group mean of a fixed-slope model warns (ngm_method:package) up to the evidence's lot count and not above", {
+  n_max <- as.integer(reintervals:::.warn_text_example("ngm_lots"))
+  expect_true(is.finite(n_max) && n_max >= 3L)
+  for (B in c(3L, n_max)) {
+    r <- caught(new_group_mean_lmm(fs_fit(B), data.frame(time = 6)))
+    expect_identical(warn_ids(r, "reintervals_warning_limitation"), "ngm_method:package")
+    w <- Filter(function(x) inherits(x, "reintervals_warning_limitation"), r$warn)[[1]]
+    expect_identical(w$n_lots, B)
+  }
+  r <- caught(new_group_mean_lmm(fs_fit(n_max + 1L), data.frame(time = 6)))
+  expect_length(warn_ids(r, "reintervals_warning_limitation"), 0L)
+  ## the lot count is read per requested side (the side's own failing sizes)
+  w <- reintervals:::.validation_evidence$warn
+  w <- w[w$id == "ngm_method:package", ]
+  f_max <- fs_fit(n_max)
+  for (sd in c("two.sided", "lower", "upper")) {
+    mx <- max(as.numeric(unlist(strsplit(w$sizes[w$side == sd], ","))))
+    r <- caught(new_group_mean_lmm(f_max, data.frame(time = 6), sides = sd))
+    expect_length(warn_ids(r, "reintervals_warning_limitation"), as.integer(n_max <= mx))
+  }
+  ## mbl_appendix_a (11 lots) is above the region: no warning
+  r <- caught(new_group_mean_lmm(lmer_q(Y ~ Month + (1 | Lot), mbl_appendix_a),
+                                 data.frame(Month = 12)))
+  expect_length(warn_ids(r, "reintervals_warning_limitation"), 0L)
+  expect_identical(nlevels(factor(mbl_appendix_a$Lot)), 11L)
+})
+
+test_that("claims: a forced MLS engine signals ti_forced limitation two-sided and unvalidated one-sided", {
+  f <- fit_52()
+  r <- caught(ti_lmm(f, method = "ems-mls"))
+  expect_identical(warn_ids(r, "reintervals_warning_limitation"), "ti_forced:ems-mls")
+  r <- caught(ti_lmm(lmer_q(Y ~ Month + (1 | Lot), mbl_appendix_a), data.frame(Month = 12),
+                     method = "ems-mls"))
+  expect_identical(warn_ids(r, "reintervals_warning_limitation"), "ti_forced:ems-mls")
+  for (s in c("lower", "upper")) {
+    r <- caught(ti_lmm(f, method = "ems-mls", sides = s))
+    expect_identical(warn_ids(r, "reintervals_warning_unvalidated"), "method")
+  }
+})
+
+test_that("claims: a random-slope model with more than one fixed effect is refused by all four verbs", {
+  d <- lme4::sleepstudy
+  d$x <- stats::rnorm(nrow(d))
+  m <- lmer_q(Reaction ~ Days + x + (Days | Subject), d)
+  nd <- data.frame(Days = 5, x = 0)
+  for (v in list(ci_lmm, pi_lmm, ti_lmm, new_group_mean_lmm))
+    expect_error(v(m, nd), class = "reintervals_error_unsupported",
+                 regexp = "single continuous covariate")
+})
+
+test_that("claims: a failed Kenward-Roger computation on a random-intercept fit is a classed error (default and kenward-roger)", {
+  f <- fit_52()
+  for (ctl in list(lmm_interval_control(), lmm_interval_control(ci_df = "kenward-roger"))) {
+    for (bad in list(function(...) stop("forced"), function(...) NA_real_,
+                     function(...) Inf, function(...) -1)) {
+      local({
+        testthat::local_mocked_bindings(Lb_ddf = bad, .package = "pbkrtest")
+        expect_error(suppressWarnings(ci_lmm(f, control = ctl)),
+                     class = "reintervals_error_numerical")
+      })
+    }
+    local({
+      testthat::local_mocked_bindings(vcovAdj = function(...) stop("forced"), .package = "pbkrtest")
+      expect_error(suppressWarnings(ci_lmm(f, control = ctl)),
+                   class = "reintervals_error_numerical")
+    })
+  }
+  ## the message names the classes of the two alternatives, from the evidence
+  cw <- c(reintervals:::.class_word("ci_df", "satterthwaite"),
+          reintervals:::.class_word("ci_df", "containment"))
+  words <- if (identical(cw[1], cw[2])) paste("both", cw[1]) else paste(paste(cw, collapse = " and "), "respectively")
+  local({
+    testthat::local_mocked_bindings(Lb_ddf = function(...) NA_real_, .package = "pbkrtest")
+    expect_error(suppressWarnings(ci_lmm(f)), paste0("ci_df = \"containment\" (", words, ")."),
+                 fixed = TRUE, class = "reintervals_error_numerical")
+  })
+  expect_true(is.finite(ci_lmm(f)$upper))     # the mocks did not leak
+})
+
+test_that("claims: the construction column names the default constructions", {
+  f <- fit_52()
+  expect_identical(ci_lmm(f)$construction, "capped-kr")
+  expect_identical(ci_lmm(ss_ri(), data.frame(Days = 5))$construction, "capped-kr:containment")
+  expect_identical(suppressWarnings(pi_lmm(f))$construction, "capped:containment")
+  expect_identical(ci_lmm(ss_rs(), data.frame(Days = 5))$construction, "k-minus-1")
+  expect_identical(suppressWarnings(new_group_mean_lmm(f))$construction, "package:anova-single")
+  expect_identical(ti_lmm(f)$construction, "anova-mls")
+})
+
+test_that("claims: ci_lmm() and pi_lmm() refuse a TI-only engine on a random-intercept fit", {
+  f <- fit_52()
+  for (m in c("anova-mls", "gpq")) {
+    expect_error(ci_lmm(f, method = m), class = "reintervals_error_method")
+    expect_error(suppressWarnings(pi_lmm(f, method = m)), class = "reintervals_error_method")
+  }
+})
+
+test_that("claims: slope_ngm_method = 'gpq' rows report method and construction 'gpq'", {
+  r <- caught(new_group_mean_lmm(ss_rs(), data.frame(Days = 5),
+                                 control = lmm_interval_control(slope_ngm_method = "gpq", seed = 1)))
+  expect_identical(r$val$method, "gpq")
+  expect_identical(r$val$construction, "gpq")
+})
+
+test_that("claims: a factor time column and an out-of-range P are input errors", {
+  expect_error(ti_lmm(ss_rs(), data.frame(Days = factor(5))), class = "reintervals_error_input")
+  expect_error(suppressWarnings(new_group_mean_lmm(lmer_q(Y ~ Month + (1 | Lot), mbl_appendix_a),
+                                                   data.frame(Month = factor(12)))),
+               class = "reintervals_error_input")
+  expect_error(ti_lmm(fit_52(), P = 1.2), class = "reintervals_error_input")
+})
+
+test_that("claims: anova-mls and ems-mls differ on unbalanced one-way data", {
+  d <- lme4::Dyestuff[-c(1, 2, 8), ]
+  m <- lmer_q(Yield ~ 1 + (1 | Batch), d)
+  a <- ti_lmm(m, method = "anova-mls")
+  e <- suppressWarnings(ti_lmm(m, method = "ems-mls"))
+  expect_identical(a$method, "anova-mls")
+  expect_false(isTRUE(all.equal(c(a$lower, a$upper), c(e$lower, e$upper))))
+})
+
+test_that("claims: every choice argument of lmm_interval_control() rejects an unknown value with reintervals_error_input", {
+  ch <- c("ci_df", "slope_ci_df", "pi_df", "ngm_method", "slope_ngm_method",
+          "slope_pi_method", "gpq_two_sided")
+  for (a in ch) {
+    expect_error(do.call(lmm_interval_control, stats::setNames(list("no-such-value"), a)),
+                 class = "reintervals_error_input", regexp = a, fixed = TRUE)
+  }
+})
+
+test_that("claims: on a single-observation fixed-slope design CI and PI use ems-mls and the TI anova-mls", {
+  m <- lmer_q(Y ~ Month + (1 | Lot), mbl_appendix_a)
+  nd <- data.frame(Month = 12)
+  expect_identical(ci_lmm(m, nd)$method, "ems-mls")
+  expect_identical(suppressWarnings(pi_lmm(m, nd))$method, "ems-mls")
+  expect_identical(ti_lmm(m, nd)$method, "anova-mls")
+})
+
+test_that("claims: the CI construction ends in ':containment' exactly when diagnostics df_method is 'containment'", {
+  fits <- list(fit_52(), ss_ri(), lmer_q(Y ~ Month + (1 | Lot), mbl_appendix_a))
+  nds <- list(NULL, data.frame(Days = 5), data.frame(Month = 12))
+  seen <- character(0)
+  for (i in seq_along(fits)) {
+    r <- if (is.null(nds[[i]])) ci_lmm(fits[[i]]) else ci_lmm(fits[[i]], nds[[i]])
+    dm <- attr(r, "diagnostics")$df_method
+    expect_identical(endsWith(r$construction, ":containment"), identical(dm, "containment"))
+    seen <- c(seen, dm)
+  }
+  expect_true("containment" %in% seen)          # both branches are exercised
+  expect_true(any(seen != "containment"))
+})
+
+test_that("claims: a crossed-with-interaction random intercept uses ems-mls for all four verbs", {
+  m <- lmer_q(y ~ 1 + (1 | a) + (1 | b) + (1 | a:b), build_44_data())
+  for (v in list(ci_lmm, pi_lmm, ti_lmm, new_group_mean_lmm))
+    expect_identical(suppressWarnings(v(m))$method, "ems-mls")
+})
+
+test_that("claims: the random-slope new-group mean needs two distinct time points per lot", {
+  d <- lme4::sleepstudy
+  d <- d[!(d$Subject == "308" & d$Days > 0), ]
+  m <- lmer_q(Reaction ~ Days + (Days | Subject), d)
+  expect_error(new_group_mean_lmm(m, data.frame(Days = 5)), class = "reintervals_error_time_points")
+})
+
+test_that("claims: a random slope on a non-time continuous covariate (negative, non-integer) runs on all four verbs", {
+  d <- lme4::sleepstudy
+  d$x <- (d$Days - 4.3) * 1.7
+  m <- lmer_q(Reaction ~ x + (x | Subject), d)
+  ctl <- lmm_interval_control(seed = 1, M = 2000)
+  for (v in list(ci_lmm, pi_lmm, ti_lmm, new_group_mean_lmm)) {
+    r <- suppressWarnings(v(m, data.frame(x = -1.2), control = ctl))
+    expect_true(is.finite(r$lower) && is.finite(r$upper))
+  }
+})
+
+test_that("claims: random-intercept new-group means report ngm_arm 'package' and W in the diagnostics by default", {
+  fits <- list(fit_52(), lmer_q(y ~ 1 + (1 | a) + (1 | b) + (1 | a:b), build_44_data()))
+  for (m in fits) {
+    dg <- attr(suppressWarnings(new_group_mean_lmm(m)), "diagnostics")
+    expect_identical(dg$ngm_arm, "package")
+    expect_true(is.finite(dg$W) && dg$W > 0)
+    expect_true(is.finite(dg$df))
+  }
+  dg <- attr(suppressWarnings(new_group_mean_lmm(ss_ri(), data.frame(Days = 5))), "diagnostics")
+  expect_identical(dg$ngm_arm, "package")
+})
+
+test_that("claims: slope_ngm_method 'reml' and 'broad-inference' rows carry method 'reml'", {
+  for (a in c("reml", "broad-inference"))
+    expect_identical(suppressWarnings(new_group_mean_lmm(ss_rs(), data.frame(Days = 5),
+      control = lmm_interval_control(slope_ngm_method = a)))$method, "reml")
+})
+
+test_that("claims: the package exports exactly the documented functions", {
+  expect_setequal(getNamespaceExports("reintervals"),
+                  c("ci_lmm", "pi_lmm", "ti_lmm", "new_group_mean_lmm", "lmm_predict",
+                    "lmm_interval_control", "ti_anova_raw", "ti_gpq_raw"))
+})
+
+test_that("claims: the GPQ coverage sweep at M = 20000 lies in 0.944-0.955, at most 1.4 SE below 0.95", {
+  f <- testthat::test_path("..", "..", "data-raw", "gpq_coverage_results.csv")
+  skip_if_not(file.exists(f), "data-raw is not shipped")
+  r <- utils::read.csv(f)
+  hi <- r[r$M == 20000, ]
+  expect_equal(nrow(hi), 5L)
+  expect_printed(range(hi$coverage), c("0.944", "0.955"))
+  expect_true(all((hi$coverage - 0.95) / hi$se > -1.4))
+  expect_true(all(hi$N_sim == 3000) && all(hi$gamma == 0.95))
+  expect_true(any(r$M == 4000 & r$coverage < 0.94))
+})
+
+test_that("claims: the evidence lists an unflagged random-slope GPQ two-sided group-mean failing region", {
+  u <- .validation_evidence$numbers$unflagged
+  g <- u[u$route == "gpq_rs:two_sided", ]
+  expect_equal(nrow(g), 1L)
+  expect_identical(g$target, "group_mean")
+  expect_match(g$region, "10 lots, staggered schedule")
+  expect_match(g$region, "near-zero slope variance")
+})
+
+test_that("claims: ti_lmm() takes a single over; the random-slope CI and reml PI accept a lot with one time point", {
+  expect_error(ti_lmm(fit_52(), over = c("group_mean", "observation")))
+  d <- lme4::sleepstudy
+  d <- d[!(d$Subject == "308" & d$Days > 0), ]
+  m <- lmer_q(Reaction ~ Days + (Days | Subject), d)
+  for (v in list(ci_lmm, pi_lmm))
+    expect_s3_class(suppressWarnings(v(m, data.frame(Days = 5))), "lmm_interval")
+})
+
+test_that("claims: the GPQ Monte-Carlo SE is in the diagnostics and not printed", {
+  r <- suppressWarnings(ti_lmm(ss_rs(), data.frame(Days = 5),
+                               control = lmm_interval_control(seed = 1, M = 2000)))
+  dg <- attr(r, "diagnostics")
+  expect_true(is.finite(dg$mc_se_lower) && is.finite(dg$mc_se_upper))
+  out <- paste(utils::capture.output(print(r)), collapse = "\n")
+  expect_false(grepl("[0-9]", sub("^.*diagnostics:", "", out)) && grepl("mc_se_lower =", out))
+  expect_false(any(grepl("mc_se", names(r))))
+})
+
+test_that("claims: numDeriv zero.tol is 1e-12 and the half-step guard triggers below about 1.8e-5 of the residual variance", {
+  expect_identical(.nd_zero_tol, 1e-12)
+  expect_true(.nd_unstable_psi(c(1.7e-5, 1), s = 1))
+  expect_false(.nd_unstable_psi(c(1.9e-5, 1), s = 1))
+  expect_true(.df_stable(10, 10 * (1 + 9e-4)))
+  expect_false(.df_stable(10, 10 * (1 + 2e-3)))
+})
+
+test_that("claims: the vignettes have the sections NEWS lists", {
+  v <- testthat::test_path("..", "..", "vignettes")
+  skip_if_not(dir.exists(v), "vignette sources are not available")
+  vs <- readLines(file.path(v, "validation-summary.Rmd"), warn = FALSE)
+  h <- grep("^#+ [A-Z]", vs, value = TRUE)
+  for (k in c("three studies", "efaults", "class", "imitations", "rrata", "pointwise"))
+    expect_true(any(grepl(k, h)), info = k)
+  expect_true(any(grepl("A unit *passes*", vs, fixed = TRUE)))   # the decision rule
+  e <- which(grepl("^#+ .*rrata", vs))
+  nxt <- c(which(grepl("^#+ [A-Z]", vs)), length(vs) + 1L)
+  blk <- vs[(e + 1L):(min(nxt[nxt > e]) - 1L)]
+  expect_equal(sum(grepl("^[-*] ", blk)), 3L)
+  ch <- paste(readLines(file.path(v, "choosing-an-interval.Rmd"), warn = FALSE), collapse = "\n")
+  for (k in c("method = \"gpq\"", "reroute", "ti_anova_raw()", "ti_gpq_raw()", "forced"))
+    expect_true(grepl(k, ch, fixed = TRUE), info = k)
+})
+
+test_that("claims: random-slope CI and PI rows report the random-intercept df fields as NA", {
+  ci <- attr(suppressWarnings(ci_lmm(ss_rs(), data.frame(Days = 5))), "diagnostics")
+  pi <- attr(suppressWarnings(pi_lmm(ss_rs(), data.frame(Days = 5))), "diagnostics")
+  for (f in c("df_KR", "df_C", "ci_cap_binds")) expect_true(all(is.na(ci[[f]])), info = f)
+  for (f in c("df_F", "df_C", "pi_guard_fired", "pi_cap_binds")) expect_true(all(is.na(pi[[f]])), info = f)
+})
+
+test_that("claims: 'hts' on a one-way model with two groups is a no-op (the default is computed)", {
+  set.seed(2)
+  d <- data.frame(g = factor(rep(1:2, each = 5)), y = rep(c(0, 3), each = 5) + rnorm(10))
+  m <- lmer_q(y ~ 1 + (1 | g), d)
+  r <- suppressWarnings(new_group_mean_lmm(m, control = lmm_interval_control(ngm_method = "hts")))
+  expect_identical(attr(r, "diagnostics")$ngm_arm, "not_applicable")
+  expect_equal(r[, c("lower", "upper")], suppressWarnings(new_group_mean_lmm(m))[, c("lower", "upper")])
+})
+
+test_that("claims: pi_df_ratio is ignored by the pi_df values other than ratio-guard", {
+  for (a in c("capped", "containment", "francq-satterthwaite")) {
+    x <- suppressWarnings(pi_lmm(fit_52(), control = lmm_interval_control(pi_df = a, pi_df_ratio = 1.1)))
+    y <- suppressWarnings(pi_lmm(fit_52(), control = lmm_interval_control(pi_df = a, pi_df_ratio = 3)))
+    expect_identical(x[, c("lower", "upper")], y[, c("lower", "upper")])
+  }
+})
+
+test_that("claims: rerouted rows carry construction 'gpq-content'; with nothing rerouted the caller's stream is untouched", {
+  fm <- lmer_q(Reaction ~ Days + (1 | Subject), lme4::sleepstudy)
+  nd <- data.frame(Days = c(0, 30))
+  base <- suppressWarnings(ti_lmm(fm, nd))
+  R <- attr(base, "diagnostics")$ti_R; dfT <- attr(base, "diagnostics")$ti_df_T[1]
+  ctl <- lmm_interval_control(seed = 3, M = 2000, reroute = TRUE, ti_reroute_R = min(R), ti_reroute_dfT = dfT)
+  x <- suppressWarnings(ti_lmm(fm, nd, control = ctl))
+  rr <- attr(x, "diagnostics")$rerouted
+  expect_true(any(rr))
+  expect_identical(x$construction[rr], rep("gpq-content", sum(rr)))
+  ## nothing rerouted, seed = NULL: the caller's RNG stream does not advance
+  ctl0 <- lmm_interval_control(reroute = TRUE, ti_reroute_R = Inf)
+  set.seed(9); invisible(suppressWarnings(ti_lmm(fm, nd, control = ctl0))); a <- stats::runif(1)
+  set.seed(9); b <- stats::runif(1)
+  expect_identical(a, b)
+})
+
+test_that("claims: fv-anova NGM ignores the random-effects structure (correlated and independent-slope fits agree)", {
+  a <- suppressWarnings(new_group_mean_lmm(ss_rs(), data.frame(Days = c(2, 12))))
+  b <- suppressWarnings(new_group_mean_lmm(lmer_q(Reaction ~ Days + (Days || Subject), lme4::sleepstudy),
+                                           data.frame(Days = c(2, 12))))
+  expect_identical(a$construction, rep("fv-anova", 2L))
+  expect_equal(a[, c("estimate", "lower", "upper")], b[, c("estimate", "lower", "upper")], tolerance = 1e-10)
+})
+
+test_that("claims: fv-anova NGM and PI over-state the target variance by sigma^2 h(t0) in a balanced design (exact moments)", {
+  set.seed(7)
+  K <- 6; tt <- c(0, 3, 6, 9, 12); t0 <- 12; nrep <- 400000
+  vI <- 4; vS <- 0.04; s2 <- 1
+  h <- 1 / length(tt) + (t0 - mean(tt))^2 / sum((tt - mean(tt))^2)
+  VG <- vI + t0^2 * vS
+  ## per-lot OLS fitted value at t0 = true lot mean at t0 + N(0, s2 h)
+  fit <- matrix(rnorm(nrep * K, 0, sqrt(VG + s2 * h)), nrep)
+  W <- apply(fit, 1, stats::var) * (1 + 1 / K)          # S_L^2 (1 + 1/K)
+  target_ngm <- VG + (VG + s2 * h) / K                  # Var(mu_new(t0) - Ybar_fit)
+  ## the excess is s2 h (0.6 here), not s2 h (1 + 1/K) (0.7); MC SE about 0.012
+  expect_lt(abs(mean(W) - target_ngm - s2 * h), 0.04)
+  ## PI: S2_E (unbiased for s2) on both sides, the same excess
+  expect_lt(abs(mean(W) + s2 - (target_ngm + s2) - s2 * h), 0.04)
+})
+
+test_that("claims: one-sided new-group-mean limits use the same centre, W and df with t_{1-alpha}", {
+  cases <- list(list(fit_52(), NULL, NULL),
+                list(lmer_q(y ~ 1 + (1 | a) + (1 | b) + (1 | a:b), build_44_data()), NULL, NULL),
+                list(ss_ri(), data.frame(Days = 5), NULL),
+                list(ss_rs(), data.frame(Days = 5), lmm_interval_control(slope_ngm_method = "reml")))
+  for (cs in cases) {
+    ctl <- if (is.null(cs[[3]])) lmm_interval_control() else cs[[3]]
+    lo <- suppressWarnings(new_group_mean_lmm(cs[[1]], cs[[2]], sides = "lower", control = ctl))
+    up <- suppressWarnings(new_group_mean_lmm(cs[[1]], cs[[2]], sides = "upper", control = ctl))
+    dg <- attr(lo, "diagnostics")
+    W <- if (!is.null(dg$W)) dg$W else dg$se^2
+    q <- stats::qt(0.95, dg$df) * sqrt(W)
+    expect_equal(lo$lower, lo$estimate - q, tolerance = 1e-10)
+    expect_equal(up$upper, up$estimate + q, tolerance = 1e-10)
+  }
+})
+
+test_that("claims: the gpq new-group-mean arm reports df = NA", {
+  r <- suppressWarnings(new_group_mean_lmm(ss_rs(), data.frame(Days = 5),
+         control = lmm_interval_control(slope_ngm_method = "gpq", seed = 1, M = 2000)))
+  expect_true(is.na(attr(r, "diagnostics")$df))
+})
+
+test_that("claims: newdata = NULL uses the first model-frame row", {
+  m <- ss_ri()
+  a <- suppressWarnings(ci_lmm(m))
+  b <- suppressWarnings(ci_lmm(m, newdata = stats::model.frame(m)[1, , drop = FALSE]))
+  expect_equal(a[, c("estimate", "lower", "upper")], b[, c("estimate", "lower", "upper")])
+})
+
+test_that("claims: the random-slope boundary flag does not change the interval", {
+  nd <- data.frame(Days = 5)
+  get <- function() suppressWarnings(list(ci_lmm(ss_rs(), nd), pi_lmm(ss_rs(), nd),
+    new_group_mean_lmm(ss_rs(), nd, control = lmm_interval_control(slope_ngm_method = "reml"))))
+  local_mocked_bindings(.vfun_is_boundary = function(...) TRUE)
+  t1 <- get()
+  local_mocked_bindings(.vfun_is_boundary = function(...) FALSE)
+  t0 <- get()
+  for (i in seq_along(t0)) {
+    expect_true(all(t1[[i]]$boundary) && !any(t0[[i]]$boundary))
+    expect_identical(t1[[i]][, c("lower", "upper", "method", "construction")],
+                     t0[[i]][, c("lower", "upper", "method", "construction")])
+  }
+})
+
+test_that("claims: df_fallback_reason on a singular random-slope fit: the reason on reml / hessian-satterthwaite rows, NA on the arms with no fallback", {
+  set.seed(3); d <- lme4::sleepstudy
+  d$Reaction <- 250 + 10 * d$Days + rep(rnorm(18, 0, 20), each = 10) + rnorm(180, 0, 25)
+  m <- lmer_q(Reaction ~ Days + (Days | Subject), d)
+  skip_if_not(lme4::isSingular(m))
+  nd <- data.frame(Days = 5)
+  r <- function(v, ...) attr(suppressWarnings(v(m, nd, control = lmm_interval_control(seed = 1, M = 2000, ...))),
+                             "diagnostics")$df_fallback_reason
+  expect_identical(r(pi_lmm, slope_pi_method = "reml"), "singular fit")
+  expect_identical(r(new_group_mean_lmm, slope_ngm_method = "reml"), "singular fit")
+  expect_identical(r(ci_lmm, slope_ci_df = "hessian-satterthwaite"), "singular fit")
+  for (x in list(r(pi_lmm, slope_pi_method = "fv-anova"), r(new_group_mean_lmm, slope_ngm_method = "fv-anova"),
+                 r(new_group_mean_lmm, slope_ngm_method = "broad-inference"), r(new_group_mean_lmm, slope_ngm_method = "gpq"),
+                 r(ci_lmm, slope_ci_df = "k-minus-1"), r(ci_lmm, slope_ci_df = "kenward-roger")))
+    expect_true(is.na(x))
+})
+
+test_that("claims: grouping is oneway / nested / crossed / NA; a random slope with two grouping factors is refused", {
+  expect_identical(attr(suppressWarnings(ci_lmm(fit_52())), "grouping"), "oneway")
+  d <- lme4::sleepstudy; d$site <- factor(rep(1:3, length.out = nrow(d)))
+  nest <- lmer_q(Reaction ~ 1 + (1 | site/Subject), d)
+  expect_identical(attr(suppressWarnings(ci_lmm(nest)), "grouping"), "nested")
+  cr <- lmer_q(y ~ 1 + (1 | a) + (1 | b) + (1 | a:b), build_44_data())
+  expect_identical(attr(suppressWarnings(ci_lmm(cr)), "grouping"), "crossed")
+  expect_true(is.na(attr(suppressWarnings(ci_lmm(ss_rs(), data.frame(Days = 5))), "grouping")))
+  m2 <- lmer_q(Reaction ~ Days + (Days | Subject) + (1 | site), d)
+  expect_error(ci_lmm(m2, data.frame(Days = 5)), class = "reintervals_error_unsupported")
+})
+
+test_that("claims: the default random-intercept CI and PI do not signal a df fallback on a singular fit", {
+  set.seed(1)
+  m <- lmer_q(y ~ 1 + (1 | g), data.frame(g = factor(rep(1:6, each = 3)), y = rnorm(18)))
+  skip_if_not(lme4::isSingular(m))
+  w <- character()
+  withCallingHandlers({ci_lmm(m); pi_lmm(m)}, warning = function(x) {
+    w <<- c(w, class(x)[1]); invokeRestart("muffleWarning") })
+  expect_false("reintervals_warning_df_fallback" %in% w)
+})
+
+test_that("claims: lmm_predict is a plain function, not a predict() method", {
+  ns <- asNamespace("reintervals")
+  expect_false(any(grepl("^predict\\.", ls(ns, all.names = TRUE))))
+  reg <- ls(get(".__S3MethodsTable__.", envir = ns))
+  expect_false(any(startsWith(reg, "predict.")))
+  expect_false(inherits(lmm_predict, "standardGeneric"))
+})
+
+test_that("claims: Hoffman-Kringle and ems-mls differ on unbalanced and on singular one-way data", {
+  set.seed(4)
+  ub <- data.frame(g = factor(rep(1:6, c(2, 3, 4, 2, 5, 3))))
+  ub$y <- rnorm(6, 0, 2)[ub$g] + rnorm(nrow(ub))
+  m <- lmer_q(y ~ 1 + (1 | g), ub)
+  a <- suppressWarnings(ti_lmm(m)); b <- suppressWarnings(ti_lmm(m, method = "ems-mls"))
+  expect_gt(abs(a$upper - b$upper), 1e-6)
+  set.seed(1)
+  s <- lmer_q(y ~ 1 + (1 | g), data.frame(g = factor(rep(1:6, each = 3)), y = rnorm(18)))
+  skip_if_not(lme4::isSingular(s))
+  a <- suppressWarnings(ti_lmm(s)); b <- suppressWarnings(ti_lmm(s, method = "ems-mls"))
+  expect_gt(abs(a$upper - b$upper), 1e-6)
+})
+
+test_that("claims: the random-slope GPQ TI ignores the random-effects structure (correlated and independent-slope fits agree)", {
+  ctl <- lmm_interval_control(seed = 1, M = 2000)
+  a <- suppressWarnings(ti_lmm(ss_rs(), data.frame(Days = 5), control = ctl))
+  b <- suppressWarnings(ti_lmm(lmer_q(Reaction ~ Days + (Days || Subject), lme4::sleepstudy), data.frame(Days = 5), control = ctl))
+  expect_identical(a[, c("lower", "upper")], b[, c("lower", "upper")])
+})
+
+test_that("claims: evidence statements of ?ti_lmm and ?pi_lmm", {
+  ev <- .validation_evidence
+  ## random-intercept GPQ: content passes every observation-target unit; approx one-sided has no failing row
+  co <- ev$numbers$gpq_content_obs
+  expect_true(all(co$n_pass == co$n_units))
+  w <- ev$warn
+  expect_false(any(w$id == "gpq_ri:observation:approx" & w$side != "two.sided"))
+  expect_true(all(grepl("fixed-slope", w$region[w$id == "gpq_ri:observation:approx"])))
+  ## rule 5.5 validated no warning threshold; rule 5.3 (slope PI) no construction passes
+  expect_false(any(ev$numbers$rule55$validated))
+  cl <- ev$classes
+  expect_false(any(cl$class[cl$option == "slope_pi_method"] == "a"))
+  ## the forced engines: no two-sided unit passes
+  expect_match(cl$evidence[cl$option == "method (ti_lmm)" & cl$value == "forced ems-mls"], "^step 13b: 0/")
+})
+
+test_that("claims: raw engines: ti_anova_raw never calls lme4; design and construction columns", {
+  d <- mbl_appendix_a
+  local_mocked_bindings(lmer = function(...) stop("lme4 used"), VarCorr = function(...) stop("lme4 used"),
+                        getME = function(...) stop("lme4 used"), .package = "lme4")
+  r <- ti_anova_raw(d$Y, d$Month, d$Lot, t0 = 12)
+  expect_identical(r$design, "random_intercept_fixed_slope")
+  expect_identical(r$type, "ti")
+  expect_true(all(c("df", "n_E", "U", "Vhat_Y", "C1", "C2", "beta_hat") %in% names(attr(r, "diagnostics"))))
+  r0 <- ti_anova_raw(hk_assay$conc, NULL, hk_assay$run)
+  expect_identical(r0$design, "random_intercept")
+})
+
+test_that("claims: ti_gpq_raw returns method 'gpq', a construction and design 'random_slope_correlated'", {
+  s <- lme4::sleepstudy
+  r <- suppressWarnings(ti_gpq_raw(s$Reaction, s$Days, s$Subject, t0 = 5, control = lmm_interval_control(seed = 1, M = 2000)))
+  expect_identical(r$method, "gpq")
+  expect_identical(r$design, "random_slope_correlated")
+  expect_true(r$construction %in% c("gpq-approx", "gpq-content"))
+})
+
+test_that("claims: the shipped datasets have the documented shape and values", {
+  expect_identical(dim(mbl_appendix_a), c(26L, 3L))
+  expect_identical(as.vector(table(mbl_appendix_a$Lot)), c(6L, 5L, 2L, 5L, 2L, rep(1L, 6)))
+  expect_identical(sort(unique(mbl_appendix_a$Lot)), LETTERS[1:11])
+  expect_identical(dim(hk_assay), c(18L, 3L))
+  expect_identical(nlevels(hk_assay$run), 6L)
+  expect_identical(sort(unique(hk_assay$replicate)), 1:3)
+  o <- oliva_hauser_dgp
+  expect_identical(c(o$beta0, o$beta1, o$s2e, o$kappa, o$t0), c(100, -0.03, 1, 1, 20))
+  expect_equal(o$tau2_at_t0, 8.439388, tolerance = 1e-7)
+})
+
+test_that("claims: generated message wording follows the evidence", {
+  expect_identical(.ratio_guard_range_text(), "1.25 to 1.5")
+  co <- .validation_evidence$numbers$gpq_content_obs
+  expect_identical(grepl("every", .content_obs_text()), all(co$n_pass == co$n_units))
+  expect_identical(.rule54_text() == "no threshold passed",
+                   !any(tapply(.validation_evidence$numbers$rule54$PASS, .validation_evidence$numbers$rule54$dfT, all)))
+  expect_identical(.validation_evidence$meta$design$M, 20000)
+  expect_identical(eval(formals(lmm_interval_control)$M), 20000L)
+  ## warnings point to the summary vignette, which has the sections the messages name
+  v <- testthat::test_path("..", "..", "vignettes", "validation-summary.Rmd")
+  skip_if_not(file.exists(v))
+  expect_true(any(grepl("^#+ Failing regions without a warning", readLines(v, warn = FALSE))))
+})
+
+test_that("claims: limitation and not-validated messages carry their stated text", {
+  w <- function(expr) { out <- list(); withCallingHandlers(expr, warning = function(x) {
+    out[[length(out) + 1L]] <<- x; invokeRestart("muffleWarning") }); out }
+  ws <- w(pi_lmm(fit_52(), control = lmm_interval_control(pi_df = "ratio-guard", pi_df_ratio = 2)))
+  m <- vapply(ws, conditionMessage, "")
+  expect_true(any(grepl("is not validated: no passing validation result", m) &
+                  grepl("validated values: 1.25 to 1.5", m, fixed = TRUE)))
+  ## the forced ems-mls tail on a single-observation fixed-slope design
+  d <- mbl_appendix_a
+  fm <- lmer_q(Y ~ Month + (1 | Lot), d)
+  ws <- w(ti_lmm(fm, data.frame(Month = 12), method = "ems-mls"))
+  m <- paste(vapply(ws, conditionMessage, ""), collapse = " ")
+  fe <- .validation_evidence$numbers$forced_ems_stag
+  expect_match(m, "On staggered and single-observation fixed-slope designs, where auto uses", fixed = TRUE)
+  expect_match(m, .worst_by_group(fe$lo, fe$levels, word = ""), fixed = TRUE)
+  ## every limitation message ends by pointing to the summary vignette
+  ws <- w(ci_lmm(fit_52(), control = lmm_interval_control(ci_df = "kenward-roger")))
+  lim <- Filter(function(x) inherits(x, "reintervals_warning_limitation"), ws)
+  expect_true(length(lim) > 0 && all(grepl("vignette(\"validation-summary\")", vapply(lim, conditionMessage, ""), fixed = TRUE)))
+})
+
+test_that("claims: internal guard messages are classed errors and warnings", {
+  ## GPQ data preparation
+  expect_error(.gpq_prepare(rnorm(4), c(0, 1, 2, 3), rep(1, 4)), "needs >= 2 batches", class = "reintervals_error_groups")
+  expect_error(.gpq_prepare(rnorm(9), c(0, 1e-15, 1e-15, 0, 1, 2, 0, 1, 2), rep(1:3, each = 3)), "numerically indistinguishable",
+               class = "reintervals_error_time_points")
+  expect_error(.gpq_prepare_ri(rnorm(4), matrix(0, 4, 0), rep(1, 4)), "needs >= 2 lots", class = "reintervals_error_groups")
+  y0 <- rep(c(1, 5, 9), each = 3)
+  expect_warning(.gpq_prepare_ri(y0, matrix(0, 9, 0), rep(1:3, each = 3)), "residual sum of squares is zero",
+                 class = "reintervals_warning_limitation")
+  ## fv-anova
+  expect_error(.lotline(rnorm(4), c(0, 1, 2, 3), rep(1, 4), t0 = 1), "needs >= 2 lots", class = "reintervals_error_groups")
+  tt <- rep(0:3, 3); yy <- 10 + 2 * tt + rep(c(-0.1, 0.1, 0, 0.05), 3)
+  expect_error(.ngm_fv_anova(yy, tt, rep(1:3, each = 4), t0s = 2), "fv-anova new-group-mean variance is zero",
+               class = "reintervals_error_numerical")
+  ## the new-group-mean W guard: identical group means
+  dd <- data.frame(g = factor(rep(1:4, each = 3)), y = rep(c(-1, 0, 1), 4))
+  mm <- lmer_q(y ~ 1 + (1 | g), dd)
+  expect_error(new_group_mean_lmm(mm, control = lmm_interval_control(ngm_method = "classical")),
+               "variance W is not positive", class = "reintervals_error_numerical")
+  expect_error(new_group_mean_lmm(mm), "variance W is not positive", class = "reintervals_error_numerical")
+  ## raw ANOVA: no residual df
+  expect_error(ti_anova_raw(c(1, 2, 3), c(0, 1, 0), c(1, 1, 2), t0 = 1), "non-positive residual df",
+               class = "reintervals_error_residual_df")
+  ## constructors and extraction
+  expect_error(re_components(components = c(run = 1, Residual = 1), dfs = c(ci = 5, pi = 10), mean = 1,
+                             var_mean = 0.1, design = 1), "`design` must be a character scalar",
+               fixed = TRUE, class = "reintervals_error_input")
+  expect_error(ci_mean(re_components(components = c(run = 1, Residual = 1), dfs = c(pi = 10), mean = 1,
+                                     var_mean = 0.1)), "The extraction layer (vc_extract()) supplies it",
+               fixed = TRUE, class = "reintervals_error_input")
+  expect_error(vc_extract(1), "must be a fitted `lmerMod`", fixed = TRUE, class = "reintervals_error_input")
+  expect_error(vfun_components(type = "M1", phi = c(s2_0 = 0.5, s2e = 0.5), mean = 100, var_mean = 0.05,
+                               V_G = 0.5, V_T = 1, dfs = c(F = 5, T = 7), t0 = 12, cov = matrix(NA_real_, 2, 2)),
+               "entries must be finite", class = "reintervals_error_input")
+  d <- lme4::sleepstudy; d$site <- factor(rep(1:3, length.out = nrow(d)))
+  expect_error(vfun_extract(lmer_q(Reaction ~ Days + (Days | Subject) + (1 | site), d), t0 = 5),
+               "exactly one grouping factor is supported", class = "reintervals_error_unsupported")
+  expect_error(.solve_k_observable(matrix(c(1, 1, 1, 1), 2, 2)), "coefficient matrix is singular",
+               class = "reintervals_error_numerical")
+  syn <- ems_synthesis(build_44_counts(), "crossed")
+  expect_error(ems_list_from_synthesis(syn, c(A = 1)), "is missing components for", class = "reintervals_error_input")
+  ## the guard after the design check, reached by mocking the decomposition away
+  local_mocked_bindings(.design_components_fit = function(...) list(ems = NULL))
+  nest <- lmer_q(Reaction ~ 1 + (1 | site/Subject), d)
+  expect_error(new_group_mean_lmm(nest), "no closed-form variance decomposition", class = "reintervals_error_design")
+})
+
+test_that("claims: NEWS and cran-comments name the preview version that DESCRIPTION sets", {
+  root <- testthat::test_path("..", "..")
+  news <- file.path(root, "NEWS.md"); cc <- file.path(root, "cran-comments.md")
+  skip_if_not(file.exists(news) && file.exists(cc), "NEWS.md / cran-comments.md are not available")
+  ver <- as.character(utils::packageVersion("reintervals"))
+  expect_identical(ver, "0.2.0.9000")
+  n <- readLines(news, warn = FALSE)
+  expect_identical(n[1], "# reintervals 1.0.0")
+  expect_true(any(grepl(paste0("preview builds report version ", ver, "."), n, fixed = TRUE)))
+  expect_true(any(grepl(paste0("Preview builds before submission report version ", ver, ";"),
+                        readLines(cc, warn = FALSE), fixed = TRUE)))
+})

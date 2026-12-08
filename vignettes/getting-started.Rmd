@@ -1,0 +1,250 @@
+---
+title: "Getting started with reintervals"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting started with reintervals}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+old <- options(width = 90)
+library(reintervals)
+```
+
+`reintervals` computes four kinds of interval for a linear mixed model fitted
+with `lme4::lmer()`. The four verbs share the model, `newdata`, `level`,
+`sides`, `method` and `control` arguments (`ti_lmm()` adds the content `P`
+and the target `over`), and return an `lmm_interval` data frame with the
+same columns.
+
+## 1. The four interval types
+
+| Verb | Interval | Target |
+|---|---|---|
+| `ci_lmm()` | confidence interval for the mean | uncertainty in the average response at a point |
+| `pi_lmm()` | prediction interval for one future observation | where a single new measurement will fall |
+| `ti_lmm()` | tolerance interval covering a proportion `P` of the population | a content/coverage statement (e.g. "99% of units, 95% confident") |
+| `new_group_mean_lmm()` | the CInew / new-batch-mean interval | where the mean of one new, unobserved group/batch will fall |
+
+`lmm_predict(model, interval = ...)` is a `predict()`-style wrapper over the
+four. The engine that computes each interval is chosen automatically from the
+fitted model; `method = ` can override it only within the engines allowed for
+that model's design (Section 4).
+
+## 2. The four verbs on a random-intercept model
+
+We use `sleepstudy` (reaction time by `Days`, random intercept per `Subject`):
+
+```{r ri-fit}
+fm <- lme4::lmer(Reaction ~ Days + (1 | Subject), data = lme4::sleepstudy)
+
+ci_lmm(fm, newdata = data.frame(Days = 5))
+pi_lmm(fm, newdata = data.frame(Days = 5))
+ti_lmm(fm, newdata = data.frame(Days = 5), P = 0.99)
+new_group_mean_lmm(fm, newdata = data.frame(Days = 5))
+```
+
+### Reading the output
+
+Every verb returns the same `lmm_interval` columns:
+
+* the eval-point column(s), named by the actual predictor (`Days` here);
+* `type` (`ci`/`pi`/`ti`/`new_group_mean`), `estimate`, `lower`, `upper`;
+* `level` (the confidence, `1 - alpha`), `P` (the content proportion for `ti`,
+  `NA` for the coverage intervals) and `sides`;
+* `method` (the engine that ran) and `construction` (the arm or df rule
+  actually used on the row, after defaults, caps, guards and fallbacks, e.g.
+  `"capped-kr"` or `"capped-kr:containment"` on a random-intercept confidence
+  row; see `?ci_lmm`);
+* `design` (the route-independent model class);
+* the per-row flags `singular`, `boundary`, `vg_floored`.
+
+Engine-specific extras (degrees of freedom, GPQ/ANOVA intermediates) live in an
+attribute, and the random-intercept topology in another:
+
+```{r ri-attrs}
+ci <- ci_lmm(fm, newdata = data.frame(Days = 5))
+str(attr(ci, "diagnostics"))
+attr(ci, "grouping")
+```
+
+## 3. Stability examples from the literature
+
+The next two examples rerun, when the vignette is built, two of the published
+results that the package is validated against.
+
+### Montes-Burdick-Leblond (2019) Appendix A
+
+`mbl_appendix_a` is the committed Appendix A dataset (11 lots, mixing
+multi-timepoint stability lots with release-only single-observation lots). The
+published two-sided 99%-content / 95%-confidence tolerance interval at month 12
+is (57.25, 75.41).
+
+```{r mbl}
+head(mbl_appendix_a)
+fm_mbl <- lme4::lmer(Y ~ Month + (1 | Lot), data = mbl_appendix_a)
+ti_lmm(fm_mbl, newdata = data.frame(Month = 12), P = 0.99)
+```
+
+The dispatcher routes this single-observation design to the unweighted lot-mean
+ANOVA engine (`method = "anova-mls"`), which reproduces the published number.
+
+### Oliva-Aviles & Hauser (2025) GPQ
+
+`oliva_hauser_dgp` is the published Section-5 data-generating specification. The
+content variance the GPQ method targets at `t0 = 20` has the closed form
+`tau^2 = 8.439`.
+
+```{r gpq-closed}
+oliva_hauser_dgp$tau2_at_t0
+```
+
+The GPQ engine is Monte Carlo, so its `tau^2` estimate (`tau2_med`) is noisy on
+a single dataset; its expectation is the closed-form value. The code below
+simulates 20 datasets from the published DGP and averages the estimates.
+
+```{r gpq-recovery}
+d <- oliva_hauser_dgp
+sim_one <- function(seed, K = 40) {
+  set.seed(seed)
+  Lc <- chol(matrix(c(d$s2_0, d$s01, d$s01, d$s2_1), 2, 2))
+  do.call(rbind, lapply(seq_len(K), function(k) {
+    a <- as.numeric(crossprod(Lc, rnorm(2)))                 # batch random effects
+    data.frame(batch = k, time = d$times,
+               y = (d$beta0 + a[1]) + (d$beta1 + a[2]) * d$times +
+                   rnorm(length(d$times), 0, sqrt(d$s2e)))
+  }))
+}
+gpq_tau2 <- function(s) {
+  x <- sim_one(s)
+  g <- ti_gpq_raw(x$y, x$time, x$batch, t0 = 20, P = 0.90, level = 0.95,
+                  c_resid = 0, control = lmm_interval_control(seed = s, M = 2000))
+  attr(g, "diagnostics")$tau2_med
+}
+tau2_first <- gpq_tau2(1)
+```
+
+`t0 = `r d$t0`` lies beyond the last observed month (`r max(d$times)`), as in
+Oliva-Aviles & Hauser (2025); the package warns whenever a slope-model
+interval extrapolates.
+
+```{r gpq-recovery-rest}
+## the same warning, muffled by class for the 20 datasets
+tau2_med <- withCallingHandlers(
+  vapply(1:20, gpq_tau2, numeric(1)),
+  reintervals_warning_extrapolation = function(w) invokeRestart("muffleWarning"))
+
+c(closed_form = d$tau2_at_t0, mean_gpq_tau2 = mean(tau2_med))
+```
+
+The mean of the 20 GPQ estimates, `r sprintf("%.3f", mean(tau2_med))`, is close
+to the published `r sprintf("%.3f", d$tau2_at_t0)`. The package's test suite
+checks the exact closed form and the agreement of the GPQ engine's content
+variance with it.
+
+## 4. Engines and scope
+
+The engine is chosen from the fitted model's structure, and can differ between
+the verbs (full mapping in `vignette("choosing-an-interval")` and
+`?reintervals-models`):
+
+| Model class | CI / PI | new-group-mean | TI |
+|---|---|---|---|
+| random intercept, intercept-only one-way (`y ~ 1 + (1 | g)`) | `ems-mls` | `anova-mls` | `anova-mls` (Hoffman & Kringle 2005) |
+| random intercept, nested, crossed (with interaction), or one-way with covariates | `ems-mls` | `ems-mls` | `ems-mls` |
+| random intercept, nested or crossed, + fixed slope | `ems-mls` | `ems-mls` | error (`reintervals_error_design`) |
+| random intercept + fixed slope, clean balanced | `ems-mls` | `anova-mls` | `ems-mls` |
+| random intercept + fixed slope, single-observation / unbalanced | `ems-mls` | `anova-mls` | `anova-mls` |
+| random slope, future-observation (any fit; singular flagged) | `reml` | `fv-anova` | `gpq` (two- and one-sided) |
+| random slope, batch-mean (`over = "group_mean"`, TI only) | none | none | `gpq` |
+
+The new-group-mean interval targets the true mean of a new innermost cell (a new
+group, a new B-within-A cell, a new (a, b) cell, or a new lot at `t0`); on
+fixed-slope and intercept-only one-way designs it is a package construction
+around the unweighted lot-mean center of Montes et al. (2019).
+
+Every random-slope tolerance interval is `gpq`. It is a Monte Carlo method with
+default `M = 20000`, the size used in validation, and
+`lmm_interval_control(seed = )` makes it reproducible. The REML closed-form
+tolerance interval (`"reml-mls"`) was removed in 1.0.0 in favor of `gpq`. The random-slope CI and PI are tagged `"reml"` and the
+new-group-mean interval `"fv-anova"` (per-lot OLS fitted values). On a
+single-observation / unbalanced fixed-slope design the TI moves to `anova-mls`
+while CI and PI stay on `ems-mls`. The intercept-only one-way TI uses
+`anova-mls`, the Hoffman & Kringle (2005) interval, balanced or not.
+
+On the random-intercept path the confidence interval uses the Kenward-Roger
+standard error (pbkrtest). Its df is the Kenward-Roger df capped at the
+containment df (`A - 1` one-way or nested, `min(A, B) - 1` crossed,
+`K - 1` with a fixed slope). The prediction interval caps the Francq et al.
+(2019) df at the same containment df. The validation studies selected both
+rules (`vignette("validation-summary")`). The df source is in
+`attr(., "diagnostics")$df_method`, and the rule actually used on each row in
+the `construction` column.
+
+`method = "auto"` (the default) picks the engine in the table. Any other value
+is an error unless it is in the allowed set for that model's design and
+interval. For CI, PI, and new-group-mean the only allowed engine is the one in
+the table. For the tolerance interval, an intercept-only one-way model and a
+fixed-slope model accept both MLS engines, `"anova-mls"` and `"ems-mls"`;
+forcing the one that `"auto"` does not use warns (two-sided: validated with
+limitations; one-sided: not validated) and is mainly useful for comparison. A
+random-intercept model with a single random factor also accepts `"gpq"`
+(validated with limitations; `vignette("choosing-an-interval")`). Nested and
+crossed models accept only `"ems-mls"`, and random-slope models only `"gpq"`.
+`"reml-mls"` is defunct and errors.
+
+Random-intercept models accept general fixed effects, except that `ti_lmm()`
+refuses a fixed slope combined with nested or crossed grouping factors.
+Random-slope models accept a single continuous covariate (the stability
+design).
+
+### Warnings
+
+Every limitation warning names a documented region. A non-default option that the
+validation studies found to under-cover somewhere signals
+`reintervals_warning_limitation` with the failing region and its worst
+measured coverage; the 0.2.0 Satterthwaite confidence interval on the
+single-observation MBL design is an example.
+
+```{r c1-warning}
+ci_lmm(fm_mbl, newdata = data.frame(Month = 12),
+       control = lmm_interval_control(ci_df = "satterthwaite"))
+```
+
+The default confidence interval passes on this design and does not warn:
+
+```{r c1-default}
+ci_lmm(fm_mbl, newdata = data.frame(Month = 12))
+```
+
+The class of every option value and the regions behind each warning are in
+`vignette("validation-summary")`.
+
+## 5. Limitations
+
+* The `vg_floored` flag is a defensive guard. A valid `lmer` fit has a
+  positive-semidefinite random-effect covariance, so the between-group
+  variance `V_G(t0) = z0' Sigma z0` is non-negative at every `t0`. The floor
+  and the flag apply only when a numerically degenerate fit drives it below
+  zero. On a valid fit the flag is `FALSE`/`NA`.
+
+* `V_G` is quadratic in the time covariate. Evaluating a slope interval at a
+  `t0` outside the observed time range extrapolates that quadratic. The
+  interval is still returned, with a warning of class
+  `reintervals_warning_extrapolation` naming the out-of-range `t0`.
+
+## 6. Where to go next
+
+* `?reintervals`: package overview and the engine and scope map.
+* `?reintervals-models`: the mapping from model class to engine, and the
+  design tags.
+* `?ci_lmm`: the full `lmm_interval` output contract, shared by all verbs.
+* `vignette("validation-summary")`: the validation evidence behind the
+  defaults and warnings.
+* `NEWS.md`: the change log.
+
+```{r teardown, include = FALSE}
+options(old)
+```

@@ -1,0 +1,470 @@
+---
+title: "Validation summary"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Validation summary}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", echo = FALSE)
+library(reintervals)
+ev <- utils::getFromNamespace(".validation_evidence", "reintervals")
+m <- ev$meta
+n <- ev$numbers
+f3 <- function(x) sprintf("%.3f", x)
+rng <- function(lo, hi) ifelse(f3(lo) == f3(hi), f3(lo), paste0(f3(lo), "-", f3(hi)))
+tab <- function(d, ...) knitr::kable(d, row.names = FALSE, ...)
+```
+
+This vignette summarizes the simulation evidence behind the defaults and
+warnings of reintervals `r as.character(utils::packageVersion("reintervals"))`.
+Every result below is read from the package's internal evidence table (the
+decision-rule thresholds are quoted from the pre-registrations). The
+script `data-raw/validation/make_evidence.R` computes that table from the
+decision files of the study repository `r m$study_repository`; the script is
+in the source repository, not in the installed package. The table records
+each input file with the commit that last changed it (section *Sources*).
+
+## The three studies
+
+**Step 13** was pre-registered and frozen before any result
+(pre-registration SHA-256 prefix `r m$step13$prereg_sha256_prefix`, harness
+`r m$step13$harness`, results `r m$step13$results`, package under test
+`r m$step13$package`). It ran every interval verb, side and arm on
+`r m$design$n_cells` dataset-cells in `r length(m$design$cells)` blocks:
+`r paste(paste0(names(m$design$cells), " (", m$design$cells, ")"), collapse = ", ")`.
+G1 is the one-way random-intercept model, G2 two-fold nested, G3 crossed with
+interaction, G4 a random intercept with a fixed time slope (full, staggered
+and single-observation schedules, evaluation at, inside and beyond the
+observed times), G5 and G5-W3 random-slope models, G6 random-intercept models
+with covariates. Each cell ran at least `r format(m$design$R, big.mark = ",")`
+replicates, with call-level reruns at `r format(m$design$R_rerun, big.mark = ",")`.
+
+**Step 13b** is a post-hoc addendum, frozen at `r m$step13b$prereg_frozen`
+before any study cell ran (selection-rule outputs `r m$step13b$rules`, package
+under test `r m$step13b$package`). It used fresh seeds on the same grid, with
+`r format(m$design$R13b, big.mark = ",")` replicates per cell and
+`r format(m$design$M, big.mark = ",")` GPQ draws. It tested the guarded
+constructions derived from the step-13 data. These are the capped prediction
+and confidence dfs, the random-slope prediction arms, the random-intercept GPQ
+tolerance interval and its content construction, the forced engines and the
+GPQ reroute.
+
+**Step 13c** is a second addendum, frozen at `r m$step13c$prereg_frozen`
+(pre-registration SHA-256 prefix `r m$step13c$prereg_sha256_prefix`) before
+any coverage at its levels was computed (decisions `r m$step13c$results`). It
+decided the six default arms of the confidence, prediction and new-group-mean
+intervals at confidence
+`r paste(sprintf("%.2f", m$step13c$levels), collapse = ", ")`, where steps 13
+and 13b ran them at 0.95 only. It ran no new design: it recomputed the stored
+step-13 and step-13b replicates at each level (the df and the route do not
+depend on the level, which enters only through the t quantile) and applied
+the same decision rule with thresholds re-derived per level (exact binomial
+counts for the confidence interval, the empirical MCSE for the prediction and
+new-group-mean intervals, and a margin of 0.4 × (1 − level), which is 0.02 at
+0.95). Where the decision needed a rerun that the stored files lacked, it ran
+one with the original package libraries and the rerun seeds of the source
+study. The other arms were not in its scope.
+
+**Decision rule** (all three studies, fixed in advance). A *unit* is an arm × verb
+× target × side (× content `P` × confidence for tolerance intervals) over every
+cell where the arm runs. A unit *passes* when no cell is below nominal − 3·MCSE,
+at most 5% of cells are below nominal − 2·MCSE, and no stratum (block × number
+of groups or lots × variance regime) holds more than one rerun-confirmed cell
+below nominal − 2·MCSE. Errors and non-finite limits count as misses
+(step-13 pre-registration, section 1). A
+failing stratum whose worst rerun-confirmed coverage is within
+`r m$design$margin` of nominal is a documented limitation, and the verb returns
+the interval with a warning. Below that margin the step-13 pre-registration
+(section 3.1) calls for an error in that stratum.
+
+Version 1.0.0 departs from the pre-registration here. In a stratum below the
+margin it computes the interval and signals `reintervals_warning_limitation`
+with the region and the worst measured coverage for each confidence level; it
+does not signal an error. The failing regions are defined partly by true
+variance parameters (the between-lot share, or the slope variance on
+random-slope models), which the user cannot observe, so an error would withhold
+the method across the whole region, while the warning reports the
+measured shortfall. This is deviation D9 in `step13/DEVIATIONS.md`
+of the study repository.
+
+Step 13: `r n$study13$pass` of `r n$study13$units` units pass. Step 13b:
+`r n$study13b$pass` of `r n$study13b$units` units pass. Step 13c:
+`r m$step13c$pass` of `r m$step13c$units` units pass.
+
+## Defaults and their evidence
+
+```{r defaults}
+cl <- ev$classes
+w13b <- n$widths13b
+w13 <- n$widths13
+ratio <- function(d, side) {
+  x <- d[d$side == side, ]
+  med <- if ("median_ratio" %in% names(x)) x$median_ratio else x$median
+  lo <- if ("min_ratio" %in% names(x)) x$min_ratio else x$min
+  hi <- if ("max_ratio" %in% names(x)) x$max_ratio else x$max
+  sprintf("%.3f (%.3f-%.3f)", med, lo, hi)
+}
+r52 <- n$rule52[n$rule52$arm == "capped-kr", ]
+r51 <- n$rule51[n$rule51$arm == "capped", ]
+sel2 <- n$h2_selection
+## the verdict words of the table below, checked against the evidence: building
+## this vignette stops if one becomes false
+is_cls <- function(o, v, k) all(cl$class[cl$option == o & cl$value %in% v] == k)
+stopifnot("13b rule 5.2: capped-kr passes every side" = isTRUE(r52$pass_every_side))
+stopifnot("13b rule 5.1: capped passes every side" = isTRUE(r51$pass_every_side))
+stopifnot("step 13: all three slope_ci_df arms pass" = all(cl$class[cl$option == "slope_ci_df"] == "a"))
+stopifnot("step 13: fv-anova is the only slope_ngm_method arm that passes" =
+            is_cls("slope_ngm_method", "fv-anova", "a") &&
+            !any(cl$class[cl$option == "slope_ngm_method" & cl$value != "fv-anova"] == "a"))
+stopifnot("13b rule 5.3: no slope_pi_method arm passes" = !any(cl$class[cl$option == "slope_pi_method"] == "a"))
+stopifnot("step 13: package, broad-inference and hts fail" =
+            !any(cl$class[cl$option == "ngm_method" & cl$value %in% c("package", "broad-inference", "hts")] == "a"))
+stopifnot("gpq_two_sided content is class b" = is_cls("gpq_two_sided", "content", "b"))
+stopifnot("13b rule 5.4: no reroute threshold passes" = !any(tapply(n$rule54$PASS, n$rule54$dfT, all)))
+stopifnot("13b rule 5.5: no warning threshold validated" = !any(n$rule55$validated))
+d <- data.frame(
+  quantity = c("CI, random intercept", "PI, random intercept", "CI, random slope",
+               "new-group mean, random slope", "PI, random slope",
+               "new-group mean, random intercept", "two-sided GPQ TI", "TI routing"),
+  default = c("ci_df = \"capped-kr\"", "pi_df = \"capped\"", "slope_ci_df = \"k-minus-1\"",
+              "slope_ngm_method = \"fv-anova\"", "slope_pi_method = \"reml\" (unchanged)",
+              "ngm_method = \"package\" (unchanged)", "gpq_two_sided = \"approx\" (unchanged)",
+              "method = \"auto\" (unchanged)"),
+  evidence = c(
+    sprintf("13b rule 5.2: passes every side (worst %s / %s / %s); cap binds on %.1f%% of rows (a df tie counts as not binding)",
+            f3(r52$worst_two.sided), f3(r52$worst_lower), f3(r52$worst_upper),
+            100 * r52$cap_binds_rate),
+    sprintf("13b rule 5.1: passes every side (worst %s / %s / %s); cap binds on %.1f%% of rows (a df tie counts as not binding)",
+            f3(r51$worst_two.sided), f3(r51$worst_lower), f3(r51$worst_upper),
+            100 * r51$cap_binds_rate),
+    paste0("step 13: all three arms pass; k-minus-1 selected in ",
+           paste(paste0(sel2$selected, " strata (", sel2$side, ")"), collapse = ", ")),
+    "step 13: the only arm that passes (every stratum, every side)",
+    "13b rule 5.3: no arm passes; the rule keeps reml (limitation warning on every random-slope fit)",
+    "step 13: package, broad-inference and hts fail (classical, class a, applies to balanced intercept-only one-way data only); limitation warning with few lots (fixed slope)",
+    "default kept; content is validated with limitations (fails for the RI group-mean target)",
+    "13b rule 5.4: no reroute threshold passes; rule 5.5: no warning threshold validated"),
+  width_vs_0.2.0 = c(
+    paste("vs kenward-roger:", ratio(w13b[w13b$arm == "capped-kr", ], "two.sided")),
+    paste("vs francq-satterthwaite:", ratio(w13b[w13b$arm == "capped", ], "two.sided")),
+    paste("vs hessian-satterthwaite:", ratio(w13[w13$arm == "k-minus-1", ], "two.sided")),
+    paste("vs reml:", ratio(w13[w13$arm == "fv-anova", ], "two.sided")),
+    "", "", "", ""),
+  stringsAsFactors = FALSE)
+tab(d, col.names = c("Quantity", "Default (1.0.0)", "Evidence",
+                     "Two-sided width ratio, median (min-max)"))
+```
+
+Width ratios are the median over decision cells of the per-cell median-width
+ratio to the 0.2.0 default, on the main replicate family (13b rule 5.7 for the
+capped dfs; the same computation on the step-13 cells for the random-slope
+arms). The capped intervals are wider where the cap binds and identical
+elsewhere.
+
+## Every option and its class
+
+* **a, validated**: every unit where the value was tested passes. No warning.
+* **b, validated with limitations**: at least one unit fails. A warning of
+  class `reintervals_warning_limitation` names the failing region where the
+  value is applied (only for the sides, and for tolerance intervals the
+  confidence group, where a stratum's worst coverage is below nominal).
+* **c, not validated**: no passing selection-rule result, or never simulated.
+  A warning of class `reintervals_warning_unvalidated`.
+
+The step-13b addendum offered a non-default option only where step 13b
+validated it. Version 1.0.0 keeps every option available, with its class and
+its warning. This is deviation E1 in `step13b/DEVIATIONS.md` of the
+study repository.
+
+```{r classes}
+is_design <- grepl("^design", cl$option)
+x <- cl[!is_design, c("option", "value", "default", "class", "evidence", "tested")]
+x$default <- ifelse(x$default, "yes", "")
+tab(x, col.names = c("Option", "Value", "Default", "Class", "Units", "Tested region"))
+```
+
+The *tested region* lists the blocks (G1-G6, above), the number of strata,
+the sides and the confidence (or `(P, confidence)` pairs for tolerance
+intervals). The `method (ti_lmm)` rows are the tolerance-interval engines:
+`auto` is the shipped routing, `forced` an engine that the auto route would
+not use, `gpq (random intercept)` the GPQ route on random-intercept models.
+
+## Confidence levels
+
+```{r levels-setup}
+lc <- ev$level_classes
+lw <- ev$level_warn
+lv_all <- sort(unique(lc$level))
+lv13c <- setdiff(lv_all, 0.95)
+stopifnot("the three coverage verbs share their tested levels" =
+            setequal(names(ev$tested_levels), c("ci_lmm", "pi_lmm", "new_group_mean_lmm")) &&
+            length(unique(ev$tested_levels)) == 1L &&
+            isTRUE(all.equal(ev$tested_levels[[1]], lv_all)))
+stopifnot("every default has a class at every tested level and side" =
+            all(lc$n_units > 0L) && nrow(lc) == 6L * length(lv_all) * 3L)
+lw_keys <- unique(paste(lw$id, lw$level, lw$side))
+lb <- lc[lc$class == "b" & lc$level != 0.95, ]
+lb_keys <- paste0(lb$option, ":", lb$value, " ", lb$level, " ", lb$side)
+stopifnot("a limitation row exists exactly where a default is class b away from 0.95" =
+            setequal(lw_keys, lb_keys))
+spl <- n$slope_pi_levels
+```
+
+The default arms of `ci_lmm()`, `pi_lmm()` and `new_group_mean_lmm()` were
+decided at confidence `r paste(sprintf("%.2f", lv_all), collapse = ", ")`:
+0.95 in steps 13 and 13b, the others in step 13c. The class of each default
+by side and level (a: every unit passes; b: a unit fails):
+
+```{r level-classes}
+lc$arm <- paste0(lc$option, " = \"", lc$value, "\"")
+wide <- reshape(lc[, c("arm", "side", "level", "class")], idvar = c("arm", "side"),
+                timevar = "level", direction = "wide")
+names(wide) <- c("Default", "Side", sprintf("%.2f", lv_all))
+tab(wide)
+```
+
+At a level other than 0.95, a default of class b signals
+`reintervals_warning_limitation` once per call for the requested sides where
+it is class b. The message names the level and the failing regions at that
+level with their worst coverage (nominal = that level). The regions come from
+the failing strata of that level alone, and the 0.95 warnings of the defaults
+are not carried over. At `r paste(sprintf("%.2f", lv13c), collapse = ", ")` the
+failing cells of the random-slope prediction interval include non-singular fits below nominal
+(`r paste(tapply(spl$nonsingular_below, spl$level, sum), collapse = ", ")` of
+`r paste(tapply(spl$n_cells, spl$level, sum), collapse = ", ")` cells
+confirmed below nominal − 2·MCSE, summed over sides), so at those levels the random-slope arms warn on every
+random-slope fit, as `slope_pi_method = "reml"` does at 0.95 (section *Known limitations*). The random-intercept new-group mean (`ngm_method =
+"package"`) warns on fixed-slope models with at most the largest failing lot
+count of that level and side, as at 0.95. A default of class a at a level does
+not warn there, even when it is class b at 0.95. A failing stratum below the
+level's margin keeps the limitation warning, as at 0.95 (deviation D9, which
+the step-13c pre-registration inherits). Every failing cell at these levels is
+reached by its warning.
+
+```{r level-regions}
+x <- lw
+x$level <- sprintf("%.2f", x$level)
+tab(x[, c("level", "id", "side", "region")],
+    col.names = c("Confidence", "Default", "Side", "Region (worst coverage, nominal = the confidence)"))
+```
+
+The other arms were not in the scope of step 13c. Away from 0.95 they are not
+validated and signal `reintervals_warning_unvalidated` (option the arm,
+naming the levels): the row `level (non-default arms of ci_lmm, pi_lmm,
+new_group_mean_lmm)` of the class table above. At 0.95 their class is
+unchanged. At any other `level` (or `alpha`), including a level between
+tested ones (e.g. 0.975), the three verbs compute the interval with the same
+construction and df and signal `reintervals_warning_unvalidated` once per
+call (option `"level"`): the row `level (ci_lmm, pi_lmm, new_group_mean_lmm)`.
+The tolerance intervals keep their own classes by content and confidence (the
+`(P, confidence)` pairs of their tested regions).
+
+## Designs outside the simulated set
+
+Every verb warns on a design that no cell of the studies has. The
+evidence script fits every one of the `r m$design$n_cells` grid cells with the
+harness's own generator and records its *design class*. A design class has
+three parts: the random-effect structure; the fixed part (intercept only, one
+between-group covariate, one within-group covariate, or a fixed time slope,
+else the number of terms and coefficients); and the balance, where the
+routing depends on it (nested and crossed random intercepts; clean balance of
+the one-factor fixed slope). The fixed part is read from the column space of
+the fixed-effects model matrix, not from the formula: `y ~ 0 + f` with `f` a
+factor spans the intercept and is the same design as `y ~ 1 + f`; only a fixed
+part whose span excludes the constant (such as `y ~ 0 + x`, `x` numeric)
+counts as having no intercept. The grid cells fall in
+`r nrow(ev$covered_designs)` covered classes:
+
+```{r covered-designs}
+cd <- ev$covered_designs
+stopifnot("covered classes account for every grid cell" =
+            sum(cd$n_cells) == m$design$n_cells)
+tab(cd[, c("random", "fixed", "balance", "n_cells", "blocks")],
+    col.names = c("Random effects", "Fixed part", "Balance", "Cells", "Blocks"))
+```
+
+On a model whose class is not in this list, `ci_lmm()`, `pi_lmm()`,
+`new_group_mean_lmm()` and `ti_lmm()` compute the interval and signal
+`reintervals_warning_unvalidated` once per call, naming the design. A verb
+that refuses a design keeps its error and does not warn. The uncovered designs
+fall in the class-c rows below.
+
+Five of the rows are the design routes that warned before the covered list
+existed. Three are the random-intercept models that are crossed without
+interaction, that have three grouping factors other than two crossed factors
+with their interaction (for example three-level nesting,
+`(1 | a) + (1 | a:b) + (1 | a:b:c)`), or that have four or more grouping
+factors. On these models `ci_lmm()` and `pi_lmm()` run the `ems-mls` engine
+with the default df rules, and `ti_lmm()` and `new_group_mean_lmm()` signal an
+error. The other two are random intercepts with nested or
+crossed-with-interaction grouping factors and one numeric covariate that
+varies within groups (a fixed slope). On these models `ci_lmm()`, `pi_lmm()`
+and `new_group_mean_lmm()` run the `ems-mls` engine with the default rules,
+and `ti_lmm()` signals an error of class `reintervals_error_design` for every
+method: the fixed-slope tolerance interval is defined for one grouping factor
+in the package. No cell of either study fits any of the five designs (the
+evidence script checks the `r m$design$n_cells` grid cells and stops if one
+does), so the intervals computed on them are class c and, like every class-c
+value, signal `reintervals_warning_unvalidated`.
+
+The other six rows (verbs: every verb) are the designs that warn since the
+covered list replaced those five routes. Examples: a random intercept with a
+within-group covariate and another covariate; a nested random intercept with
+a covariate that is constant within the top-level groups. A crossed design has
+no between-group covariate: a covariate constant within the levels of one
+factor varies within the levels of the other, so a numeric one is a fixed
+slope and falls in the crossed fixed-slope row.
+
+```{r classes-design}
+xd <- cl[is_design, c("option", "value", "class", "evidence", "tested")]
+xd$option <- sub("^design \\((.*)\\)$", "\\1", xd$option)
+stopifnot("eleven class-c design rows" = nrow(xd) == 11L && all(xd$class == "c"))
+tab(xd, col.names = c("Verbs", "Design", "Class", "Evidence", "Tested region"))
+```
+
+## Known limitations
+
+The table gives the failing region of each class-b value and of each failing
+default at confidence 0.95 (the per-level regions of the defaults are in
+section *Confidence levels*), as the warnings report it. For each side and confidence group it
+lists the blocks of the failing strata, which are the strata that violate the
+stratum condition or hold a cell below nominal − 3·MCSE. The blocks are
+described in observable terms (model class, number of groups or lots,
+schedule, whether the evaluation point lies beyond the observed times). The
+unobservable variance regime is in brackets, followed by the range of the
+worst coverage over those strata.
+
+```{r limits}
+wl <- ev$warn
+wl$confidence <- ifelse(is.na(wl$P), "0.95",
+                        ifelse(wl$level_group == "lt95", "< 0.95", ">= 0.95"))
+wl$P <- ifelse(is.na(wl$P), "", wl$P)
+tab(wl[, c("id", "study", "target", "side", "confidence", "P", "region")],
+    col.names = c("Limitation", "Step", "Target", "Side", "Confidence", "P", "Region"))
+```
+
+Further limitations of the defaults:
+
+```{r specific}
+s <- n$slope_pi_singular
+g4 <- n$ti_auto_g4
+gc <- n$gpq_content_obs
+fe <- n$forced_ems_stag
+r13b <- n$slope_pi_reml_13b
+rp95 <- n$slope_pi_reml_95
+```
+
+* Random-slope prediction interval (`slope_pi_method = "reml"`). At
+  confidence 0.95 it warns on every random-slope fit, for the sides where it
+  is class b (all three). Its failing cells include non-singular fits below
+  nominal (`r paste(paste0(rp95$nonsingular_below, " of ", rp95$n_cells, " in step ", rp95$study), collapse = ", ")`,
+  summed over sides), so a singular fit is not a sign of its failing region.
+  Over the failing step-13 cells, the coverage on singular fits was
+  `r paste(paste0(rng(s$lo, s$hi), " (", s$side, ", ", s$n_cells, " cells)"), collapse = "; ")`;
+  the worst step-13b coverage of `"reml"` was
+  `r paste(paste0(f3(r13b$worst), " (", r13b$side, ")"), collapse = ", ")`.
+* Two-sided MLS tolerance interval beyond the observed times
+  (`method = "auto"`, ems-mls and anova-mls). In its failing step-13b cells of
+  the fixed-slope block the auto route covered
+  `r paste(paste0(rng(g4$lo, g4$hi), " at confidence ", sprintf("%.2f", g4$level), " (", g4$n_cells, " cells, ", g4$n_extrap, " beyond the observed times)"), collapse = "; ")`.
+  `method = "gpq"` with `gpq_two_sided = "content"` passes
+  `r sum(gc$n_pass)` of `r sum(gc$n_units)` observation-target units
+  (`r gc$blocks[1]`; worst
+  `r paste(paste0(f3(gc$worst_lo), " at confidence ", gc$levels, " (nominal ", gc$levels, ")"), collapse = ", ")`). The provisional warning predicate on `ti_R` and
+  `ti_df_T` was removed because step 13b (rule 5.5) validated no threshold.
+* Forced ems-mls on staggered and single-observation fixed-slope designs
+  (where auto uses anova-mls): lowest coverage
+  `r paste(paste0(f3(fe$lo), " at confidence ", fe$levels, " (nominal ", fe$levels, ", ", fe$n_cells, " decision cells)"), collapse = "; ")`.
+* Reroute (`reroute = TRUE`). No threshold passed (step 13b rule 5.4); the
+  option is available but not validated.
+
+### Failing regions without a warning
+
+A default warns only where the call or the fit shows an observable sign of
+its failing region: an evaluation point beyond the observed range of a
+numeric covariate (two-sided MLS tolerance interval), a random-slope fit
+(random-slope prediction interval), a fixed-slope model with few lots
+(random-intercept new-group mean), or a one-sided GPQ limit in a failing side,
+target and confidence group. The failing cells below lie outside those signs,
+so the interval is returned there without a warning. They fall on
+`r length(unique(n$unflagged$route))` routes (`r nrow(n$unflagged)` lines below). Each line gives the
+step, the side and confidence, the region in observable terms with the
+variance regime in brackets, the worst coverage, and the number of these
+cells among the failing cells of the units. This is deviation D13 in
+`step13/DEVIATIONS.md` of the study repository. These regions are those of
+confidence 0.95 (and, for the tolerance intervals, their tested confidence
+groups). At the step-13c levels every failing cell of a default is reached by
+its warning (section *Confidence levels*).
+
+```{r unflagged, results = "asis"}
+uf <- n$unflagged
+lab <- c(
+  "ti_auto:anova-mls" = "Two-sided tolerance interval, `method = \"auto\"` on the anova-mls route",
+  "ti_auto:ems-mls" = "Two-sided tolerance interval, `method = \"auto\"` on the ems-mls route",
+  "gpq_rs:two_sided" = "Two-sided random-slope GPQ tolerance interval (`method = \"auto\"`, `over = \"group_mean\"`)")
+side_w <- c(two.sided = "two-sided", lower = "lower", upper = "upper")
+for (r in unique(uf$route)) {
+  x <- uf[uf$route == r, ]
+  cat("* ", lab[[r]], ":\n", sep = "")
+  cat(paste0("    * step ", x$study, ", ", side_w[x$side], ", confidence ", x$levels,
+             ifelse(is.na(x$P), "", paste0(", P ", x$P)), ": ", x$region, " (",
+             x$n_cells, " of ", x$n_failing_cells, " failing cells)"), sep = "\n")
+}
+```
+
+## Errata found in the literature
+
+* **Liao, Lin & Iyer (2005)**, *Technometrics* 47(3):323-335,
+  doi:10.1198/004017005000000102, Example 3 (section 5.4). The printed
+  canonical-form inputs are reproduced exactly from the data, but the printed
+  GPQ lower tolerance limits lie above the plug-in 10th percentile of the
+  fitted distribution, which a valid 95% lower confidence limit for that
+  percentile would not be expected to do at every temperature; the package's
+  limits lie below it.
+* **Hoffman & Kringle (2005)**, *Journal of Biopharmaceutical Statistics*
+  15(2):283-293, doi:10.1081/BIP-200048826, Table 6: run 5 / replicate 3 is
+  misprinted. The value consistent with the published mean and mean squares
+  is the one in Hoffman & Kringle (2007), shipped as `hk_assay`
+  (`r format(hk_assay$conc[hk_assay$run == "5" & hk_assay$replicate == 3])`;
+  the data give the mean `r format(round(mean(hk_assay$conc), 4))`).
+* **Francq, Lin & Hoyer (2019)**, *Statistics in Medicine* 38(30):5603-5622,
+  doi:10.1002/sim.8386, section 5.1: the printed prediction-interval df
+  differs in its last digits from the value implied by the published
+  variance components and their covariance; the printed digits cannot
+  separate a rounding or typing slip from a slightly different optimum. Their
+  Table 2 is used as corrected in the erratum, *Statistics in Medicine*
+  39(14):2015, doi:10.1002/sim.8548.
+  Sections 5.2-5.3 used the misprinted Hoffman & Kringle (2005) value above.
+
+## Intervals are pointwise in t0
+
+Every interval is computed, and was validated, at one evaluation point at a
+time. Coverage holds for each `t0` separately, not simultaneously over a set
+of time points or a whole curve. A shelf-life read off the crossing of a
+pointwise limit with a specification is the usual stability practice, but a
+statement about the whole curve needs a simultaneous band, which the package
+does not provide.
+
+## References
+
+- Francq BG, Lin D, Hoyer W (2019). Confidence, prediction, and tolerance in
+  linear mixed models. *Statistics in Medicine* 38(30):5603-5622.
+  doi:10.1002/sim.8386
+- Hoffman D, Kringle R (2005). Two-sided tolerance intervals for balanced and
+  unbalanced random effects models. *Journal of Biopharmaceutical Statistics*
+  15(2):283-293. doi:10.1081/BIP-200048826
+- Hoffman D, Kringle R (2007). A total error approach for the validation of
+  quantitative analytical methods. *Pharmaceutical Research* 24(6):1157-1164.
+  doi:10.1007/s11095-007-9242-3
+- Liao CT, Lin TY, Iyer HK (2005). One- and two-sided tolerance intervals for
+  general balanced mixed models and unbalanced one-way random models.
+  *Technometrics* 47(3):323-335. doi:10.1198/004017005000000102
+
+## Sources
+
+```{r sources}
+tab(m$sources[, c("input", "stamp")], col.names = c("Input", "File @ commit"))
+```
