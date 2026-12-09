@@ -82,6 +82,19 @@ study decision files by `data-raw/validation/make_evidence.R`.
   `reintervals_warning_unvalidated` (removed) of the development versions
   no longer carry the validation classes. The section "Validation classes"
   of `?lmm_interval_control` has the table.
+* **No failing cell of a default is reported as class a** (preview 2).
+  Some failing cells of a default route are identified by no observable sign
+  of the call or fit (the variance components decide): the two-sided
+  tolerance interval of `method = "auto"` on the anova-mls route of
+  fixed-slope designs and on the ems-mls route of nested designs with a
+  within-group covariate, and the two-sided random-slope GPQ group-mean
+  interval at confidence 0.95 and above (also `ti_gpq_raw()` with
+  `c_resid = 0`). Every row of such a route in the design block, side, target
+  and confidence group of those cells is now class b, silently, with a note
+  saying why; the notes of the observable signs are kept. The rows of the
+  same routes elsewhere keep the observable rule. The vignette section
+  *Failing regions without a warning* is now *Routes reported as class b
+  throughout a design*. The interval values are unchanged.
 * Every non-default option value is now in one of three classes, computed
   from the study units: **validated** (class a), **validated with
   limitations** (class b where the value is applied in its failing region,
@@ -192,8 +205,8 @@ study decision files by `data-raw/validation/make_evidence.R`.
   `limitation = "slope_pi_method:reml"`. The note names the failing
   regions of steps 13 and 13b with their worst coverage and keeps the
   step-13 coverage on singular fits and the `"hybrid"` alternative. These
-  cells are no longer listed under *Failing regions reported as class a* in
-  `vignette("validation-summary")`. The classes, regions and interval values
+  cells are no longer listed under *Routes reported as class b throughout a
+  design* in `vignette("validation-summary")`. The classes, regions and interval values
   are unchanged.
 
 ## New output column

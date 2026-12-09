@@ -613,7 +613,7 @@ test_that("claims: generated message wording follows the evidence", {
   ## warnings point to the summary vignette, which has the sections the messages name
   v <- testthat::test_path("..", "..", "vignettes", "validation-summary.Rmd")
   skip_if_not(file.exists(v))
-  expect_true(any(grepl("^#+ Failing regions reported as class a", readLines(v, warn = FALSE))))
+  expect_true(any(grepl("^#+ Routes reported as class b throughout a design", readLines(v, warn = FALSE))))
 })
 
 test_that("claims: limitation and not-validated notes carry their stated text", {

@@ -104,8 +104,9 @@ session when chosen.
 
 ^c^ `ti_lmm()` re-routes to the Montes ANOVA closed form (`anova-mls`), which is
 `r cw("method (ti_lmm)", "auto: anova-mls")` (`r units("method (ti_lmm)", "auto: anova-mls")`;
-see `vignette("validation-summary")`, including its failing regions reported
-as class a).
+see `vignette("validation-summary")`; on the fixed-slope design its two-sided
+rows are class b on every row, section *Routes reported as class b
+throughout a design*).
 
 ^d^ `over = "group_mean"` (batch-mean) is a `ti_lmm()` argument only. The
 batch-mean *tolerance* target is on the default route only for random-slope
@@ -321,9 +322,11 @@ ti_lmm(fs, newdata = data.frame(Days = 5), P = 0.99,
   that no study simulated (notes ^i^ and ^j^: every design outside the
   simulated set) are class c and warn on every call. Where a construction
   under-covered, its rows are class b and `attr(x, "validation_notes")` names
-  the region and the worst measured coverage, except in the regions listed
-  under *Failing regions reported as class a* in
-  `vignette("validation-summary")`. The defaults are never signaled; a
+  the region and the worst measured coverage. Where the failing region cannot
+  be identified from the data, every row of the route in that design is class
+  b (*Routes reported as class b throughout a design* in
+  `vignette("validation-summary")`), so no failing cell of a default is
+  returned as class a. The defaults are never signaled; a
   non-default value of class b or c that you choose gives one warning per
   session.
 - The confidence, prediction and new-group-mean defaults were validated at

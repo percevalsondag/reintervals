@@ -398,23 +398,32 @@ rp95 <- n$slope_pi_reml_95
 * Reroute (`reroute = TRUE`). No threshold passed (step 13b rule 5.4); the
   option is available but not validated.
 
-### Failing regions reported as class a
+### Routes reported as class b throughout a design
 
-A row of a default is class b only where the call or the fit shows an observable sign of
-its failing region: an evaluation point beyond the observed range of a
-numeric covariate (two-sided MLS tolerance interval), a random-slope fit
+Most defaults are class b only where the call or the fit shows an observable
+sign of their failing region: an evaluation point beyond the observed range of
+a numeric covariate (two-sided MLS tolerance interval), a random-slope fit
 (random-slope prediction interval), a fixed-slope model with few lots
 (random-intercept new-group mean), or a one-sided GPQ limit in a failing side,
-target and confidence group. The failing cells below lie outside those signs,
-so the interval is returned there as class a. They fall on
-`r length(unique(n$unflagged$route))` routes (`r nrow(n$unflagged)` lines below). Each line gives the
-step, the side and confidence, the region in observable terms with the
-variance regime in brackets, the worst coverage, and the number of these
-cells among the failing cells of the units. This is deviation D13 in
-`step13/DEVIATIONS.md` of the study repository. These regions are those of
-confidence 0.95 (and, for the tolerance intervals, their tested confidence
-groups). At the step-13c levels every failing cell of a default is in a row
-of class b (section *Confidence levels*).
+target and confidence group. The failing cells below lie outside those signs:
+which of them a data set falls in depends on the variance components, which
+the data cannot reveal. Class a is a claim that no tested cell failed, so it
+is never reported for a row that could belong to one of these cells. Every
+row of these routes in the design block, side, target and confidence group of
+the cells below is class b, whatever the observable signs, and its validation
+note says why. The rows of the same routes in other design blocks keep the
+rule above (class a without a sign, class b with one). The cells fall on
+`r length(unique(n$unflagged$route))` routes and
+`r length(unique(paste(n$unflagged$route, n$unflagged$block)))` design blocks
+(`r nrow(n$unflagged)` lines below). Each line gives the step, the side and
+confidence, the region in observable terms with the variance regime in
+brackets, the worst coverage, and the number of these cells among the failing
+cells of the units. This is deviation D13 in `step13/DEVIATIONS.md` of the
+study repository. These regions are those of confidence 0.95 (and, for the
+tolerance intervals, their tested confidence groups). At the step-13c levels
+every failing cell of a default is in a row of class b through the observable
+signs (section *Confidence levels*), so no failing cell of a default is
+returned as class a at any tested level.
 
 ```{r unflagged, results = "asis"}
 uf <- n$unflagged
@@ -426,7 +435,7 @@ side_w <- c(two.sided = "two-sided", lower = "lower", upper = "upper")
 for (r in unique(uf$route)) {
   x <- uf[uf$route == r, ]
   cat("* ", lab[[r]], ":\n", sep = "")
-  cat(paste0("    * step ", x$study, ", ", side_w[x$side], ", confidence ", x$levels,
+  cat(paste0("    * design block ", x$block, ", step ", x$study, ", ", side_w[x$side], ", confidence ", x$levels,
              ifelse(is.na(x$P), "", paste0(", P ", x$P)), ": ", x$region, " (",
              x$n_cells, " of ", x$n_failing_cells, " failing cells)"), sep = "\n")
 }

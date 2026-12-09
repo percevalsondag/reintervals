@@ -88,8 +88,8 @@ published point numbers are reproduced, among them the @montes2019 Appendix A
 tolerance interval `(57.25, 75.41)` and the @oliva2025 closed-form content
 variance `tau^2 = 8.439`. Third, coverage was studied in two pre-registered
 simulation studies, which select the defaults and class every option value as
-validated, validated with limitations (with a warning naming the failing
-region), or not validated. 
+validated, validated with limitations (reported per row of the result, with a
+note naming the failing region), or not validated. 
 
 For the GPQ engine we also measured tolerance-interval coverage directly. Using the
 published @oliva2025 data-generating process at `t0 = 20`, sweeping the

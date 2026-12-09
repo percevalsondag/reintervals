@@ -289,7 +289,7 @@ stratum below nominal:
 \code{over = "group_mean"}, \code{c_resid = 0} in \code{\link[=ti_gpq_raw]{ti_gpq_raw()}}) and
 \code{"gpq_one_sided_observation"} (confidence 0.95 or above, observation
 target: the upper limit only); worst coverage
-step 13: 0.879-0.891 at confidence below 0.95 (nominal 0.90), 0.936-0.941 at confidence 0.95 (nominal 0.95) over the failing regions. Two-sided rows carry no flag and are reported as class a, but not every two-sided unit passes: in step 13 the unit over = "group_mean", P 0.9, confidence 0.95 failed (random-slope models, 10 lots, staggered schedule, t0 within the observed time range (near-zero slope variance): worst 0.943); see vignette("validation-summary"), section "Failing regions reported as class a";
+step 13: 0.879-0.891 at confidence below 0.95 (nominal 0.90), 0.936-0.941 at confidence 0.95 (nominal 0.95) over the failing regions. Two-sided rows carry no flag, but not every two-sided unit passes: in step 13 the unit over = "group_mean", P 0.9, confidence 0.95 failed (random-slope models, 10 lots, staggered schedule, t0 within the observed time range (near-zero slope variance): worst 0.943). No sign in the data identifies that region, so every two-sided row with over = "group_mean" at confidence 0.95 and above is class b; see vignette("validation-summary"), section "Routes reported as class b throughout a design";
 \item random-intercept route (\code{method = "gpq"}, step 13b):
 \code{"gpq_ri_group_mean"} (\code{over = "group_mean"}, every side, both
 \code{gpq_two_sided} values; the one-way design was tested with two
@@ -300,6 +300,22 @@ no failing stratum in step 13b and carry no flag.
 }
 
 Rows outside these cases have \code{limitation_flag = NA}.
+}
+
+\section{Routes reported as class b throughout a design}{
+
+Some failing cells of the default tolerance-interval routes lie in regions
+that no sign in the data identifies (the variance components decide; the
+evidence table \code{numbers$unflagged}). Every row of such a route in the
+design block, side, target and confidence group of those cells is class b,
+silently, whatever the observable signs, with a note saying why: the
+two-sided \code{method = "auto"} interval on the anova-mls route of the
+fixed-slope design and on the ems-mls route of a nested design with a
+within-group covariate, and the two-sided random-slope GPQ interval with
+\code{over = "group_mean"} at confidence 0.95 and above (also \code{\link[=ti_gpq_raw]{ti_gpq_raw()}}
+with \code{c_resid = 0}). The same routes in other designs keep the observable
+rule. See \code{vignette("validation-summary")}, section "Routes reported as
+class b throughout a design".
 }
 
 \section{Known limitation (two-sided MLS tolerance interval under extrapolation)}{

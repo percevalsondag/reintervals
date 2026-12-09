@@ -60,7 +60,7 @@ Or the 1.0.0 preview from GitHub:
 
 ``` r
 # install.packages("remotes")
-remotes::install_github("percevalsondag/reintervals@v1.0.0-preview1")
+remotes::install_github("percevalsondag/reintervals@v1.0.0-preview2")
 ```
 
 This is a pre-release for exploratory use; every result reports the

@@ -145,7 +145,7 @@
 ## flag). `boundary` is NA: the GPQ
 ## method has no fitted-boundary notion (frac_boundary is an internal MC
 ## diagnostic, reported in the diagnostics).
-.gpq_rows <- function(g, design, sides = NULL, singular, route = "rs") {
+.gpq_rows <- function(g, design, sides = NULL, singular, route = "rs", blocks = "G5") {
   sides_v <- if ("sides" %in% names(g)) g$sides else rep_len(sides, nrow(g))
   out <- data.frame(
     time = g$time, type = "TI", estimate = g$estimate,
@@ -171,6 +171,13 @@
   .note_gpq_limitation(out$limitation_flag, sides_v, g$conf, g$c_resid,
                        two_sided = if (any(two)) g$gpq_two_sided[two][1] else "approx",
                        route = route)
+  ## the random-slope route's failing cells that no sign identifies (two-sided
+  ## group mean, numbers$unflagged): class b on every such row of the block
+  if (route == "rs") {
+    tgt <- ifelse(g$c_resid == 0, "group_mean", "observation")
+    .note_unflagged("gpq_rs:two_sided", blocks, unique(tgt),
+                    rows = function(sd, lg, tg) sides_v == sd & .level_group(g$conf) == lg & tgt == tg)
+  }
   out
 }
 
@@ -212,7 +219,7 @@
                  content = content, conf = conf, sides = sides,
                  c_resid = c_resid, M = M, seed = seed, two_sided = two_sided)
   out <- .gpq_rows(g, design = .slope_design(model), sides = sides,
-                   singular = singular)
+                   singular = singular, blocks = .design_blocks_of(model))
   .note_M(M)
   rownames(out) <- NULL
   attr(out, "M") <- as.integer(M)
@@ -465,6 +472,20 @@
 #'
 #' Rows outside these cases have `limitation_flag = NA`.
 #'
+#' @section Routes reported as class b throughout a design:
+#' Some failing cells of the default tolerance-interval routes lie in regions
+#' that no sign in the data identifies (the variance components decide; the
+#' evidence table `numbers$unflagged`). Every row of such a route in the
+#' design block, side, target and confidence group of those cells is class b,
+#' silently, whatever the observable signs, with a note saying why: the
+#' two-sided `method = "auto"` interval on the anova-mls route of the
+#' fixed-slope design and on the ems-mls route of a nested design with a
+#' within-group covariate, and the two-sided random-slope GPQ interval with
+#' `over = "group_mean"` at confidence 0.95 and above (also [ti_gpq_raw()]
+#' with `c_resid = 0`). The same routes in other designs keep the observable
+#' rule. See `vignette("validation-summary")`, section "Routes reported as
+#' class b throughout a design".
+#'
 #' @section Known limitation (two-sided MLS tolerance interval under extrapolation):
 #' On random-intercept models the two-sided `ems-mls` and `anova-mls`
 #' intervals (auto or forced) can under-cover at an evaluation point beyond
@@ -712,6 +733,12 @@ ti_lmm <- function(model, newdata = NULL, P = 0.95,
     .note_ti_forced(engine, auto_engine, sides, conf,
                     fixed_slope_unbalanced = is_m1 && .m1_not_clean_balanced(model))
   }
+  ## the auto route's failing cells that no sign identifies (numbers$unflagged):
+  ## class b on every row of the route in their design block, side and
+  ## confidence group (an explicit method equal to the auto engine is the auto route)
+  if (engine == auto_engine)
+    .note_unflagged(paste0("ti_auto:", engine), .design_blocks_of(model), over,
+                    rows = function(sd, lg, tg) function(o) o$sides == sd & .level_group(o$level) == lg)
 
   ## the scalar engine of the route, for one (P, conf, sides) combination
   native <- function(P, conf, sides) {

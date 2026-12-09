@@ -378,7 +378,7 @@ the validation evidence, as follows; a row takes the worst class of every
 source that applies to it (c, then b, then a).\tabular{lll}{
    Source \tab Class \tab Signal \cr
    A default at a tested level, validated there \tab \code{"a"} \tab none \cr
-   A default at a tested level, validated with limitations there (for example \code{slope_pi_method = "reml"}, \code{ngm_method = "package"} with few lots, a default TI route in its failing region) \tab \code{"b"} \tab none \cr
+   A default at a tested level, validated with limitations there (for example \code{slope_pi_method = "reml"}, \code{ngm_method = "package"} with few lots, a default TI route in its failing region, or every row of a route whose failing region no sign in the data identifies, in that design) \tab \code{"b"} \tab none \cr
    A level outside the tested set, or a non-default arm at a level other than 0.95 \tab \code{"c"} \tab one message per session for each verb, option and level \cr
    A non-default value the user chose (in \code{control} or by \code{method}) that is validated with limitations or not validated \tab its class \tab one warning per session for each option and value \cr
    A design outside the simulated set \tab \code{"c"} \tab one warning on every call \cr

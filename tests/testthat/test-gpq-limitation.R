@@ -82,14 +82,17 @@ test_that("random slope, one-sided batch mean at 0.95 or above: class b, one not
   expect_identical(dg(r$value)$limitation_flag, rep("gpq_one_sided_group_mean", 2))
 })
 
-test_that("random slope: two-sided rows and the lower observation limit at 0.95 are class a; the upper one is class b", {
+test_that("random slope: two-sided rows carry no flag (class a, except the unflaggable group mean at 0.95: b); the lower observation limit at 0.95 is class a; the upper one is class b", {
   skip_if_not_installed("lme4")
   fm <- rs_fit()
   for (ov in c("observation", "group_mean")) for (lv in c(0.90, 0.95)) {
     r <- collect(ti_lmm(fm, nd, over = ov, sides = "two.sided", level = lv, control = ctl))
-    expect_length(r$notes, 0L)
-    expect_identical(r$class, rep("a", 2))
     expect_identical(dg(r$value)$limitation_flag, rep(NA_character_, 2), info = paste(ov, lv))
+    ## preview 2: the two-sided group-mean rows at 0.95 and above are class b
+    ## on every random-slope fit (numbers$unflagged; test-unflagged-routes.R)
+    unfl <- ov == "group_mean" && lv >= 0.95
+    expect_length(r$notes, as.integer(unfl))
+    expect_identical(r$class, rep(if (unfl) "b" else "a", 2), info = paste(ov, lv))
   }
   for (lv in c(0.95, 0.99)) {
     r <- collect(ti_lmm(fm, nd, over = "observation", sides = "lower", level = lv, control = ctl))
@@ -122,10 +125,14 @@ test_that("vectorised call: the flag and the class are per row, with one note pe
   expect_identical(dg(v)$limitation_flag,
                    c(NA, NA, "gpq_one_sided_lowconf", "gpq_one_sided_lowconf",
                      NA, NA, "gpq_one_sided_group_mean", "gpq_one_sided_group_mean"))
-  expect_identical(v$validation_class, ifelse(is.na(dg(v)$limitation_flag), "a", "b"))
-  expect_length(r$notes, 2L)
-  expect_match(r$notes[[1]], "at confidence below 0.95", fixed = TRUE)
-  expect_match(r$notes[[2]], "at confidence 0.95 or above", fixed = TRUE)
+  ## the flagged rows are class b, and (preview 2) the unflaggable two-sided
+  ## group-mean rows at 0.95 (numbers$unflagged)
+  unfl <- v$sides == "two.sided" & v$level >= 0.95
+  expect_identical(v$validation_class, ifelse(is.na(dg(v)$limitation_flag) & !unfl, "a", "b"))
+  expect_length(r$notes, 3L)
+  expect_true(any(grepl("at confidence below 0.95", r$notes, fixed = TRUE)))
+  expect_true(any(grepl("at confidence 0.95 or above", r$notes, fixed = TRUE)))
+  expect_true(any(grepl("class b on every row", r$notes, fixed = TRUE)))
   ## the observation target: the low-confidence rows, and the upper rows at 0.95
   ## (1.0.0: old flags c(lowconf, lowconf, NA x 6), one warning)
   o <- collect(ti_lmm(fm, nd, sides = c("upper", "two.sided"), level = c(0.90, 0.95), control = ctl))

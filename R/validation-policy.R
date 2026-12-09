@@ -477,6 +477,69 @@
          data = list(limitation = "ti_mls_extrapolation", points = pts))
 }
 
+## Routes with unflaggable failing regions (numbers$unflagged of the evidence):
+## failing cells of a default route that no observable sign of the call or fit
+## identifies (the variance regime decides). A validation_class of "a" is an
+## affirmative claim, so every row of such a route in the design block, side,
+## target and confidence group of those cells is class b, whatever the
+## observable signs; the notes of the observable signs (e.g. the extrapolation
+## note) are kept as extra detail. Defaults: never signaled.
+## `route` is the evidence route id ("ti_auto:anova-mls", "ti_auto:ems-mls",
+## "gpq_rs:two_sided"), `blocks` the design blocks of the fit (.design_blocks_of),
+## `target` "observation" or "group_mean" (one or both); `rows(side,
+## level_group, target)` returns the mask (logical, or a function of the
+## result) of the rows in that side, confidence group and target.
+.unflagged_route_text <- c(
+  "ti_auto:anova-mls" = "Two-sided tolerance interval (method = \"auto\", anova-mls route)",
+  "ti_auto:ems-mls" = "Two-sided tolerance interval (method = \"auto\", ems-mls route)",
+  "gpq_rs:two_sided" = "Two-sided random-slope GPQ tolerance interval (method = \"auto\")")
+.design_block_text <- c(
+  G1 = "a one-way intercept-only design", G2 = "a nested intercept-only design",
+  G3 = "a crossed-with-interaction intercept-only design",
+  G4 = "a fixed-slope design (random intercept, one time covariate)",
+  G5 = "a random-slope design", "G5-W3" = "a random-slope design",
+  "G6-between" = "a one-way design with a between-group covariate",
+  "G6-within" = "a one-way design with a within-group covariate",
+  "G6-nested" = "a nested design with a within-group covariate",
+  "G6-crossed" = "a crossed-with-interaction design with a within-group covariate")
+## the design blocks (G1 ... G6-*) of a fit: those of its design class in the
+## covered list of the evidence (none for a design outside it)
+.design_blocks_of <- function(model) {
+  dc <- tryCatch(.design_class_of(model), error = function(e) NULL)
+  if (is.null(dc)) return(character(0))
+  cd <- .validation_evidence$covered_designs
+  b <- cd$blocks[cd$design == dc$key]
+  if (!length(b)) return(character(0))
+  trimws(unlist(strsplit(b, ",")))
+}
+.unflagged_groups <- function(route, blocks, target) {
+  u <- .validation_evidence$numbers$unflagged
+  u <- u[u$route == route & u$block %in% blocks & u$target %in% target, , drop = FALSE]
+  if (!nrow(u)) return(NULL)
+  split(u, paste(u$block, u$side, u$target, u$level_group, sep = "|"), drop = TRUE)
+}
+.note_unflagged <- function(route, blocks, target, rows) {
+  for (u in .unflagged_groups(route, blocks, target)) {
+    lg <- u$level_group[1]; sd <- u$side[1]
+    conf_txt <- if (lg == "lt95") "below 0.95" else "0.95 and above"
+    worst <- paste(paste0("step ", u$study, ": worst ", sprintf("%.3f", u$lo), " at confidence ",
+                          u$levels, " (P = ", u$P, ")"), collapse = "; ")
+    .vnote(paste0(.unflagged_route_text[[route]],
+                  if (u$target[1] == "group_mean") ", group-mean target" else "",
+                  " on ", .design_block_text[[u$block[1]]], " (design block ", u$block[1],
+                  ") at confidence ", conf_txt, ": class b on every row. It under-covers ",
+                  "in regions identified by the variance components, which the data cannot ",
+                  "reveal (", paste(unique(sub(": worst [0-9.]+$", "", u$region)), collapse = "; "),
+                  "; ", worst, "). The interval is returned unchanged; ",
+                  "see vignette(\"validation-summary\"), section \"Routes reported as class b ",
+                  "throughout a design\"."),
+           class = "b", rows = do.call(rows, list(sd, lg, u$target[1])),  # values, not promises
+           data = list(limitation = paste0(route, ":", u$block[1]), block = u$block[1],
+                       side = sd, level_group = lg))
+  }
+  invisible(NULL)
+}
+
 ## A forced MLS engine that the auto route would not use: two-sided rows ->
 ## class b (13b TI-forced units), one-sided rows -> class c (never
 ## simulated); each signals one reintervals_validation_warning per session.
@@ -533,11 +596,15 @@
   u <- u[u$route == "gpq_rs:two_sided", , drop = FALSE]
   if (!nrow(u)) return(paste0("Two-sided rows pass every unit and carry no flag", end))
   over <- ifelse(u$target == "group_mean", "over = \"group_mean\"", "over = \"observation\"")
-  paste0("Two-sided rows carry no flag and are reported as class a, but not every two-sided unit ",
+  lg <- ifelse(u$level_group == "lt95", "below 0.95", "0.95 and above")
+  paste0("Two-sided rows carry no flag, but not every two-sided unit ",
          "passes: in step ", paste(unique(u$study), collapse = ", "), " ",
          paste(sprintf("the unit %s, P %s, confidence %s failed (%s)", over, u$P, u$levels,
                        chartr("[]", "()", u$region)), collapse = "; "),
-         "; see vignette(\"validation-summary\"), section \"Failing regions reported as class a\"", end)
+         ". No sign in the data identifies that region, so every two-sided row with ",
+         paste(unique(sprintf("%s at confidence %s", over, lg)), collapse = " or "),
+         " is class b; see vignette(\"validation-summary\"), section \"Routes reported as ",
+         "class b throughout a design\"", end)
 }
 
 ## ---- GPQ limitation flags ------------------------------------------------------

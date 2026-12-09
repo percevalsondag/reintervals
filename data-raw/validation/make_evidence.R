@@ -757,9 +757,14 @@ num$forced_ems_stag <- do.call(rbind, lapply(split(fe, lvl_group(fe$level)), fun
              n_cells = nrow(x), lo = min(x$coverage),
              n_confirmed = sum(x$confirmed_below2 %in% TRUE), stringsAsFactors = FALSE)))
 rownames(num$forced_ems_stag) <- NULL
-## (3g) failing regions of the defaults that no warning reaches: the failing
-## cells (confirmed below nominal - 2 MCSE, in the failing strata of a failing
-## unit) outside the observable predicate of the default's warning.
+## (3g) failing regions of the defaults that no observable sign reaches: the
+## failing cells (confirmed below nominal - 2 MCSE, in the failing strata of a
+## failing unit) outside the observable predicate of the default's note. The
+## package reports every row of such a route as class b in the design block,
+## side, target and confidence group of these cells (.note_unflagged(),
+## R/validation-policy.R), so no failing cell of a default is class a; the
+## check after the table stops the script if a route or block appears that
+## the package does not handle.
 ##   auto MLS TI (two-sided; the warning fires at an evaluation point beyond the
 ##     observed range of a numeric covariate): the failing cells with t0
 ##     within the observed range or without a numeric covariate (G6-nested);
@@ -845,6 +850,12 @@ stopifnot(all(vapply(seq_len(nrow(grs_u)), function(k) any(
               warn_rows$level_group == lvl_group(grs_u$level[k])), TRUE)))
 stopifnot(!nrow(units[units$study == "13b" & units$H == "TI-gpq-rs:gpq-approx" & !units$PASS, ]))
 num$unflagged <- do.call(rbind, uf); rownames(num$unflagged) <- NULL
+## the routes and blocks .note_unflagged() handles: the MLS auto routes (by the
+## fit's design blocks among the covered designs) and the random-slope GPQ
+## two-sided route (design block G5)
+stopifnot(all(num$unflagged$route %in% c("ti_auto:anova-mls", "ti_auto:ems-mls", "gpq_rs:two_sided")),
+          all(num$unflagged$block[num$unflagged$route == "gpq_rs:two_sided"] == "G5"),
+          all(num$unflagged$block %in% unlist(strsplit(covered$blocks, ", "))))
 for (h in list(c("13b", "H1:capped-kr"), c("13", "H2"), c("13b", "H6:capped"), c("13", "H3")))
   stopifnot(all(units$PASS[units$study == h[1] & units$H == h[2] &
                              units$arm %in% c("capped-kr", "k-minus-1", "capped", "fv-anova")]))

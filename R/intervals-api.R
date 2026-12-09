@@ -76,7 +76,7 @@
 #' | Source | Class | Signal |
 #' |:-------|:------|:-------|
 #' | A default at a tested level, validated there | `"a"` | none |
-#' | A default at a tested level, validated with limitations there (for example `slope_pi_method = "reml"`, `ngm_method = "package"` with few lots, a default TI route in its failing region) | `"b"` | none |
+#' | A default at a tested level, validated with limitations there (for example `slope_pi_method = "reml"`, `ngm_method = "package"` with few lots, a default TI route in its failing region, or every row of a route whose failing region no sign in the data identifies, in that design) | `"b"` | none |
 #' | A level outside the tested set, or a non-default arm at a level other than 0.95 | `"c"` | one message per session for each verb, option and level |
 #' | A non-default value the user chose (in `control` or by `method`) that is validated with limitations or not validated | its class | one warning per session for each option and value |
 #' | A design outside the simulated set | `"c"` | one warning on every call |
