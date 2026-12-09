@@ -87,9 +87,14 @@ expect_equivariant <- function(x1, xc, c, info, kind = c("y", "time"), time_col 
 }
 
 ## call a verb, keeping its value and every warning class (each warning
-## muffled); an error is kept as its class
+## muffled); an error is kept as its class. Both kinds of once-per-session
+## memory are cleared before the call, so the base and the rescaled call see
+## the same conditions whatever the earlier tests signaled: the once-warnings
+## (.reset_once_warnings) and the validation notices (local_validation_notices,
+## helper-conditions.R; the session's notice memory is restored on return).
 run_verb <- function(expr) {
   .reset_once_warnings()      # once-per-session warnings fire on every call here
+  local_validation_notices()  # and so do the once-per-session validation notices
   w <- character(0)
   v <- tryCatch(withCallingHandlers(expr, warning = function(cnd) {
     w <<- c(w, class(cnd)[1]); invokeRestart("muffleWarning")

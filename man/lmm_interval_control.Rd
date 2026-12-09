@@ -30,7 +30,7 @@ caller's stream by exactly one draw. The GPQ draws then run under that seed
 (or under the supplied one) and the caller's RNG state is restored
 afterwards. Either way the seed actually used is reported as
 \code{attr(., "diagnostics")$gpq_seed}, and the RNG kind in effect
-(the \code{\link[=RNGkind]{RNGkind()}} triple) as \verb{$rng_kind}. Reproducibility contract:
+(the value of \code{\link[=RNGkind]{RNGkind()}}) as \verb{$rng_kind}. Reproducibility contract:
 \verb{lmm_interval_control(seed = <gpq_seed>)} with the same \code{M}, under the same
 \code{rng_kind}, returns an identical interval.}
 

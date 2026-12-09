@@ -52,12 +52,18 @@ test_that("Graybill-Wang branch is the 0.2.0 arithmetic bit for bit", {
 
 test_that("round-off negative k (exact zero) does not switch to TBG", {
   ## the 2 x 2 crossed table below has exact k_AB = 0; the synthesis returns
-  ## -3.6e-17. A bare `k < 0` test would switch the bound on round-off.
+  ## it up to round-off, whose sign depends on the platform's arithmetic
+  ## (-3.6e-17 on macOS arm64, exactly 0 on the Linux and Windows CI runners).
+  ## A bare `k < 0` test would switch the bound on round-off.
   syn <- ems_synthesis(matrix(c(3, 4, 1, 1), 2, 2), "crossed")
-  expect_lt(syn$k[["AB"]], 0)
-  expect_gt(syn$k[["AB"]], -1e-15)
+  expect_lte(abs(syn$k[["AB"]]), 1e-15)
   u <- .mls_upper(ms = c(5, 4, 3, 1), k = syn$k, df = syn$df, conf = 0.95)
   expect_identical(u$bound, "graybill-wang")
+  ## the negative round-off case on every platform: the same coefficients with
+  ## k_AB at the round-off value -3.6e-17 keep the Graybill-Wang bound
+  k_neg <- syn$k; k_neg[["AB"]] <- -3.6e-17
+  u_neg <- .mls_upper(ms = c(5, 4, 3, 1), k = k_neg, df = syn$df, conf = 0.95)
+  expect_identical(u_neg$bound, "graybill-wang")
 })
 
 test_that("a negative k_j makes ti_francq use TBG, report it, and stay finite", {

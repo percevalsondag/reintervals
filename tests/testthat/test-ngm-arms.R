@@ -564,7 +564,10 @@ test_that("B2b: random-slope broad-inference recomputes from its formula; SE == 
         2 * W^2 / as.numeric(t(g) %*% A %*% g)
       }, 0)
       expect_equal(d$df, nu, tolerance = 1e-10, info = paste(nm, sd))
-      tq <- if (sd == "two.sided") stats::qt(0.975, nu) else stats::qt(0.95, nu)
+      ## the limits from the engine's own df (checked against the formula just
+      ## above): the composition is then exact, whereas t quantiles at nu and
+      ## at d$df (equal to 1e-10) differed by 1.8e-12 relative on a CI runner
+      tq <- if (sd == "two.sided") stats::qt(0.975, d$df) else stats::qt(0.95, d$df)
       if (sd != "upper") expect_equal(r$lower, r$estimate - tq * d$se, tolerance = 1e-12)
       if (sd != "lower") expect_equal(r$upper, r$estimate + tq * d$se, tolerance = 1e-12)
     }

@@ -506,7 +506,7 @@ classes and warnings of the options named here are those of *Validation classes 
   df fell back to containment (e.g. `"singular fit"`), `NA` where it did not.
 * **GPQ reproducibility contract.** Every GPQ interval (`ti_lmm()` random-slope
   route and `ti_gpq_raw()`) records `gpq_seed`, the integer seed actually used,
-  and `rng_kind`, the `RNGkind()` triple in effect, in
+  and `rng_kind`, the `RNGkind()` value in effect, in
   `attr(., "diagnostics")`. `lmm_interval_control(seed = <gpq_seed>)` with the
   same `M` under the same `rng_kind` returns an identical interval. With the
   default `seed = NULL`, one integer seed is drawn from the caller's stream (so

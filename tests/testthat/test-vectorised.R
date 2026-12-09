@@ -304,7 +304,7 @@ test_that("GPQ: one draw set per call; per-call seed, rng kind and MC sections",
   dv <- attr(v, "diagnostics")
   expect_length(dv$gpq_seed, 1L)
   expect_identical(dv$mc_sections, 20L)
-  expect_length(dv$rng_kind, 3L)
+  expect_identical(dv$rng_kind, RNGkind())   # 3 components up to R 4.6, 4 in R-devel
   expect_length(dv$mc_se_lower, nrow(v))
   set.seed(42)
   s1 <- ti_lmm(m, nd, P = 0.90, sides = "lower", control = ctl0)

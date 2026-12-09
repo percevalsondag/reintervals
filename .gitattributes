@@ -1,0 +1,3 @@
+# Fixture files are byte-exact copies checked against fixtures/SHA256SUMS:
+# no end-of-line conversion on checkout (core.autocrlf on Windows).
+tests/testthat/fixtures/** -text

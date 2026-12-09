@@ -107,7 +107,7 @@
 #'   (or under the supplied one) and the caller's RNG state is restored
 #'   afterwards. Either way the seed actually used is reported as
 #'   `attr(., "diagnostics")$gpq_seed`, and the RNG kind in effect
-#'   (the [RNGkind()] triple) as `$rng_kind`. Reproducibility contract:
+#'   (the value of [RNGkind()]) as `$rng_kind`. Reproducibility contract:
 #'   `lmm_interval_control(seed = <gpq_seed>)` with the same `M`, under the same
 #'   `rng_kind`, returns an identical interval.
 #' @param M Number of GPQ Monte-Carlo realizations, an integer `>= 2000`.
