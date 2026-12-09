@@ -26,12 +26,12 @@ A vector of unique values (no \code{NA}) gives one block of rows per value (see
 Value). The validation studies decided the default arms of \code{\link[=ci_lmm]{ci_lmm()}},
 \code{\link[=pi_lmm]{pi_lmm()}} and \code{\link[=new_group_mean_lmm]{new_group_mean_lmm()}} at confidence
 0.80, 0.90, 0.95 and 0.99 (0.95 in steps 13 and 13b, the others in step
-13c); at each tested level a default warns by its class at that level
+13c); at each tested level a default takes its class at that level
 (see Validation in \code{\link[=ci_lmm]{ci_lmm()}}). Any
-other level (including one between tested levels) is not validated, and
-the interval is computed with one \code{reintervals_warning_unvalidated} per
-call (\code{option = "level"}), whatever the number of untested levels
-requested.}
+other level (including one between tested levels) is not validated: the
+interval is computed, its rows are class c, and one message of class
+\code{reintervals_validation_message} is shown per session for each verb and
+untested level.}
 
 \item{sides}{\code{"two.sided"} (default), \code{"lower"} or \code{"upper"}, or a vector
 of them (unique; one block of rows per side, see Value). A
@@ -95,6 +95,10 @@ mean), with \code{":containment"} where the Hessian-Satterthwaite df fell
 back; on tolerance rows \code{"ems-mls"}, \code{"anova-mls"}, \code{"gpq-approx"},
 \code{"gpq-content"} (two-sided GPQ) or \code{"gpq"} (one-sided GPQ); a
 rerouted row (\code{reroute = TRUE}) is \code{"gpq-content"};
+\item \code{validation_class}, the validation class of the row: \code{"a"}
+(validated), \code{"b"} (validated with limitations) or \code{"c"} (not
+validated), the worst class of every source that applies to the row
+(see section "Validation classes" in \code{\link[=lmm_interval_control]{lmm_interval_control()}});
 \item \code{design} (the route-independent model class, see
 \link{reintervals-models});
 \item the per-row flags \code{singular}, \code{boundary}, \code{vg_floored}.
@@ -144,7 +148,10 @@ rows carry the reason); on GPQ rows
 the number of draws \code{M}; standard
 error \code{se}; and any GPQ / ANOVA intermediates);
 \code{attr(., "grouping")} is the random-intercept topology (\code{"oneway"},
-\code{"nested"}, \code{"crossed"}, or \code{NA} for slope models).
+\code{"nested"}, \code{"crossed"}, or \code{NA} for slope models);
+\code{attr(., "validation_notes")} is a character vector with the text of each
+distinct reason for a class b or c row (the failing region and its worst
+coverage), empty when every row is class a.
 }
 \description{
 One of the four interval verbs: an interval for the mean of one new,
@@ -215,12 +222,13 @@ lot (an error of class \code{reintervals_error_time_points} otherwise; the
 
 On a random intercept with nested or crossed-with-interaction grouping
 factors and a fixed slope (one numeric covariate varying within groups),
-which no validation-study cell covers, the interval is computed and signals
-\code{reintervals_warning_unvalidated} once per call, naming the design (see
-\code{\link[=ci_lmm]{ci_lmm()}}), as on every other design outside the simulated set.
+which no validation-study cell covers, the interval is computed, its rows
+are class c, and it signals a \code{reintervals_design_warning} on every call,
+naming the design (see \code{\link[=ci_lmm]{ci_lmm()}}), as on every other design outside the
+simulated set.
 At a confidence level the validation studies did not test (they tested
-0.80, 0.90, 0.95 and 0.99), it signals
-\code{reintervals_warning_unvalidated} once per call (see \code{\link[=ci_lmm]{ci_lmm()}}). By level
+0.80, 0.90, 0.95 and 0.99), the rows are class c, with
+one \code{reintervals_validation_message} per session (see \code{\link[=ci_lmm]{ci_lmm()}}). By level
 and side, \code{ngm_method = "package"} is validated with limitations at 0.80 (two.sided); 0.90 (two.sided); 0.95 (two.sided, lower, upper); 0.99 (two.sided, lower, upper) and validated at the other tested levels and sides; \code{slope_ngm_method = "fv-anova"} is validated at every tested level and side.
 }
 
@@ -228,9 +236,9 @@ and side, \code{ngm_method = "package"} is validated with limitations at 0.80 (t
 
 The random-intercept default \code{ngm_method = "package"} is
 validated with limitations at confidence 0.95: on a fixed-slope model (random intercept, one time covariate)
-with at most 6 lots it signals one
-\code{reintervals_warning_limitation} per call (\code{limitation = "ngm_method:package"}) for the sides where step 13 found the shortfall,
-naming the region and the worst coverage
+with at most 6 lots its rows are class b
+(note \code{"ngm_method:package"}) for the sides where step 13 found the
+shortfall; the note names the region and the worst coverage
 (step 13: worst 0.929-0.946 at confidence 0.95, nominal 0.95). At 0.80, 0.90 and 0.99 the lot
 count and the region are those of the failing strata of that level (step
 13c; the largest failing lot count is 3 at 0.80, 3 at 0.90, 6 at 0.99), for the

@@ -397,7 +397,8 @@ cls$evidence[cls$option == "pi_df" & cls$value == "ratio-guard (pi_df_ratio 2)"]
   paste0(cls$evidence[cls$option == "pi_df" & cls$value == "ratio-guard (pi_df_ratio 2)"],
          "; outside the passing range [1.25, 1.5]")
 ## class c by design: the off-catalog random-intercept designs, where ci_lmm()
-## and pi_lmm() run (ems-mls) and warn (reintervals_warning_unvalidated), and
+## and pi_lmm() run (ems-mls), class c with a design warning on every call
+## (reintervals_design_warning), and
 ## ti_lmm() / new_group_mean_lmm() error. The labels come from the package's
 ## .unsimulated_design() (R/design-detect.R), which the warning also uses.
 ## Guard 1: the study grid's designs are the known set (stops if it gains one).
@@ -465,7 +466,7 @@ cls <- rbind(cls, data.frame(option = "design (ci_lmm, pi_lmm)",
   default = TRUE, class = "c", tested = "not simulated",
   evidence = paste0("no cell: the ", nrow(grid13), " grid cells classify as ",
                     paste(sort(unique(grid_types)), collapse = ", "),
-                    "; warns (reintervals_warning_unvalidated)"),
+                    "; class c, warns on every call (reintervals_design_warning)"),
   stringsAsFactors = FALSE))
 
 ## Nested and crossed-with-interaction random intercepts with a fixed slope:
@@ -477,14 +478,15 @@ cls <- rbind(cls, data.frame(option = "design (ci_lmm, pi_lmm, new_group_mean_lm
   default = TRUE, class = "c", tested = "not simulated",
   evidence = paste0("no cell: the ", nrow(grid13), " grid cells have no random-intercept ",
                     "model with more than one grouping factor and a fixed slope (",
-                    mffs_hits, " hits); warns (reintervals_warning_unvalidated)"),
+                    mffs_hits, " hits); class c, warns on every call (reintervals_design_warning)"),
   stringsAsFactors = FALSE))
 
 ## ---- the covered design classes ---------------------------------------------------
 ## The design class (.design_class_of(), R/design-detect.R: random part, fixed
 ## part, balance where the dispatch depends on it) of every grid cell, fitted
-## on the same draws as the guards above. Every verb warns
-## (reintervals_warning_unvalidated) on a model whose class is not in this list.
+## on the same draws as the guards above. On a model whose class is not in this
+## list every verb reports class c and warns on every call
+## (reintervals_design_warning).
 grid_block <- sub("\\|.*$", "", grid13$stratum)
 gk <- data.frame(cell_id = grid13$cell_id, block = grid_block,
                  in_13b = grid13$cell_id %in% grid13b$cell_id[grid13b$in_13b %in% TRUE],
@@ -531,8 +533,8 @@ stopifnot(!any(newly$example %in% covered$design))
 cls <- rbind(cls, data.frame(option = "design (every verb)", value = newly$value,
   default = TRUE, class = "c", tested = "not simulated",
   evidence = paste0("no cell: the ", nrow(grid13), " grid cells fall in ", nrow(covered),
-                    " covered design classes (out/covered_designs.csv); warns ",
-                    "(reintervals_warning_unvalidated)"),
+                    " covered design classes (out/covered_designs.csv); class c, warns ",
+                    "on every call (reintervals_design_warning)"),
   stringsAsFactors = FALSE))
 
 ## ---- the classes of the coverage-verb defaults per confidence level ----------------
@@ -595,9 +597,9 @@ cat(sprintf("level classes: %d rows (%d defaults x %d levels x 3 sides), agree w
 
 ## The tested confidence levels of the coverage verbs: the levels at which
 ## every default arm of the verb was decided (13c PREREG D5). ci_lmm(),
-## pi_lmm() and new_group_mean_lmm() signal reintervals_warning_unvalidated
-## once per call when a requested level is not among them
-## (.warn_untested_level(), R/validation-policy.R); ti_lmm() keeps its (P,
+## pi_lmm() and new_group_mean_lmm() report class c for a requested level not
+## among them, with one reintervals_validation_message per session per verb
+## and level (.note_untested_level(), R/validation-policy.R); ti_lmm() keeps its (P,
 ## level) classes.
 verb_of_unit <- c(ci_lmm = "CI", pi_lmm = "PI", new_group_mean_lmm = "NGM")
 tested_levels <- lapply(verb_of_unit, function(v) {
@@ -615,14 +617,15 @@ cls <- rbind(cls, data.frame(option = "level (ci_lmm, pi_lmm, new_group_mean_lmm
   value = paste("confidence other than", lvl_txt),
   default = TRUE, class = "c", tested = "not simulated",
   evidence = sprintf(paste0("the default arms were decided at confidence 0.95 (steps 13 and 13b, ",
-                            "%d units) and %s (step 13c, %d units); warns (reintervals_warning_unvalidated)"),
+                            "%d units) and %s (step 13c, %d units); class c, one message per session ",
+                            "(reintervals_validation_message)"),
                      sum(units$verb %in% verb_of_unit), lvl13c_txt, nrow(units13c)),
   stringsAsFactors = FALSE))
 cls <- rbind(cls, data.frame(option = "level (non-default arms of ci_lmm, pi_lmm, new_group_mean_lmm)",
   value = "confidence other than 0.95",
   default = FALSE, class = "c", tested = "not simulated",
   evidence = paste0("step 13c decided the default arms only; the other arms ran at confidence ",
-                    "0.95 (steps 13 and 13b); warns (reintervals_warning_unvalidated)"),
+                    "0.95 (steps 13 and 13b); class c, one message per session (reintervals_validation_message)"),
   stringsAsFactors = FALSE))
 
 ## ---- limitation rows of every class-b value and of the failing defaults --------
@@ -670,7 +673,7 @@ for (i in seq_len(nrow(def6))) for (lv in setdiff(all_lv, 0.95)) {
   if (!is.null(r)) lw[[length(lw) + 1L]] <- cbind(level = lv, r)
 }
 level_warn <- do.call(rbind, lw); rownames(level_warn) <- NULL
-## a side warns at a level iff the default is class b there
+## a side is class b at a level iff the default is class b there
 lb <- level_classes[level_classes$class == "b" & level_classes$level != 0.95, ]
 stopifnot(setequal(paste(lb$option, lb$value, lb$level, lb$side, sep = "|"),
                    unique(paste(sub(":.*", "", level_warn$id), sub("^[^:]*:", "", level_warn$id),

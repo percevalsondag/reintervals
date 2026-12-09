@@ -38,12 +38,14 @@ one-sided limit).}
 An \code{lmm_interval} data frame (one row per \code{t0}, or one row when
 \code{time = NULL}): \code{time} (only with a time covariate), \code{type = "ti"},
 \code{estimate}, \code{lower}, \code{upper}, \code{level}, \code{P}, \code{sides},
-\code{method = "anova-mls"}, \code{construction}, \code{design}
+\code{method = "anova-mls"}, \code{construction}, \code{validation_class} (see
+\code{\link[=ci_lmm]{ci_lmm()}}, Value), \code{design}
 (\code{"random_intercept_fixed_slope"}, or \code{"random_intercept"} when
 \code{time = NULL}), and the flag columns. The df and the ANOVA
 intermediates are in \code{attr(., "diagnostics")}: \code{df}, \code{n_E}, \code{U}, \code{Vhat_Y}
 (Hoffman-Kringle's \code{N_e} and \code{sTOT2} when \code{time = NULL}), \code{C1}, \code{C2}
-(their \code{H1}, \code{H2}), and \code{beta_hat} (with a time covariate).
+(their \code{H1}, \code{H2}), and \code{beta_hat} (with a time covariate);
+\code{attr(., "validation_notes")} holds the validation notes.
 }
 \description{
 Tier-2 direct engine: the published closed-form (ANOVA mean-square / modified

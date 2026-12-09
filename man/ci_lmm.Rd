@@ -26,12 +26,12 @@ A vector of unique values (no \code{NA}) gives one block of rows per value (see
 Value). The validation studies decided the default arms of \code{\link[=ci_lmm]{ci_lmm()}},
 \code{\link[=pi_lmm]{pi_lmm()}} and \code{\link[=new_group_mean_lmm]{new_group_mean_lmm()}} at confidence
 0.80, 0.90, 0.95 and 0.99 (0.95 in steps 13 and 13b, the others in step
-13c); at each tested level a default warns by its class at that level
+13c); at each tested level a default takes its class at that level
 (see Validation in \code{\link[=ci_lmm]{ci_lmm()}}). Any
-other level (including one between tested levels) is not validated, and
-the interval is computed with one \code{reintervals_warning_unvalidated} per
-call (\code{option = "level"}), whatever the number of untested levels
-requested.}
+other level (including one between tested levels) is not validated: the
+interval is computed, its rows are class c, and one message of class
+\code{reintervals_validation_message} is shown per session for each verb and
+untested level.}
 
 \item{sides}{\code{"two.sided"} (default), \code{"lower"} or \code{"upper"}, or a vector
 of them (unique; one block of rows per side, see Value). A
@@ -95,6 +95,10 @@ mean), with \code{":containment"} where the Hessian-Satterthwaite df fell
 back; on tolerance rows \code{"ems-mls"}, \code{"anova-mls"}, \code{"gpq-approx"},
 \code{"gpq-content"} (two-sided GPQ) or \code{"gpq"} (one-sided GPQ); a
 rerouted row (\code{reroute = TRUE}) is \code{"gpq-content"};
+\item \code{validation_class}, the validation class of the row: \code{"a"}
+(validated), \code{"b"} (validated with limitations) or \code{"c"} (not
+validated), the worst class of every source that applies to the row
+(see section "Validation classes" in \code{\link[=lmm_interval_control]{lmm_interval_control()}});
 \item \code{design} (the route-independent model class, see
 \link{reintervals-models});
 \item the per-row flags \code{singular}, \code{boundary}, \code{vg_floored}.
@@ -144,7 +148,10 @@ rows carry the reason); on GPQ rows
 the number of draws \code{M}; standard
 error \code{se}; and any GPQ / ANOVA intermediates);
 \code{attr(., "grouping")} is the random-intercept topology (\code{"oneway"},
-\code{"nested"}, \code{"crossed"}, or \code{NA} for slope models).
+\code{"nested"}, \code{"crossed"}, or \code{NA} for slope models);
+\code{attr(., "validation_notes")} is a character vector with the text of each
+distinct reason for a class b or c row (the failing region and its worst
+coverage), empty when every row is class a.
 }
 \description{
 One of the four interval verbs (\code{\link[=ci_lmm]{ci_lmm()}}, \code{\link[=pi_lmm]{pi_lmm()}}, \code{\link[=ti_lmm]{ti_lmm()}},
@@ -164,9 +171,10 @@ containment df; it needs \pkg{pbkrtest}, an import) and
 \code{slope_ci_df = "k-minus-1"} on random-slope models; both pass every unit
 where they were tested, including the single-observation fixed-slope
 designs on which the 0.2.0 default (Satterthwaite) under-covered. A
-non-default value that is validated with limitations signals
-\code{reintervals_warning_limitation} naming its failing region (see
-\code{\link[=lmm_interval_control]{lmm_interval_control()}}).
+non-default value that is validated with limitations makes its rows in the
+failing region class b, with a note naming the region and one
+\code{reintervals_validation_warning} per session (see section "Validation
+classes" in \code{\link[=lmm_interval_control]{lmm_interval_control()}}).
 
 Steps 13 and 13b ran every confidence, prediction and new-group-mean unit
 at confidence 0.95. Step 13c decided the default arms of the three
@@ -174,33 +182,35 @@ coverage verbs (\code{\link[=ci_lmm]{ci_lmm()}}, \code{\link[=pi_lmm]{pi_lmm()}}
 0.80, 0.90 and 0.99, from the stored replicates of the two studies. The
 class of a default can differ by level: here
 \code{ci_df = "capped-kr"} is validated at every tested level and side; \code{slope_ci_df = "k-minus-1"} is validated with limitations at 0.80 (two.sided); 0.90 (lower) and validated at the other tested levels and sides. At a tested level
-other than 0.95, a default of class b there signals one
-\code{reintervals_warning_limitation} per call and level, for the requested
-sides where it is class b, naming the level, the failing region at that
-level and its worst coverage; the 0.95 warnings of the defaults are not
-carried over to the other levels. The other arms were not in the scope of
-step 13c: away from 0.95 they signal \code{reintervals_warning_unvalidated}
-(option the arm). At any other \code{level} (or \code{alpha}) the three
-coverage verbs compute the
-interval with the same construction and df and signal
-\code{reintervals_warning_unvalidated} once per call (\code{option = "level"}; the
-condition carries the untested \code{level} and the \code{tested_levels}). The
-design warnings do not depend on the level. \code{\link[=ti_lmm]{ti_lmm()}}
-keeps its own classes by content and confidence.
+other than 0.95, a default of class b there makes the rows of that level
+class b, for the requested sides where it is class b, with a note naming
+the level, the failing region at that level and its worst coverage; the
+0.95 classes of the defaults are not carried over to the other levels.
+The defaults are never signaled. The other arms were not in the scope of
+step 13c: away from 0.95 their rows are class c, with one
+\code{reintervals_validation_message} per session for each verb, arm and level.
+At any other \code{level} (or \code{alpha}) the three coverage verbs compute the
+interval with the same construction and df; its rows are class c, with
+one \code{reintervals_validation_message} per session for each verb and level
+(\code{option = "level"}; the condition carries the untested \code{level} and the
+\code{tested_levels}). The design warnings do not depend on the level.
+\code{\link[=ti_lmm]{ti_lmm()}} keeps its own classes by content and confidence.
 
 No validation-study cell covers the random-intercept designs outside the
 closed-form catalog: two crossed factors without their interaction, three
 grouping factors other than two crossed factors with their interaction
 (e.g. three-level nesting, \code{(1 | a) + (1 | a:b) + (1 | a:b:c)}), and four or
 more grouping factors. On these designs \code{\link[=ci_lmm]{ci_lmm()}} and \code{\link[=pi_lmm]{pi_lmm()}} compute
-the interval and signal \code{reintervals_warning_unvalidated} once per call. The
-same warning, naming the design, is signaled by \code{\link[=ci_lmm]{ci_lmm()}}, \code{\link[=pi_lmm]{pi_lmm()}} and
+the interval, its rows are class c, and they signal one
+\code{reintervals_design_warning} (also a \code{reintervals_validation_warning}) on
+every call. The same warning, naming the design, is signaled by
+\code{\link[=ci_lmm]{ci_lmm()}}, \code{\link[=pi_lmm]{pi_lmm()}} and
 \code{\link[=new_group_mean_lmm]{new_group_mean_lmm()}} on a random intercept with nested or
 crossed-with-interaction grouping factors and a fixed slope (one numeric
 covariate varying within groups), which no validation-study cell covers
 either.
 
-More generally, every verb signals this warning, once per call and naming
+More generally, every verb signals this warning, on every call and naming
 the design, when the model's design is outside the simulated set: the
 14 design classes of the
 305 grid cells of the validation
@@ -210,7 +220,7 @@ or a fixed time slope, read from the column space of the fixed-effects
 model matrix: \code{y ~ 0 + f} with \code{f} a factor is the design \code{y ~ 1 + f})
 and, where the routing depends on it, the balance.
 For example, a random intercept with a within-group covariate and another
-covariate warns. The covered classes are listed in
+covariate is class c with this warning. The covered classes are listed in
 \code{vignette("validation-summary")}. A verb that refuses a design keeps its
 error.
 }

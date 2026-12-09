@@ -141,7 +141,7 @@
 
 ## Normalize .gpq_core output to the slope-path row schema (the cross-engine
 ## output contract is handled at the unify step), with the per-row
-## limitation_flag and its warning (.warn_gpq_limitation, once per call per
+## limitation_flag and its note (.note_gpq_limitation, once per call per
 ## flag). `boundary` is NA: the GPQ
 ## method has no fitted-boundary notion (frac_boundary is an internal MC
 ## diagnostic, reported in the diagnostics).
@@ -168,13 +168,14 @@
   ## per-call (not per-row) Monte-Carlo provenance
   for (a in c("gpq_seed", "rng_kind", "mc_sections")) attr(out, a) <- attr(g, a)
   two <- sides_v == "two.sided"
-  .warn_gpq_limitation(out$limitation_flag, sides_v, g$conf, g$c_resid,
-                       two_sided = if (any(two)) g$gpq_two_sided[two][1] else "approx")
+  .note_gpq_limitation(out$limitation_flag, sides_v, g$conf, g$c_resid,
+                       two_sided = if (any(two)) g$gpq_two_sided[two][1] else "approx",
+                       route = route)
   out
 }
 
-## The per-row limitation flags of the GPQ rows and their warnings are in
-## validation-policy.R (.gpq_limitation_flag, .warn_gpq_limitation), from the
+## The per-row limitation flags of the GPQ rows and their notes are in
+## validation-policy.R (.gpq_limitation_flag, .note_gpq_limitation), from the
 ## validation evidence.
 
 ## Random-slope tolerance interval: GPQ at every requested time point, for
@@ -212,7 +213,7 @@
                  c_resid = c_resid, M = M, seed = seed, two_sided = two_sided)
   out <- .gpq_rows(g, design = .slope_design(model), sides = sides,
                    singular = singular)
-  .warn_M(M)
+  .note_M(M)
   rownames(out) <- NULL
   attr(out, "M") <- as.integer(M)
   out$route_reason <- if (forced) "method" else "auto"
@@ -272,7 +273,7 @@
   for (a in c("gpq_seed", "rng_kind", "mc_sections")) attr(out, a) <- attr(g, a)
   attr(out, "M") <- as.integer(M)
   out$route_reason <- "method"
-  .warn_M(M)
+  .note_M(M)
   out
 }
 
@@ -423,7 +424,9 @@
 #' one seed (one draw set) for all its rows, whereas separate scalar calls each
 #' draw their own seed, so the equality holds only with an explicit seed. The
 #' closed-form engines compute each combination with their scalar code.
-#' Warnings are signaled once per call. Every GPQ row (both routes, the
+#' Warnings are signaled once per call (validation notices at most once per
+#' session; see section "Validation classes" in [lmm_interval_control()]).
+#' Every GPQ row (both routes, the
 #' GPQ new-group-mean arm and [ti_gpq_raw()]) reports the number of draws `M`
 #' in the diagnostics.
 #'
@@ -436,10 +439,13 @@
 #' same as on the correlated (unstructured) fit of the same data.
 #'
 #' @section Known limitation (GPQ limits):
-#' GPQ tolerance-interval rows record `attr(., "diagnostics")$limitation_flag`
-#' and signal one warning of class `reintervals_warning_limitation` per call
-#' and flag, naming the failing region and its worst coverage (the interval
-#' is unchanged). The flags are set only for the side, target and confidence
+#' GPQ tolerance-interval rows record `attr(., "diagnostics")$limitation_flag`;
+#' the flagged rows are class b in `validation_class`, and
+#' `attr(., "validation_notes")` names the failing region of each flag and
+#' its worst coverage (the interval is unchanged). On the default route the
+#' class is not signaled; `method = "gpq"` on a random-intercept model, the
+#' user's choice, signals one `reintervals_validation_warning` per session.
+#' The flags are set only for the side, target and confidence
 #' group (below 0.95, or 0.95 and above) where the validation found a
 #' stratum below nominal:
 #' * random-slope route and [ti_gpq_raw()], one-sided rows (step 13):
@@ -465,17 +471,18 @@
 #' the observed range of the time covariate (or of another numeric
 #' covariate), typically with a small between-lot variance. When some
 #' evaluation point lies beyond the observed range of a numeric covariate,
-#' one warning of class `reintervals_warning_limitation` (condition field
-#' `limitation = "ti_mls_extrapolation"`) is signaled per call; it gives the
+#' the two-sided rows there are class b, and the note (`limitation =
+#' "ti_mls_extrapolation"`, not signaled on the default route) gives the
 #' coverage of the auto route in its failing step-13b cells
 #' (`r .warn_text_example("ti_auto")`) and names `method = "gpq"` with
 #' `lmm_interval_control(gpq_two_sided = "content")` as validated for this
 #' case, and `reroute = TRUE` as available but not validated. A forced engine that the auto route would not use
 #' (`method = "ems-mls"` on a one-way or non-clean-balanced fixed-slope
-#' model, `method = "anova-mls"` on a clean balanced one) signals its own
-#' limitation warning (two-sided; `r .units_text("method (ti_lmm)", "forced ems-mls")`
-#' for each forced engine) and,
-#' for one-sided rows, `reintervals_warning_unvalidated` (never simulated).
+#' model, `method = "anova-mls"` on a clean balanced one) is the user's
+#' choice: its two-sided rows are class b
+#' (`r .units_text("method (ti_lmm)", "forced ems-mls")` for each forced
+#' engine) and its one-sided rows class c (never simulated), each with one
+#' `reintervals_validation_warning` per session.
 #' Every two-sided row of these routes reports in `attr(., "diagnostics")`:
 #' * `ti_R`, the variance of the predicted mean at the evaluation point over
 #'   the estimated total variance: on `ems-mls` rows
@@ -503,8 +510,9 @@
 #' term, three grouping factors other than two crossed factors with their
 #' interaction, or four or more grouping factors), [ti_lmm()] and
 #' [new_group_mean_lmm()] signal an error; [ci_lmm()] and [pi_lmm()] remain
-#' available for those models and signal `reintervals_warning_unvalidated`,
-#' because no validation-study cell covers these designs.
+#' available for those models; their rows are class c, with a
+#' `reintervals_design_warning` on every call, because no validation-study
+#' cell covers these designs.
 #'
 #' The fixed-slope design has one grouping factor. A random intercept with
 #' nested or crossed grouping factors and a fixed slope (one numeric covariate
@@ -512,16 +520,17 @@
 #' error of class `reintervals_error_design`; [ci_lmm()] and [pi_lmm()] are
 #' computed for it, and [new_group_mean_lmm()] on nested and
 #' crossed-with-interaction designs. No validation-study cell covers these
-#' designs: on nested and crossed-with-interaction designs the three verbs
-#' signal `reintervals_warning_unvalidated` once per call (class
+#' designs: on nested and crossed-with-interaction designs the rows of the
+#' three verbs are class c, with a `reintervals_design_warning` on every call
+#' (class
 #' `r .option_class("design (ci_lmm, pi_lmm, new_group_mean_lmm)", "random intercept, nested, with a fixed slope")`),
 #' and on crossed designs without interaction [ci_lmm()] and [pi_lmm()] signal
 #' the off-catalog warning above.
 #'
 #' On any other design outside the simulated set (see [ci_lmm()]), for
 #' example a random intercept with a within-group covariate and another
-#' covariate, the tolerance interval is computed and signals
-#' `reintervals_warning_unvalidated` once per call, naming the design.
+#' covariate, the tolerance interval is computed; its rows are class c, with
+#' a `reintervals_design_warning` on every call naming the design.
 #'
 #' @param model A fitted `lmerMod`.
 #' @param newdata Row(s) giving the fixed-effect combination(s); the time column
@@ -593,6 +602,9 @@ ti_lmm <- function(model, newdata = NULL, P = 0.95,
                    method = "auto", control = lmm_interval_control()) {
   .assert_lmm(model)
   over   <- match.arg(over)
+  ## the validation notes of this call (validation-notices.R)
+  vn <- .vn_open()
+  on.exit(.vn_close(vn), add = TRUE)
   ## "reml-mls" stays in the list only so the defunct error below can fire
   method <- match.arg(method, c("auto", "ems-mls", "reml-mls", "anova-mls", "gpq"))
   if (method == "reml-mls") .reml_mls_defunct()
@@ -631,8 +643,8 @@ ti_lmm <- function(model, newdata = NULL, P = 0.95,
                           forced = method == "gpq", seed = seed, M = M,
                           two_sided = two_sided)
     out <- .ti_step13b_na(out)
-    .warn_uncovered_design(model)   # a design outside the simulated set
-    return(.unify_intervals(out, model, kind = "ti", P_value = out$content))
+    .note_uncovered_design(model)   # a design outside the simulated set
+    return(.vn_finalize(.unify_intervals(out, model, kind = "ti", P_value = out$content), vn))
   }
 
   ## ---- random intercept only -------------------------------------------------
@@ -648,8 +660,8 @@ ti_lmm <- function(model, newdata = NULL, P = 0.95,
                            target = target, sides = sides, seed = seed, M = M,
                            two_sided = two_sided)
     out <- .ti_step13b_na(out)
-    .warn_uncovered_design(model)   # a design outside the simulated set
-    return(.unify_intervals(out, model, kind = "ti", P_value = out$content))
+    .note_uncovered_design(model)   # a design outside the simulated set
+    return(.vn_finalize(.unify_intervals(out, model, kind = "ti", P_value = out$content), vn))
   }
 
   ## batch-mean tolerance on the auto / MLS routes: GPQ-only (random slope, or
@@ -697,7 +709,7 @@ ti_lmm <- function(model, newdata = NULL, P = 0.95,
     "anova-mls" else "ems-mls"
   engine <- if (hk || use_montes) "anova-mls" else "ems-mls"
   if (method %in% c("ems-mls", "anova-mls") && engine != auto_engine) {
-    .warn_ti_forced(engine, auto_engine, sides, conf,
+    .note_ti_forced(engine, auto_engine, sides, conf,
                     fixed_slope_unbalanced = is_m1 && .m1_not_clean_balanced(model))
   }
 
@@ -731,8 +743,9 @@ ti_lmm <- function(model, newdata = NULL, P = 0.95,
     ## step 13b: R, df_T_hat, the extrapolation warning, reroute
     out <- .ti_step13b(out, model, newdata, P_row = rep(P, nrow(out)), n_combos = 1L,
                        control = control, target = target)
-    .warn_uncovered_design(model)
-    return(.unify_intervals(out, model, kind = "ti", P_value = P, method_tag = tag))
+    .note_uncovered_design(model)
+    return(.vn_finalize(.unify_intervals(out, model, kind = "ti", P_value = P,
+                                         method_tag = tag), vn))
   }
   ## vectorised: loop the scalar engine over the combinations (warnings once)
   blocks <- .loop_combos(nrow(combos), function(j)
@@ -743,6 +756,6 @@ ti_lmm <- function(model, newdata = NULL, P = 0.95,
   out$construction <- engine
   out <- .ti_step13b(out, model, newdata, P_row = P_row, n_combos = nrow(combos),
                      control = control, target = target)
-  .warn_uncovered_design(model)
-  .unify_intervals(out, model, kind = "ti", P_value = P_row, method_tag = tag)
+  .note_uncovered_design(model)
+  .vn_finalize(.unify_intervals(out, model, kind = "ti", P_value = P_row, method_tag = tag), vn)
 }

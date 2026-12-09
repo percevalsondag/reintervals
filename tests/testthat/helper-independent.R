@@ -13,7 +13,8 @@
 ## those, so the test-time warning count is unchanged.
 ind_quiet <- function(expr) {
   withCallingHandlers(expr, warning = function(w)
-    if (inherits(w, "reintervals_warning")) invokeRestart("muffleWarning"))
+    if (inherits(w, c("reintervals_warning", "reintervals_validation_warning")))
+      invokeRestart("muffleWarning"))
 }
 ind_fit <- function(f, d, ...) suppressMessages(lme4::lmer(f, data = d, ...))
 ## lme4 fit at tight convergence (nloptwrap tolerances 1e-14): used where an

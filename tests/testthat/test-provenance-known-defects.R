@@ -46,7 +46,7 @@ test_that("ti_lmm refuses nested and crossed random intercepts with a fixed slop
   expect_s3_class(suppressWarnings(ti_lmm(f1, newdata = data.frame(t = 6))), "data.frame")
 })
 
-test_that("CI, PI and the new-group-mean interval still compute on nested and crossed fixed-slope designs, with unchanged values (pins) and one reintervals_warning_unvalidated per call", {
+test_that("CI, PI and the new-group-mean interval still compute on nested and crossed fixed-slope designs, with unchanged values (pins) and one reintervals_design_warning per call", {
   fits <- mffs_fits()
   nd <- data.frame(t = 3)
   ## the design as the warning names it (.design_class_of(), R/design-detect.R)
@@ -58,7 +58,7 @@ test_that("CI, PI and the new-group-mean interval still compute on nested and cr
     val <- withCallingHandlers(x, warning = function(w) {
       ws[[length(ws) + 1L]] <<- w; invokeRestart("muffleWarning") })
     expect_length(ws, 1L)
-    expect_s3_class(ws[[1L]], "reintervals_warning_unvalidated")
+    expect_s3_class(ws[[1L]], "reintervals_design_warning")
     msg <- conditionMessage(ws[[1L]])
     expect_match(msg, sprintf("This design (%s) is not validated: no validation-study cell covers it.",
                               words[[nm]]), fixed = TRUE)
@@ -95,7 +95,7 @@ test_that("the nested and crossed fixed-slope design rows are class c in the evi
   ## crossed without interaction with a fixed slope keeps its off-catalog CI / PI warning
   f <- mffs_fits()$crossed_noint
   expect_warning(ci_lmm(f, newdata = data.frame(t = 3)),
-                 "random intercept, crossed without interaction", class = "reintervals_warning_unvalidated")
+                 "random intercept, crossed without interaction", class = "reintervals_design_warning")
   ## ... and its new-group-mean interval errors, as without a slope
   expect_error(new_group_mean_lmm(f, newdata = data.frame(t = 3)), class = "reintervals_error_design")
   ## a one-factor fixed-slope fit does not get the design warning
@@ -106,7 +106,7 @@ test_that("the nested and crossed fixed-slope design rows are class c in the evi
   ws <- character(0)
   withCallingHandlers(ci_lmm(f1, newdata = data.frame(t = 6)),
                       warning = function(w) { ws <<- c(ws, class(w)[1]); invokeRestart("muffleWarning") })
-  expect_false("reintervals_warning_unvalidated" %in% ws)
+  expect_false("reintervals_design_warning" %in% ws)
 })
 
 oq_pin_check("test-provenance-known-defects.R")

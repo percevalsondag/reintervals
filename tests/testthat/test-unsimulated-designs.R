@@ -1,7 +1,8 @@
 # Class-c design routes: a random-intercept CI or PI on an off-catalog design
 # that no validation-study cell covers (crossed without interaction, three
 # grouping factors other than crossed with interaction, four or more grouping
-# factors) signals reintervals_warning_unvalidated; the interval values are
+# factors) is class c in validation_class and signals
+# reintervals_design_warning on every call; the interval values are
 # unchanged by the warning (regression pins computed at commit 515ed90, before
 # the warning existed, on the seeded designs below).
 
@@ -65,37 +66,47 @@ test_that(".unsimulated_design maps exactly the three off-catalog types", {
 })
 
 test_that("crossed without interaction warns (CI and PI)", {
-  expect_warning(ci_lmm(ud$crossed_noint, newdata = nd), class = "reintervals_warning_unvalidated")
-  expect_warning(pi_lmm(ud$crossed_noint, newdata = nd), class = "reintervals_warning_unvalidated")
+  expect_warning(x <- ci_lmm(ud$crossed_noint, newdata = nd), class = "reintervals_design_warning")
+  expect_identical(x$validation_class, "c")
+  expect_s3_class(tryCatch(ci_lmm(ud$crossed_noint, newdata = nd), warning = identity),
+                  c("reintervals_design_warning", "reintervals_validation_warning", "warning",
+                    "condition"),
+                  exact = TRUE)
+  expect_warning(pi_lmm(ud$crossed_noint, newdata = nd), class = "reintervals_design_warning")
   expect_warning(ci_lmm(ud$crossed_noint, newdata = nd), "crossed without interaction")
   expect_warning(ci_lmm(ud$crossed_noint, newdata = nd), "validation-summary", fixed = TRUE)
 })
 
 test_that("three grouping factors other than crossed with interaction warn (CI and PI)", {
-  expect_warning(ci_lmm(ud$nested3, newdata = nd), class = "reintervals_warning_unvalidated")
-  expect_warning(pi_lmm(ud$nested3, newdata = nd), class = "reintervals_warning_unvalidated")
+  expect_warning(ci_lmm(ud$nested3, newdata = nd), class = "reintervals_design_warning")
+  expect_warning(pi_lmm(ud$nested3, newdata = nd), class = "reintervals_design_warning")
   expect_warning(ci_lmm(ud$nested3, newdata = nd), "three grouping factors")
 })
 
 test_that("four or more grouping factors warn (CI and PI)", {
-  expect_warning(ci_lmm(ud$four, newdata = nd), class = "reintervals_warning_unvalidated")
-  expect_warning(pi_lmm(ud$four, newdata = nd), class = "reintervals_warning_unvalidated")
+  expect_warning(ci_lmm(ud$four, newdata = nd), class = "reintervals_design_warning")
+  expect_warning(pi_lmm(ud$four, newdata = nd), class = "reintervals_design_warning")
   expect_warning(ci_lmm(ud$four, newdata = nd), "four or more grouping factors")
 })
 
 test_that("lmm_predict carries the warning", {
   expect_warning(lmm_predict(ud$four, newdata = nd, interval = "confidence"),
-                 class = "reintervals_warning_unvalidated")
+                 class = "reintervals_design_warning")
 })
 
 test_that("one warning per call, and none on crossed with interaction", {
+  ## every call, not once per session (unlike the arm warnings)
+  for (i in 1:2) expect_warning(x <- ci_lmm(ud$four, newdata = nd),
+                                class = "reintervals_design_warning")
+  expect_identical(x$validation_class, "c")
+  expect_match(attr(x, "validation_notes"), "four or more grouping factors")
   expect_identical(warn_classes(ci_lmm(ud$four, newdata = nd))$classes,
-                   "reintervals_warning_unvalidated")
+                   "reintervals_design_warning")
   expect_identical(warn_classes(pi_lmm(ud$nested3, newdata = nd))$classes,
-                   "reintervals_warning_unvalidated")
-  expect_false("reintervals_warning_unvalidated" %in%
+                   "reintervals_design_warning")
+  expect_false("reintervals_design_warning" %in%
                  warn_classes(ci_lmm(ud$crossed_int, newdata = nd))$classes)
-  expect_false("reintervals_warning_unvalidated" %in%
+  expect_false("reintervals_design_warning" %in%
                  warn_classes(pi_lmm(ud$crossed_int, newdata = nd))$classes)
 })
 

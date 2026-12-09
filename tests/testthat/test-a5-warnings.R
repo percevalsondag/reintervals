@@ -157,11 +157,14 @@ test_that("df_fallback does not fire on a healthy fit or under a containment arm
     expect_identical(n_class(out, "reintervals_warning_df_fallback"), 0L, info = v)
   }
   m <- singular_ri()
+  local_validation_notices()
   ci <- catch_warnings(ci_lmm(m, control = lmm_interval_control(ci_df = "containment")))
   expect_identical(n_class(ci, "reintervals_warning_df_fallback"), 0L)
-  ## 1.0.0: ci_df = "containment" is validated with limitations (old: unvalidated 1 -> 0)
-  expect_identical(n_class(ci, "reintervals_warning_unvalidated"), 0L)
-  expect_identical(n_class(ci, "reintervals_warning_limitation"), 1L)
+  ## 1.0.0: ci_df = "containment" is validated with limitations (old:
+  ## unvalidated; then a limitation warning per call): class b, one validation
+  ## warning per session
+  expect_identical(n_class(ci, "reintervals_validation_warning"), 1L)
+  expect_identical(unique(ci$value$validation_class), "b")
   pi <- catch_warnings(pi_lmm(m, control = lmm_interval_control(pi_df = "containment")))
   expect_identical(n_class(pi, "reintervals_warning_df_fallback"), 0L)
 })

@@ -57,13 +57,16 @@ test_that("km2004-ex2-sulfur: the (0.99, 0.95) upper GPQ limit for N(mu, sigma_t
   d <- km_data(p)
   fm <- suppressMessages(lme4::lmer(sulfur ~ 1 + (1 | bottle), data = d))
   M <- 200000L; seed <- 1L
+  local_validation_notices()
   w <- character(0)
   r <- withCallingHandlers(
     ti_lmm(fm, P = p[["p"]], level = p[["gamma"]], over = "group_mean", sides = "upper",
            method = "gpq", control = lmm_interval_control(seed = seed, M = M)),
     warning = function(cnd) { w <<- c(w, class(cnd)[1]); invokeRestart("muffleWarning") })
   ## the random-intercept group-mean target is validated with limitations
-  expect_identical(unique(w), "reintervals_warning_limitation")
+  ## (class b; method = "gpq" is the user's choice: one validation warning)
+  expect_identical(unique(w), "reintervals_validation_warning")
+  expect_identical(r$validation_class, "b")
   dg <- attr(r, "diagnostics")
   expect_identical(r$method, "gpq")
   expect_identical(dg$c_resid, 0)

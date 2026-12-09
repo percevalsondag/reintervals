@@ -99,12 +99,13 @@ and `new_group_mean_lmm()` signal an error. CI and PI remain available
 the containment df for the CI; the Francq et al. df capped likewise for the PI)
 pass on single-observation and staggered designs in validation step 13b. The
 0.2.0 rules (`ci_df = "satterthwaite"`, `pi_df = "francq-satterthwaite"`)
-under-cover there and signal a limitation warning when chosen.
+under-cover there: their rows are class b, with one validation warning per
+session when chosen.
 
 ^c^ `ti_lmm()` re-routes to the Montes ANOVA closed form (`anova-mls`), which is
 `r cw("method (ti_lmm)", "auto: anova-mls")` (`r units("method (ti_lmm)", "auto: anova-mls")`;
-see `vignette("validation-summary")`, including its failing regions without a
-warning).
+see `vignette("validation-summary")`, including its failing regions reported
+as class a).
 
 ^d^ `over = "group_mean"` (batch-mean) is a `ti_lmm()` argument only. The
 batch-mean *tolerance* target is on the default route only for random-slope
@@ -119,8 +120,8 @@ coverage verbs carry no batch-mean target.
 `method = "gpq"` is passed). The CI uses the REML variance with `K - 1` df
 (`construction = "k-minus-1"`). The PI is the REML-based t-interval with its
 Satterthwaite df. When that df is unavailable it falls back to the containment
-df (`attr(., "diagnostics")$df_rule`). At confidence 0.95 it signals a
-limitation warning on every random-slope fit, singular or not (other levels:
+df (`attr(., "diagnostics")$df_rule`). At confidence 0.95 its rows are class b
+on every random-slope fit, singular or not (other levels:
 *Limitations in this version*). CI_new uses the per-lot fitted-value construction `"fv-anova"`,
 which needs two distinct time points per lot. The CI and PI carry
 `method = "reml"`, CI_new `method = "fv-anova"`.
@@ -148,8 +149,8 @@ constructions. The validation studies simulated them on
 `r units("ngm_method", "package")`. `vignette("validation-summary")` therefore
 puts them in class `r cls("ngm_method", "package")`
 ("`r cw("ngm_method", "package")`"; the classes are defined in that
-vignette). A limitation warning names the failing
-region, which is fixed-slope designs with few lots (at confidence 0.95; other
+vignette). Its rows are class b in the failing region, fixed-slope designs
+with few lots, and a validation note names it (at confidence 0.95; other
 levels: *Limitations in this version*).
 
 ^i^ Not validated. No cell of the validation studies fits a crossed design
@@ -157,16 +158,17 @@ without interaction, a design with three grouping factors other than two
 crossed factors with their interaction (for example three-level nesting,
 `(1 | a) + (1 | a:b) + (1 | a:b:c)`), or a design with four or more grouping
 factors. The CI and PI on these designs therefore have no simulation evidence.
-They are computed and signal a warning of class
-`reintervals_warning_unvalidated`. More generally, every verb signals this
-warning, once per call and naming the design, on a model whose design is
+They are computed, their rows are class c, and they signal a warning of class
+`reintervals_design_warning`. More generally, every verb reports class c and
+signals this warning, on every call and naming the design, on a model whose
+design is
 outside the simulated set: the design classes of the validation-study grid
 cells (random-effect structure; intercept only, one between- or within-group
 covariate, or a fixed time slope, read from the column space of the
 fixed-effects model matrix, so `y ~ 0 + f` with `f` a factor counts as
 `y ~ 1 + f`; balance where the routing depends on it).
 For example, a random intercept with a within-group covariate and another
-covariate warns. `vignette("validation-summary")` lists the covered design
+covariate is class c with this warning. `vignette("validation-summary")` lists the covered design
 classes and the not-simulated design rows.
 
 ^j^ A random intercept with nested or crossed grouping factors and one numeric
@@ -177,8 +179,8 @@ prediction intervals are computed, and the new-group-mean interval on nested
 and crossed-with-interaction designs (crossed without interaction: an error,
 as without a slope). They are
 `r cw("design (ci_lmm, pi_lmm, new_group_mean_lmm)", "random intercept, nested, with a fixed slope")`:
-no cell of the validation studies has these designs, so each call signals
-`reintervals_warning_unvalidated`, naming the design; see
+no cell of the validation studies has these designs, so their rows are class c
+and each call signals `reintervals_design_warning`, naming the design; see
 `vignette("validation-summary")`.
 
 ^k^ The random-intercept GPQ engine of Oliva-Aviles & Hauser (2025), for a
@@ -187,8 +189,8 @@ chooses it. Class `r cls("method (ti_lmm)", "gpq (random intercept)")`,
 `r cw("method (ti_lmm)", "gpq (random intercept)")`
 (`r units("method (ti_lmm)", "gpq (random intercept)")`): the group-mean target,
 and the two-sided observation target with the default
-`gpq_two_sided = "approx"`, under-cover in part of the grid and warn there.
-With `gpq_two_sided = "content"` the two-sided limit solves the content
+`gpq_two_sided = "approx"`, under-cover in part of the grid: those rows are
+class b, with one validation warning per session for the chosen method. With `gpq_two_sided = "content"` the two-sided limit solves the content
 criterion draw by draw, an adaptation of Algorithm 2 of Chen & van der Vaart
 (2022) to the GPQ draws (centered at the GPQ median).
 See `vignette("validation-summary")`.
@@ -197,8 +199,8 @@ See `vignette("validation-summary")`.
 `"auto"` chooses, on the intercept-only one-way design and the fixed-slope
 design with one grouping factor (see *Choosing the method by hand*). Class
 `r cls("method (ti_lmm)", "forced ems-mls")` for the two-sided interval
-(`r units("method (ti_lmm)", "forced ems-mls")` for each engine), and a
-warning names the region. The one-sided forced limits were not simulated
+(`r units("method (ti_lmm)", "forced ems-mls")` for each engine), with a
+validation note naming the region and one validation warning per session. The one-sided forced limits were not simulated
 (`r units("method (ti_lmm)", "forced ems-mls, one-sided")`) and are class
 `r cls("method (ti_lmm)", "forced ems-mls, one-sided")`. See
 `vignette("validation-summary")`.
@@ -209,8 +211,9 @@ random-intercept GPQ and the content criterion (`gpq_two_sided = "content"`),
 on fits with a single random factor; other rows are unchanged. Class
 `r cls("reroute", "TRUE (ti_reroute_dfT 20)")`,
 `r cw("reroute", "TRUE (ti_reroute_dfT 20)")`
-(`r units("reroute", "TRUE (ti_reroute_dfT 20)")`), and every call where it
-applies signals a warning of class `reintervals_warning_unvalidated`. See
+(`r units("reroute", "TRUE (ti_reroute_dfT 20)")`): where it applies the
+two-sided rows are class c, with one warning of class
+`reintervals_validation_warning` per session. See
 `vignette("validation-summary")`.
 
 ^n^ The raw-vector functions run a tolerance-interval engine on data vectors
@@ -271,8 +274,8 @@ single random factor also accepts `"gpq"` (note ^k^).
   single-observation / unbalanced one, which is
   `r cw("method (ti_lmm)", "auto: anova-mls")` for that structure.
   Forcing the engine that `"auto"` does not use is
-  `r cw("method (ti_lmm)", "forced ems-mls")` two-sided (a warning names the
-  failing region) and `r cw("method (ti_lmm)", "forced ems-mls, one-sided")`
+  `r cw("method (ti_lmm)", "forced ems-mls")` two-sided (a validation note
+  names the failing region) and `r cw("method (ti_lmm)", "forced ems-mls, one-sided")`
   one-sided. It is mainly useful for
   comparison.
 
@@ -313,38 +316,45 @@ ti_lmm(fs, newdata = data.frame(Days = 5), P = 0.99,
 
 ## Limitations in this version
 
-- Every option value and default route has a validation class; the designs
+- Every option value and default route has a validation class, reported per
+  row in the `validation_class` column of every result. The designs
   that no study simulated (notes ^i^ and ^j^: every design outside the
-  simulated set) are class c and warn. Where a construction under-covered, a warning of class
-  `reintervals_warning_limitation` names the region and the worst measured
-  coverage, except in the regions listed under *Failing regions without a
-  warning* in `vignette("validation-summary")`.
+  simulated set) are class c and warn on every call. Where a construction
+  under-covered, its rows are class b and `attr(x, "validation_notes")` names
+  the region and the worst measured coverage, except in the regions listed
+  under *Failing regions reported as class a* in
+  `vignette("validation-summary")`. The defaults are never signaled; a
+  non-default value of class b or c that you choose gives one warning per
+  session.
 - The confidence, prediction and new-group-mean defaults were validated at
   confidence `r paste(sprintf("%.2f", ev$tested_levels$ci_lmm), collapse = ", ")`
   (0.95 in steps 13 and 13b, the others in step 13c), and their class can
-  differ by level. The limitation warnings in the notes above are those at
-  0.95; at the other tested levels each default warns by its class there,
-  naming the level and the failing region at that level. The random-slope
+  differ by level. The classes in the notes above are those at 0.95; at the
+  other tested levels each default takes its class there, and the note names
+  the level and the failing region at that level. The random-slope
   prediction interval (`slope_pi_method = "reml"`) is class b at every tested
-  level and warns there on every random-slope fit, singular or not.
+  level, on every random-slope fit, singular or not.
   Non-default arms
-  away from 0.95, and any other level, are not validated and warn. See
+  away from 0.95, and any other level, are not validated: class c, with one
+  message per session for each verb, option and level
+  (`options(reintervals.validation_messages = FALSE)` silences them). See
   *Confidence levels* in `vignette("validation-summary")`.
 - Tolerance and new-group-mean intervals require a closed-form variance
   decomposition. On crossed-no-interaction designs, other three-factor
   designs and ≥4-factor designs, `ti_lmm()` and `new_group_mean_lmm()` error.
-  CI and PI remain available on these designs but are not validated and warn
+  CI and PI remain available on these designs but are class c and warn
   (note ^i^).
 - `ti_lmm()` refuses a random intercept with nested or crossed grouping
   factors and a fixed slope, for every method (note ^j^). CI, PI and the
-  new-group-mean interval are computed there, are not validated and warn.
+  new-group-mean interval are computed there, are class c and warn.
 - Batch-mean tolerance intervals (`over = "group_mean"`) are available on
   the default route only for random-slope models. For a random-intercept model
   with a single random factor, `ti_lmm(method = "gpq")` gives them, and the
   observation target, through the Oliva-Aviles & Hauser (2025) GPQ engine. That
   route is `r cw("method (ti_lmm)", "gpq (random intercept)")`: the group-mean
   target, and the two-sided observation target with the default
-  `gpq_two_sided = "approx"`, under-cover in part of the grid and warn there.
+  `gpq_two_sided = "approx"`, under-cover in part of the grid and are class b
+  there.
 - Random-slope models are supported for a single continuous covariate (note ^f^).
 
 ## References

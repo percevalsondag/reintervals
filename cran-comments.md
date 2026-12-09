@@ -6,7 +6,9 @@ Preview builds before submission report version 0.2.0.9000; the version is set t
 ## Changes since 0.2.0
 
 New defaults chosen by two simulation studies (a Kenward-Roger confidence-interval df and a prediction-interval
-df capped at the containment df), validation-class warnings, and a `construction` output column.
+df capped at the containment df), validation classes reported per row in a `validation_class` column (with
+once-per-session notices for user-chosen options and untested levels, and a warning on every call for designs
+outside the simulated set), and a `construction` output column.
 The random-slope REML tolerance interval is removed (GPQ replaces it); GPQ is extended to random-intercept models.
 
 ## New hard dependency

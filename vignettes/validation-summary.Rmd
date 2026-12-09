@@ -19,7 +19,7 @@ tab <- function(d, ...) knitr::kable(d, row.names = FALSE, ...)
 ```
 
 This vignette summarizes the simulation evidence behind the defaults and
-warnings of reintervals `r as.character(utils::packageVersion("reintervals"))`.
+validation classes of reintervals `r as.character(utils::packageVersion("reintervals"))`.
 Every result below is read from the package's internal evidence table (the
 decision-rule thresholds are quoted from the pre-registrations). The
 script `data-raw/validation/make_evidence.R` computes that table from the
@@ -77,16 +77,16 @@ below nominal − 2·MCSE. Errors and non-finite limits count as misses
 (step-13 pre-registration, section 1). A
 failing stratum whose worst rerun-confirmed coverage is within
 `r m$design$margin` of nominal is a documented limitation, and the verb returns
-the interval with a warning. Below that margin the step-13 pre-registration
+the interval as class b. Below that margin the step-13 pre-registration
 (section 3.1) calls for an error in that stratum.
 
 Version 1.0.0 departs from the pre-registration here. In a stratum below the
-margin it computes the interval and signals `reintervals_warning_limitation`
-with the region and the worst measured coverage for each confidence level; it
+margin it computes the interval as class b, with a validation note giving
+the region and the worst measured coverage for each confidence level; it
 does not signal an error. The failing regions are defined partly by true
 variance parameters (the between-lot share, or the slope variance on
 random-slope models), which the user cannot observe, so an error would withhold
-the method across the whole region, while the warning reports the
+the method across the whole region, while the class and the note report the
 measured shortfall. This is deviation D9 in `step13/DEVIATIONS.md`
 of the study repository.
 
@@ -143,8 +143,8 @@ d <- data.frame(
     paste0("step 13: all three arms pass; k-minus-1 selected in ",
            paste(paste0(sel2$selected, " strata (", sel2$side, ")"), collapse = ", ")),
     "step 13: the only arm that passes (every stratum, every side)",
-    "13b rule 5.3: no arm passes; the rule keeps reml (limitation warning on every random-slope fit)",
-    "step 13: package, broad-inference and hts fail (classical, class a, applies to balanced intercept-only one-way data only); limitation warning with few lots (fixed slope)",
+    "13b rule 5.3: no arm passes; the rule keeps reml (class b on every random-slope fit)",
+    "step 13: package, broad-inference and hts fail (classical, class a, applies to balanced intercept-only one-way data only); class b with few lots (fixed slope)",
     "default kept; content is validated with limitations (fails for the RI group-mean target)",
     "13b rule 5.4: no reroute threshold passes; rule 5.5: no warning threshold validated"),
   width_vs_0.2.0 = c(
@@ -166,17 +166,31 @@ elsewhere.
 
 ## Every option and its class
 
-* **a, validated**: every unit where the value was tested passes. No warning.
-* **b, validated with limitations**: at least one unit fails. A warning of
-  class `reintervals_warning_limitation` names the failing region where the
-  value is applied (only for the sides, and for tolerance intervals the
-  confidence group, where a stratum's worst coverage is below nominal).
+* **a, validated**: every unit where the value was tested passes.
+* **b, validated with limitations**: at least one unit fails. The rows where
+  the value is applied in its failing region are class b (only for the sides,
+  and for tolerance intervals the confidence group, where a stratum's worst
+  coverage is below nominal), and a validation note names the region.
 * **c, not validated**: no passing selection-rule result, or never simulated.
-  A warning of class `reintervals_warning_unvalidated`.
+  The rows where it applies are class c.
+
+Every result carries the class of each row in its `validation_class` column
+and the text of each reason in `attr(x, "validation_notes")`; printing a
+result adds a footer line when some row is class b or c. A row takes the
+worst class of every source that applies to it. The defaults are never
+signaled, whatever their class. A level outside the tested set, or a
+non-default arm at a level other than 0.95, gives one message (class
+`reintervals_validation_message`) per session for each verb, option and
+level; `options(reintervals.validation_messages = FALSE)` silences these
+messages and nothing else. A non-default value that the user chooses and that
+is of class b or c gives one warning (class `reintervals_validation_warning`)
+per session for each option and value. A design outside the simulated set
+gives a warning on every call (section *Designs outside the simulated set*).
+The section "Validation classes" of `?lmm_interval_control` has the full
+table.
 
 The step-13b addendum offered a non-default option only where step 13b
-validated it. Version 1.0.0 keeps every option available, with its class and
-its warning. This is deviation E1 in `step13b/DEVIATIONS.md` of the
+validated it. Version 1.0.0 keeps every option available, with its class. This is deviation E1 in `step13b/DEVIATIONS.md` of the
 study repository.
 
 ```{r classes}
@@ -226,23 +240,22 @@ names(wide) <- c("Default", "Side", sprintf("%.2f", lv_all))
 tab(wide)
 ```
 
-At a level other than 0.95, a default of class b signals
-`reintervals_warning_limitation` once per call for the requested sides where
-it is class b. The message names the level and the failing regions at that
-level with their worst coverage (nominal = that level). The regions come from
-the failing strata of that level alone, and the 0.95 warnings of the defaults
-are not carried over. At `r paste(sprintf("%.2f", lv13c), collapse = ", ")` the
+At a level other than 0.95, the rows of a default of class b there are class
+b for the requested sides where it is class b. The note names the level and
+the failing regions at that level with their worst coverage (nominal = that
+level). The regions come from the failing strata of that level alone, and the
+0.95 classes of the defaults are not carried over. At `r paste(sprintf("%.2f", lv13c), collapse = ", ")` the
 failing cells of the random-slope prediction interval include non-singular fits below nominal
 (`r paste(tapply(spl$nonsingular_below, spl$level, sum), collapse = ", ")` of
 `r paste(tapply(spl$n_cells, spl$level, sum), collapse = ", ")` cells
-confirmed below nominal − 2·MCSE, summed over sides), so at those levels the random-slope arms warn on every
-random-slope fit, as `slope_pi_method = "reml"` does at 0.95 (section *Known limitations*). The random-intercept new-group mean (`ngm_method =
-"package"`) warns on fixed-slope models with at most the largest failing lot
-count of that level and side, as at 0.95. A default of class a at a level does
-not warn there, even when it is class b at 0.95. A failing stratum below the
-level's margin keeps the limitation warning, as at 0.95 (deviation D9, which
-the step-13c pre-registration inherits). Every failing cell at these levels is
-reached by its warning.
+confirmed below nominal − 2·MCSE, summed over sides), so at those levels the random-slope arms are class b on
+every random-slope fit, as `slope_pi_method = "reml"` is at 0.95 (section *Known limitations*). The random-intercept new-group mean (`ngm_method =
+"package"`) is class b on fixed-slope models with at most the largest failing
+lot count of that level and side, as at 0.95. A default of class a at a level
+is class a there, even when it is class b at 0.95. A failing stratum below the
+level's margin keeps class b, as at 0.95 (deviation D9, which the step-13c
+pre-registration inherits). Every failing cell at these levels is in a row of
+class b.
 
 ```{r level-regions}
 x <- lw
@@ -252,19 +265,21 @@ tab(x[, c("level", "id", "side", "region")],
 ```
 
 The other arms were not in the scope of step 13c. Away from 0.95 they are not
-validated and signal `reintervals_warning_unvalidated` (option the arm,
-naming the levels): the row `level (non-default arms of ci_lmm, pi_lmm,
-new_group_mean_lmm)` of the class table above. At 0.95 their class is
-unchanged. At any other `level` (or `alpha`), including a level between
-tested ones (e.g. 0.975), the three verbs compute the interval with the same
-construction and df and signal `reintervals_warning_unvalidated` once per
-call (option `"level"`): the row `level (ci_lmm, pi_lmm, new_group_mean_lmm)`.
+validated: their rows are class c, with one `reintervals_validation_message`
+per session for each verb, arm and level (option the arm): the row `level
+(non-default arms of ci_lmm, pi_lmm, new_group_mean_lmm)` of the class table
+above. At 0.95 their class is unchanged. At any other `level` (or `alpha`),
+including a level between tested ones (e.g. 0.975), the three verbs compute
+the interval with the same construction and df; its rows are class c, with
+one `reintervals_validation_message` per session for each verb and level
+(option `"level"`): the row `level (ci_lmm, pi_lmm, new_group_mean_lmm)`.
 The tolerance intervals keep their own classes by content and confidence (the
 `(P, confidence)` pairs of their tested regions).
 
 ## Designs outside the simulated set
 
-Every verb warns on a design that no cell of the studies has. The
+Every verb reports class c, and warns on every call, on a design that no cell
+of the studies has. The
 evidence script fits every one of the `r m$design$n_cells` grid cells with the
 harness's own generator and records its *design class*. A design class has
 three parts: the random-effect structure; the fixed part (intercept only, one
@@ -287,9 +302,11 @@ tab(cd[, c("random", "fixed", "balance", "n_cells", "blocks")],
 ```
 
 On a model whose class is not in this list, `ci_lmm()`, `pi_lmm()`,
-`new_group_mean_lmm()` and `ti_lmm()` compute the interval and signal
-`reintervals_warning_unvalidated` once per call, naming the design. A verb
-that refuses a design keeps its error and does not warn. The uncovered designs
+`new_group_mean_lmm()` and `ti_lmm()` compute the interval, report its rows
+as class c and signal a warning of class `reintervals_design_warning` (also a
+`reintervals_validation_warning`) on every call, naming the design. These are
+the only validation warnings not limited to once per session. A verb that
+refuses a design keeps its error and does not warn. The uncovered designs
 fall in the class-c rows below.
 
 Five of the rows are the design routes that warned before the covered list
@@ -307,8 +324,8 @@ and `ti_lmm()` signals an error of class `reintervals_error_design` for every
 method: the fixed-slope tolerance interval is defined for one grouping factor
 in the package. No cell of either study fits any of the five designs (the
 evidence script checks the `r m$design$n_cells` grid cells and stops if one
-does), so the intervals computed on them are class c and, like every class-c
-value, signal `reintervals_warning_unvalidated`.
+does), so the intervals computed on them are class c and signal the design
+warning.
 
 The other six rows (verbs: every verb) are the designs that warn since the
 covered list replaced those five routes. Examples: a random intercept with a
@@ -329,7 +346,7 @@ tab(xd, col.names = c("Verbs", "Design", "Class", "Evidence", "Tested region"))
 
 The table gives the failing region of each class-b value and of each failing
 default at confidence 0.95 (the per-level regions of the defaults are in
-section *Confidence levels*), as the warnings report it. For each side and confidence group it
+section *Confidence levels*), as the validation notes report it. For each side and confidence group it
 lists the blocks of the failing strata, which are the strata that violate the
 stratum condition or hold a cell below nominal − 3·MCSE. The blocks are
 described in observable terms (model class, number of groups or lots,
@@ -358,8 +375,8 @@ rp95 <- n$slope_pi_reml_95
 ```
 
 * Random-slope prediction interval (`slope_pi_method = "reml"`). At
-  confidence 0.95 it warns on every random-slope fit, for the sides where it
-  is class b (all three). Its failing cells include non-singular fits below
+  confidence 0.95 it is class b on every random-slope fit, for the sides where
+  it is class b (all three). Its failing cells include non-singular fits below
   nominal (`r paste(paste0(rp95$nonsingular_below, " of ", rp95$n_cells, " in step ", rp95$study), collapse = ", ")`,
   summed over sides), so a singular fit is not a sign of its failing region.
   Over the failing step-13 cells, the coverage on singular fits was
@@ -373,7 +390,7 @@ rp95 <- n$slope_pi_reml_95
   `method = "gpq"` with `gpq_two_sided = "content"` passes
   `r sum(gc$n_pass)` of `r sum(gc$n_units)` observation-target units
   (`r gc$blocks[1]`; worst
-  `r paste(paste0(f3(gc$worst_lo), " at confidence ", gc$levels, " (nominal ", gc$levels, ")"), collapse = ", ")`). The provisional warning predicate on `ti_R` and
+  `r paste(paste0(f3(gc$worst_lo), " at confidence ", gc$levels, " (nominal ", gc$levels, ")"), collapse = ", ")`). The provisional warning predicate of the development versions on `ti_R` and
   `ti_df_T` was removed because step 13b (rule 5.5) validated no threshold.
 * Forced ems-mls on staggered and single-observation fixed-slope designs
   (where auto uses anova-mls): lowest coverage
@@ -381,23 +398,23 @@ rp95 <- n$slope_pi_reml_95
 * Reroute (`reroute = TRUE`). No threshold passed (step 13b rule 5.4); the
   option is available but not validated.
 
-### Failing regions without a warning
+### Failing regions reported as class a
 
-A default warns only where the call or the fit shows an observable sign of
+A row of a default is class b only where the call or the fit shows an observable sign of
 its failing region: an evaluation point beyond the observed range of a
 numeric covariate (two-sided MLS tolerance interval), a random-slope fit
 (random-slope prediction interval), a fixed-slope model with few lots
 (random-intercept new-group mean), or a one-sided GPQ limit in a failing side,
 target and confidence group. The failing cells below lie outside those signs,
-so the interval is returned there without a warning. They fall on
+so the interval is returned there as class a. They fall on
 `r length(unique(n$unflagged$route))` routes (`r nrow(n$unflagged)` lines below). Each line gives the
 step, the side and confidence, the region in observable terms with the
 variance regime in brackets, the worst coverage, and the number of these
 cells among the failing cells of the units. This is deviation D13 in
 `step13/DEVIATIONS.md` of the study repository. These regions are those of
 confidence 0.95 (and, for the tolerance intervals, their tested confidence
-groups). At the step-13c levels every failing cell of a default is reached by
-its warning (section *Confidence levels*).
+groups). At the step-13c levels every failing cell of a default is in a row
+of class b (section *Confidence levels*).
 
 ```{r unflagged, results = "asis"}
 uf <- n$unflagged

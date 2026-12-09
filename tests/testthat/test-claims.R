@@ -5,15 +5,21 @@
 
 lmer_q <- function(f, d, ...) suppressWarnings(suppressMessages(lme4::lmer(f, data = d, ...)))
 
-## every condition of an expression: the value (or error) and the warnings,
-## each as "<first class> <limitation or option>"
+## every condition of an expression: the value (or error), the warnings,
+## and the validation notes and classes of the value; run with the
+## validation-notice memory reset (restored afterwards)
 caught <- function(expr) {
+  old <- .validation_state$seen
+  .reset_validation_notices()
+  on.exit(.validation_state$seen <- old, add = TRUE)
   ws <- list()
   val <- tryCatch(withCallingHandlers(expr, warning = function(w) {
     ws[[length(ws) + 1L]] <<- w
     invokeRestart("muffleWarning")
   }), error = function(e) e)
-  list(val = val, warn = ws)
+  list(val = val, warn = ws,
+       notes = if (inherits(val, "error")) NULL else attr(val, "validation_notes"),
+       class = if (inherits(val, "error")) NULL else val$validation_class)
 }
 warn_ids <- function(r, class) {
   w <- Filter(function(x) inherits(x, class), r$warn)
@@ -52,7 +58,7 @@ test_that("claims: pbkrtest is a hard dependency (Imports)", {
   expect_match(imp, "pbkrtest", fixed = TRUE)
 })
 
-test_that("claims: the default random-slope PI at 0.95 signals the slope_pi_method:reml limitation on every random-slope fit, singular or not; a random-intercept fit does not", {
+test_that("claims: the default random-slope PI at 0.95 is class b (slope_pi_method:reml) on every random-slope fit, singular or not, silently; a random-intercept fit is not", {
   fs <- sing_rs_fit()
   skip_if_not(isTRUE(lme4::isSingular(fs)), "fixture fit is not singular here")
   fn <- ss_rs()
@@ -63,12 +69,11 @@ test_that("claims: the default random-slope PI at 0.95 signals the slope_pi_meth
                    list(m = fn, nd = data.frame(Days = 5)))) for (sd in names(side_word)) {
     r <- caught(pi_lmm(fit$m, fit$nd, sides = sd))
     expect_false(inherits(r$val, "error"))
-    expect_identical(warn_ids(r, "reintervals_warning_limitation"), "slope_pi_method:reml")
-    w <- Filter(function(x) inherits(x, "reintervals_warning_limitation"), r$warn)[[1]]
-    expect_identical(w$option, "slope_pi_method")
-    expect_identical(w$value, "reml")
-    expect_equal(w$level, 0.95)
-    msg <- conditionMessage(w)
+    ## a default: no validation warning, every row class b, one note
+    expect_length(Filter(function(x) inherits(x, "reintervals_validation_warning"), r$warn), 0L)
+    expect_identical(r$class, rep("b", nrow(fit$nd)))
+    expect_length(r$notes, 1L)
+    msg <- r$notes[[1]]
     expect_match(msg, paste0("The random-slope prediction interval at confidence 0.95 ",
                              "(slope_pi_method = \"reml\", the default) is validated with limitations."),
                  fixed = TRUE)
@@ -84,26 +89,30 @@ test_that("claims: the default random-slope PI at 0.95 signals the slope_pi_meth
     expect_match(msg, "vignette(\"validation-summary\")", fixed = TRUE)
     expect_match(msg, "returned unchanged", fixed = TRUE)
   }
-  ## the interval with the warning caught is the interval with it muffled
+  ## the interval is the same with the validation messages switched off
   r <- caught(pi_lmm(fn, data.frame(Days = 5)))
-  expect_identical(r$val, suppressWarnings(pi_lmm(fn, data.frame(Days = 5)),
-                                           classes = "reintervals_warning_limitation"))
-  ## a random-intercept fit does not get it
+  withr::local_options(reintervals.validation_messages = FALSE)
+  expect_identical(r$val, pi_lmm(fn, data.frame(Days = 5)))
+  ## a random-intercept fit is class a
   r2 <- caught(pi_lmm(ss_ri(), data.frame(Days = 5), sides = "two.sided"))
-  expect_length(warn_ids(r2, "reintervals_warning_limitation"), 0L)
+  expect_identical(r2$class, "a")
+  expect_length(r2$notes, 0L)
 })
 
-test_that("claims: the default new-group mean of a fixed-slope model warns (ngm_method:package) up to the evidence's lot count and not above", {
+test_that("claims: the default new-group mean of a fixed-slope model is class b (ngm_method:package) up to the evidence's lot count and not above", {
   n_max <- as.integer(reintervals:::.warn_text_example("ngm_lots"))
   expect_true(is.finite(n_max) && n_max >= 3L)
   for (B in c(3L, n_max)) {
     r <- caught(new_group_mean_lmm(fs_fit(B), data.frame(time = 6)))
-    expect_identical(warn_ids(r, "reintervals_warning_limitation"), "ngm_method:package")
-    w <- Filter(function(x) inherits(x, "reintervals_warning_limitation"), r$warn)[[1]]
-    expect_identical(w$n_lots, B)
+    expect_identical(r$class, "b")
+    expect_length(r$warn, 0L)
+    expect_length(r$notes, 1L)
+    expect_match(r$notes, sprintf("fixed-slope model with %d lots is validated with limitations", B),
+                 fixed = TRUE)
   }
   r <- caught(new_group_mean_lmm(fs_fit(n_max + 1L), data.frame(time = 6)))
-  expect_length(warn_ids(r, "reintervals_warning_limitation"), 0L)
+  expect_identical(r$class, "a")
+  expect_length(r$notes, 0L)
   ## the lot count is read per requested side (the side's own failing sizes)
   w <- reintervals:::.validation_evidence$warn
   w <- w[w$id == "ngm_method:package", ]
@@ -111,26 +120,35 @@ test_that("claims: the default new-group mean of a fixed-slope model warns (ngm_
   for (sd in c("two.sided", "lower", "upper")) {
     mx <- max(as.numeric(unlist(strsplit(w$sizes[w$side == sd], ","))))
     r <- caught(new_group_mean_lmm(f_max, data.frame(time = 6), sides = sd))
-    expect_length(warn_ids(r, "reintervals_warning_limitation"), as.integer(n_max <= mx))
+    expect_identical(r$class, if (n_max <= mx) "b" else "a")
+    expect_length(r$notes, as.integer(n_max <= mx))
   }
-  ## mbl_appendix_a (11 lots) is above the region: no warning
+  ## mbl_appendix_a (11 lots) is above the region: class a
   r <- caught(new_group_mean_lmm(lmer_q(Y ~ Month + (1 | Lot), mbl_appendix_a),
                                  data.frame(Month = 12)))
-  expect_length(warn_ids(r, "reintervals_warning_limitation"), 0L)
+  expect_identical(r$class, "a")
+  expect_length(r$notes, 0L)
   expect_identical(nlevels(factor(mbl_appendix_a$Lot)), 11L)
 })
 
-test_that("claims: a forced MLS engine signals ti_forced limitation two-sided and unvalidated one-sided", {
+test_that("claims: a forced MLS engine is class b two-sided and class c one-sided, with one validation warning per session each", {
   f <- fit_52()
   r <- caught(ti_lmm(f, method = "ems-mls"))
-  expect_identical(warn_ids(r, "reintervals_warning_limitation"), "ti_forced:ems-mls")
+  expect_identical(warn_ids(r, "reintervals_validation_warning"), "ti_forced:ems-mls")
+  expect_identical(unique(r$class), "b")
   r <- caught(ti_lmm(lmer_q(Y ~ Month + (1 | Lot), mbl_appendix_a), data.frame(Month = 12),
                      method = "ems-mls"))
-  expect_identical(warn_ids(r, "reintervals_warning_limitation"), "ti_forced:ems-mls")
+  expect_identical(warn_ids(r, "reintervals_validation_warning"), "ti_forced:ems-mls")
   for (s in c("lower", "upper")) {
     r <- caught(ti_lmm(f, method = "ems-mls", sides = s))
-    expect_identical(warn_ids(r, "reintervals_warning_unvalidated"), "method")
+    expect_identical(warn_ids(r, "reintervals_validation_warning"), "method")
+    expect_identical(unique(r$class), "c")
   }
+  ## once per session per (option, value): a repeat call is silent, its class kept
+  local_validation_notices()
+  expect_warning(ti_lmm(f, method = "ems-mls", sides = "lower"), class = "reintervals_validation_warning")
+  expect_no_warning(x <- ti_lmm(f, method = "ems-mls", sides = "lower"))
+  expect_identical(unique(x$validation_class), "c")
 })
 
 test_that("claims: a random-slope model with more than one fixed effect is refused by all four verbs", {
@@ -595,28 +613,26 @@ test_that("claims: generated message wording follows the evidence", {
   ## warnings point to the summary vignette, which has the sections the messages name
   v <- testthat::test_path("..", "..", "vignettes", "validation-summary.Rmd")
   skip_if_not(file.exists(v))
-  expect_true(any(grepl("^#+ Failing regions without a warning", readLines(v, warn = FALSE))))
+  expect_true(any(grepl("^#+ Failing regions reported as class a", readLines(v, warn = FALSE))))
 })
 
-test_that("claims: limitation and not-validated messages carry their stated text", {
-  w <- function(expr) { out <- list(); withCallingHandlers(expr, warning = function(x) {
-    out[[length(out) + 1L]] <<- x; invokeRestart("muffleWarning") }); out }
-  ws <- w(pi_lmm(fit_52(), control = lmm_interval_control(pi_df = "ratio-guard", pi_df_ratio = 2)))
-  m <- vapply(ws, conditionMessage, "")
+test_that("claims: limitation and not-validated notes carry their stated text", {
+  ## the validation notes of a call (its warnings muffled)
+  w <- function(expr) attr(suppressWarnings(expr, classes = "reintervals_validation_warning"),
+                           "validation_notes")
+  m <- w(pi_lmm(fit_52(), control = lmm_interval_control(pi_df = "ratio-guard", pi_df_ratio = 2)))
   expect_true(any(grepl("is not validated: no passing validation result", m) &
                   grepl("validated values: 1.25 to 1.5", m, fixed = TRUE)))
   ## the forced ems-mls tail on a single-observation fixed-slope design
   d <- mbl_appendix_a
   fm <- lmer_q(Y ~ Month + (1 | Lot), d)
-  ws <- w(ti_lmm(fm, data.frame(Month = 12), method = "ems-mls"))
-  m <- paste(vapply(ws, conditionMessage, ""), collapse = " ")
+  m <- paste(w(ti_lmm(fm, data.frame(Month = 12), method = "ems-mls")), collapse = " ")
   fe <- .validation_evidence$numbers$forced_ems_stag
   expect_match(m, "On staggered and single-observation fixed-slope designs, where auto uses", fixed = TRUE)
   expect_match(m, .worst_by_group(fe$lo, fe$levels, word = ""), fixed = TRUE)
-  ## every limitation message ends by pointing to the summary vignette
-  ws <- w(ci_lmm(fit_52(), control = lmm_interval_control(ci_df = "kenward-roger")))
-  lim <- Filter(function(x) inherits(x, "reintervals_warning_limitation"), ws)
-  expect_true(length(lim) > 0 && all(grepl("vignette(\"validation-summary\")", vapply(lim, conditionMessage, ""), fixed = TRUE)))
+  ## every limitation note ends by pointing to the summary vignette
+  lim <- w(ci_lmm(fit_52(), control = lmm_interval_control(ci_df = "kenward-roger")))
+  expect_true(length(lim) > 0 && all(grepl("vignette(\"validation-summary\")", lim, fixed = TRUE)))
 })
 
 test_that("claims: internal guard messages are classed errors and warnings", {

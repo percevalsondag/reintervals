@@ -206,12 +206,14 @@
 #' @return An `lmm_interval` data frame (one row per `t0`, or one row when
 #'   `time = NULL`): `time` (only with a time covariate), `type = "ti"`,
 #'   `estimate`, `lower`, `upper`, `level`, `P`, `sides`,
-#'   `method = "anova-mls"`, `construction`, `design`
+#'   `method = "anova-mls"`, `construction`, `validation_class` (see
+#'   [ci_lmm()], Value), `design`
 #'   (`"random_intercept_fixed_slope"`, or `"random_intercept"` when
 #'   `time = NULL`), and the flag columns. The df and the ANOVA
 #'   intermediates are in `attr(., "diagnostics")`: `df`, `n_E`, `U`, `Vhat_Y`
 #'   (Hoffman-Kringle's `N_e` and `sTOT2` when `time = NULL`), `C1`, `C2`
-#'   (their `H1`, `H2`), and `beta_hat` (with a time covariate).
+#'   (their `H1`, `H2`), and `beta_hat` (with a time covariate);
+#'   `attr(., "validation_notes")` holds the validation notes.
 #' @references Hoffman D (2010). One-sided tolerance limits for balanced and
 #'   unbalanced random effects models. *Technometrics* 52(3):303-312.
 #'   \doi{10.1198/TECH.2010.09171}

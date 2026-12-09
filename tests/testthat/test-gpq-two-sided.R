@@ -199,8 +199,9 @@ test_that("warnings and the gpq_two_sided diagnostics field on every TI route", 
   r <- with_warn2(ti_lmm(fr, data.frame(Days = 3), method = "gpq", control = ctl))
   expect_false(any(c("method", "gpq_two_sided") %in% r$options))
   expect_identical(attr(r$value, "diagnostics")$gpq_two_sided, "content")
+  local_validation_notices()
   g <- tryCatch(ti_lmm(fr, data.frame(Days = 3), method = "gpq", over = "group_mean", control = ctl),
-                reintervals_warning_limitation = function(w) w)
+                reintervals_validation_warning = function(w) if (is.null(w$option)) w else NULL)
   expect_identical(g$limitation, "gpq_ri_group_mean")
   expect_identical(g$evidence, "gpq_ri:group_mean:content")
   for (m in c("auto", "ems-mls")) {

@@ -81,9 +81,11 @@ test_that("A2 (d): MC SE is finite/positive on finite sides, NA on infinite side
   # so a single-seed ratio falls outside [1.3, 3.0] about 10-20% of the time
   # (checked over 40 seeds in A2). The bounds are therefore applied to the
   # geometric mean of the ratio over 5 fixed seeds, not to one seed.
+  ## (M below 20000 is class c, with a validation warning: muffled here)
   se_at <- function(M, seed) {
-    dg <- attr(ti_lmm(fs, newdata = data.frame(Days = 5),
-                      control = lmm_interval_control(seed = seed, M = M)), "diagnostics")
+    dg <- attr(suppressWarnings(ti_lmm(fs, newdata = data.frame(Days = 5),
+                                       control = lmm_interval_control(seed = seed, M = M)),
+                                classes = "reintervals_validation_warning"), "diagnostics")
     c(dg$mc_se_lower, dg$mc_se_upper)
   }
   lr <- vapply(1:5, function(s) log(se_at(2000, s) / se_at(8000, s)), numeric(2))
@@ -96,8 +98,11 @@ test_that("A2 (e): M below 2000 is an input error; M not divisible by 20 works",
   expect_error(lmm_interval_control(M = 2000.5), class = "reintervals_error_input")
   expect_identical(lmm_interval_control(M = 2001)$M, 2001L)
   d <- lme4::sleepstudy
-  g <- ti_gpq_raw(d$Reaction, d$Days, d$Subject, t0 = 5,
-                  control = lmm_interval_control(seed = 1, M = 2001))
+  local_validation_notices()
+  expect_warning(g <- ti_gpq_raw(d$Reaction, d$Days, d$Subject, t0 = 5,
+                                 control = lmm_interval_control(seed = 1, M = 2001)),
+                 class = "reintervals_validation_warning")
+  expect_identical(g$validation_class, "c")
   expect_true(is.finite(g$lower) && is.finite(g$upper))
   expect_true(all(is.finite(unlist(attr(g, "diagnostics")[c("mc_se_lower", "mc_se_upper")]))))
   ## the limit is the quantile of all 2001 draws; the MC SE uses the 20
@@ -106,11 +111,12 @@ test_that("A2 (e): M below 2000 is an input error; M not divisible by 20 works",
   dr <- NULL
   ## (M = 2001 is not validated: asserted; the one-sided limitation is not
   ## what this test is about: muffled)
+  local_validation_notices()
   testthat::with_mocked_bindings(
-    quiet_limitation_only(expect_warning(
+    expect_warning(
       g1 <- ti_gpq_raw(d$Reaction, d$Days, d$Subject, t0 = 5, P = 0.9, level = 0.95, sides = "upper",
                        control = lmm_interval_control(seed = 1, M = 2001)),
-      class = "reintervals_warning_unvalidated")),
+      class = "reintervals_validation_warning"),
     .gpq_theta_draws = function(...) { r <- orig(...); dr <<- r; r })
   dg <- attr(g1, "diagnostics")
   expect_length(dr$sec, 2001L)
@@ -171,12 +177,14 @@ test_that("A5 leftover: zero pooled within-lot SSE warns (limitation class) and 
   set.seed(1)
   d <- expand.grid(t = c(0, 3, 6, 9), lot = factor(1:5))
   d$y <- 100 + rnorm(5)[d$lot] + (-0.5 + rnorm(5, sd = 0.1)[d$lot]) * d$t   # exact lines
-  expect_warning(g <- ti_gpq_raw(d$y, d$t, d$lot, t0 = 6, control = ctl2k),
+  local_validation_notices()
+  expect_warning(g <- suppressWarnings(ti_gpq_raw(d$y, d$t, d$lot, t0 = 6, control = ctl2k),
+                                       classes = "reintervals_validation_warning"),
                  class = "reintervals_warning_limitation")
   expect_true(is.finite(g$lower) && is.finite(g$upper))
   ## ordinary data do not warn
   d$y <- d$y + rnorm(nrow(d), sd = 0.2)
-  ## (1.0.0: M = 2000 signals reintervals_warning_unvalidated, muffled here)
+  ## (M = 2000 is class c, with one validation warning per session: muffled here)
   expect_no_warning(suppressWarnings(ti_gpq_raw(d$y, d$t, d$lot, t0 = 6, control = ctl2k),
-                                     classes = "reintervals_warning_unvalidated"))
+                                     classes = "reintervals_validation_warning"))
 })

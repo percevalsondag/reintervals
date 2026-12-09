@@ -708,9 +708,11 @@
 #'   (`df`, `tau2_med`, `s2e_med`, `frac_boundary`, `K`, `df_resid`, `phi1`,
 #'   `c_resid`, `route_reason = "method"`, `n_na_draws`, `mc_se_lower`,
 #'   `mc_se_upper`, `gpq_seed`, `rng_kind`, `mc_sections`, `M`,
-#'   `limitation_flag`). One-sided rows in the failing regions signal the
-#'   limitation warning documented in [ti_lmm()] (section "Known limitation
-#'   (GPQ limits)"; `c_resid = 0` is the batch-mean target).
+#'   `limitation_flag`), and the `validation_class` column and
+#'   `attr(., "validation_notes")` of [ci_lmm()] (Value). One-sided rows in
+#'   the failing regions are class b, as documented in [ti_lmm()] (section
+#'   "Known limitation (GPQ limits)"; `c_resid = 0` is the batch-mean target);
+#'   `M` below 20000 makes every row class c.
 #' @references Oliva-Aviles C, Hauser P (2025). Tolerance intervals under a class of unbalanced linear mixed models.
 #'   *Technometrics* 67(2):193-202. \doi{10.1080/00401706.2024.2407324}
 #' @seealso [ti_lmm()] (the dispatcher), [ti_anova_raw()] (the ANOVA raw engine),
@@ -725,6 +727,9 @@ ti_gpq_raw <- function(y, time, batch, t0, P = 0.95, alpha = NULL, level = NULL,
                        sides = c("two.sided", "lower", "upper"),
                        c_resid = 1, control = lmm_interval_control()) {
   sides <- match.arg(sides)
+  ## the validation notes of this call (validation-notices.R)
+  vn <- .vn_open()
+  on.exit(.vn_close(vn), add = TRUE)
   ## boundary: public alpha/level -> internal `conf`; public `P` -> `content`.
   conf  <- 1 - .resolve_alpha(alpha, level)
   two_sided <- .gpq_two_sided_value(control)
@@ -738,6 +743,7 @@ ti_gpq_raw <- function(y, time, batch, t0, P = 0.95, alpha = NULL, level = NULL,
                    singular = FALSE)
   attr(out, "M") <- as.integer(control$M)
   out$route_reason <- "method"
-  .warn_M(control$M)
-  .unify_intervals(out, model = NULL, kind = "ti", P_value = P, verb = "ti_gpq_raw()")
+  .note_M(control$M)
+  .vn_finalize(.unify_intervals(out, model = NULL, kind = "ti", P_value = P,
+                                verb = "ti_gpq_raw()"), vn)
 }

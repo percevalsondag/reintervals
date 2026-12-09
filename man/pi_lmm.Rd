@@ -26,12 +26,12 @@ A vector of unique values (no \code{NA}) gives one block of rows per value (see
 Value). The validation studies decided the default arms of \code{\link[=ci_lmm]{ci_lmm()}},
 \code{\link[=pi_lmm]{pi_lmm()}} and \code{\link[=new_group_mean_lmm]{new_group_mean_lmm()}} at confidence
 0.80, 0.90, 0.95 and 0.99 (0.95 in steps 13 and 13b, the others in step
-13c); at each tested level a default warns by its class at that level
+13c); at each tested level a default takes its class at that level
 (see Validation in \code{\link[=ci_lmm]{ci_lmm()}}). Any
-other level (including one between tested levels) is not validated, and
-the interval is computed with one \code{reintervals_warning_unvalidated} per
-call (\code{option = "level"}), whatever the number of untested levels
-requested.}
+other level (including one between tested levels) is not validated: the
+interval is computed, its rows are class c, and one message of class
+\code{reintervals_validation_message} is shown per session for each verb and
+untested level.}
 
 \item{sides}{\code{"two.sided"} (default), \code{"lower"} or \code{"upper"}, or a vector
 of them (unique; one block of rows per side, see Value). A
@@ -95,6 +95,10 @@ mean), with \code{":containment"} where the Hessian-Satterthwaite df fell
 back; on tolerance rows \code{"ems-mls"}, \code{"anova-mls"}, \code{"gpq-approx"},
 \code{"gpq-content"} (two-sided GPQ) or \code{"gpq"} (one-sided GPQ); a
 rerouted row (\code{reroute = TRUE}) is \code{"gpq-content"};
+\item \code{validation_class}, the validation class of the row: \code{"a"}
+(validated), \code{"b"} (validated with limitations) or \code{"c"} (not
+validated), the worst class of every source that applies to the row
+(see section "Validation classes" in \code{\link[=lmm_interval_control]{lmm_interval_control()}});
 \item \code{design} (the route-independent model class, see
 \link{reintervals-models});
 \item the per-row flags \code{singular}, \code{boundary}, \code{vg_floored}.
@@ -144,7 +148,10 @@ rows carry the reason); on GPQ rows
 the number of draws \code{M}; standard
 error \code{se}; and any GPQ / ANOVA intermediates);
 \code{attr(., "grouping")} is the random-intercept topology (\code{"oneway"},
-\code{"nested"}, \code{"crossed"}, or \code{NA} for slope models).
+\code{"nested"}, \code{"crossed"}, or \code{NA} for slope models);
+\code{attr(., "validation_notes")} is a character vector with the text of each
+distinct reason for a class b or c row (the failing region and its worst
+coverage), empty when every row is class a.
 }
 \description{
 One of the four interval verbs (\code{\link[=ci_lmm]{ci_lmm()}}, \code{\link[=pi_lmm]{pi_lmm()}}, \code{\link[=ti_lmm]{ti_lmm()}},
@@ -157,35 +164,37 @@ On random-intercept models the default \code{pi_df = "capped"} (the Francq et
 al. 2019 center and variance, df capped at the containment df) passes every
 unit of step 13b; the 0.2.0 default \code{"francq-satterthwaite"} under-covered
 with few top-level groups and a dominant between-group variance and is now
-validated with limitations (its warning names the region). On random-slope
+validated with limitations (class b; its note names the region). On random-slope
 models no construction passed (step 13b rule 5.3) and the default stays
 \code{slope_pi_method = "reml"}. On the off-catalog random-intercept designs
 and on nested or crossed-with-interaction random intercepts with a fixed
-slope (see \code{\link[=ci_lmm]{ci_lmm()}}) the interval signals \code{reintervals_warning_unvalidated},
-as on every other design outside the simulated set.
+slope (see \code{\link[=ci_lmm]{ci_lmm()}}) the rows are class c with a
+\code{reintervals_design_warning} on every call, as on every other design
+outside the simulated set.
 At a confidence level the validation studies did not test (they tested
-0.80, 0.90, 0.95 and 0.99), it signals
-\code{reintervals_warning_unvalidated} once per call (see \code{\link[=ci_lmm]{ci_lmm()}}). By level
+0.80, 0.90, 0.95 and 0.99), the rows are class c, with one
+\code{reintervals_validation_message} per session (see \code{\link[=ci_lmm]{ci_lmm()}}). By level
 and side, \code{pi_df = "capped"} is validated at every tested level and side; \code{slope_pi_method = "reml"} is validated with limitations at 0.80 (two.sided); 0.90 (two.sided, lower); 0.95 (two.sided, lower, upper); 0.99 (two.sided, lower, upper) and validated at the other tested levels and sides.
 }
 
 \section{Known limitation (random-slope prediction interval)}{
 
 At confidence 0.95, on every random-slope fit (singular or not), the
-default \code{slope_pi_method = "reml"} signals one warning of class
-\code{reintervals_warning_limitation} (\code{limitation = "slope_pi_method:reml"})
-per call, for the sides where it is class b at 0.95 (all three). Its
+default \code{slope_pi_method = "reml"} is class b, for the sides where it is
+class b at 0.95 (all three), with the note of \code{"slope_pi_method:reml"} in
+\code{attr(x, "validation_notes")}; as a default it signals nothing. Its
 failing cells at 0.95 include non-singular fits below nominal
-(13 of 84 failing cells in step 13, 13 of 86 failing cells in step 13b, summed over sides). The message names the failing regions of steps
+(13 of 84 failing cells in step 13, 13 of 86 failing cells in step 13b, summed over sides). The note names the failing regions of steps
 13 and 13b for the requested sides with their worst coverage, the step-13
 coverage on the singular fits of the failing cells, and the alternative
 \code{slope_pi_method = "hybrid"} (fv-anova on singular fits, \code{"reml"}
 otherwise) with its own failing region
 (two-sided, step 13b: random-slope models, 3, 6 lots, balanced / staggered / unequal-leverage schedules, t0 within and beyond the observed time range (lot-dominant variance; negative intercept-slope correlation; near-zero slope variance; zero slope variance): worst 0.926-0.946). The interval is unchanged. At
-0.80, 0.90 and 0.99 the warning of \code{"reml"} comes from the failing strata
-of that level (step 13c), which also include non-singular fits: it fires on
-every random-slope fit, for the sides where \code{"reml"} is class b at that
-level, naming the level, the region and its worst coverage.
+0.80, 0.90 and 0.99 the class of \code{"reml"} comes from the failing strata
+of that level (step 13c), which also include non-singular fits: the rows
+of every random-slope fit are class b at that level, for the sides where
+\code{"reml"} is class b there, and the note names the level, the region and
+its worst coverage.
 }
 
 \examples{

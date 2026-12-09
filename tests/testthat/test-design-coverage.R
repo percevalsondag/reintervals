@@ -1,5 +1,5 @@
 # Designs outside the simulated set. Every verb signals
-# reintervals_warning_unvalidated (option "design"), once per call and naming
+# reintervals_design_warning (option "design"), once per call and naming
 # the design, when the fitted model's design class (.design_class_of(),
 # R/design-detect.R) is not in the covered list of the evidence table
 # (.validation_evidence$covered_designs: the design class of every grid cell of
@@ -107,14 +107,14 @@ verbs <- list(CI = ci_lmm, PI = pi_lmm, NGM = new_group_mean_lmm, TI = ti_lmm)
 ctl_fast <- lmm_interval_control(seed = 1L, M = 2000L)
 ## run a verb; the design warnings it signals and its error, if any
 run_verb <- function(v, x) {
-  dw <- list(); err <- NULL
-  tryCatch(withCallingHandlers(verbs[[v]](x$fit, x$nd, control = ctl_fast),
+  dw <- list(); err <- NULL; out <- NULL
+  tryCatch(out <- withCallingHandlers(verbs[[v]](x$fit, x$nd, control = ctl_fast),
     warning = function(w) {
-      if (inherits(w, "reintervals_warning_unvalidated") && identical(w$option, "design"))
+      if (inherits(w, "reintervals_design_warning") && identical(w$option, "design"))
         dw[[length(dw) + 1L]] <<- w
       invokeRestart("muffleWarning")
     }), error = function(e) err <<- e)
-  list(design_warnings = dw, error = err)
+  list(design_warnings = dw, error = err, out = out)
 }
 
 test_that("every covered design class gives no unvalidated-design warning on any verb", {
@@ -147,6 +147,9 @@ test_that("designs outside the covered list warn exactly once per call, naming t
                           conditionMessage(w), fixed = TRUE), info = paste(nm, v))
         expect_identical(w$value, row, info = paste(nm, v))
         expect_identical(w$design, dc$key, info = paste(nm, v))
+        ## every row is class c; the note is the warning's text
+        expect_true(all(r$out$validation_class == "c"), info = paste(nm, v))
+        expect_true(conditionMessage(w) %in% attr(r$out, "validation_notes"), info = paste(nm, v))
       } else {
         ## the verb's refusal is kept, and it does not warn
         expect_s3_class(r$error, "reintervals_error")
@@ -158,11 +161,11 @@ test_that("designs outside the covered list warn exactly once per call, naming t
   ## within-group covariate and another covariate
   expect_warning(ci_lmm(dfx$uncovered$oneway_within_plus$fit, data.frame(t = 6, z = 5)),
                  "2 fixed-effect terms (`t` within-group, `z` between-group)", fixed = TRUE,
-                 class = "reintervals_warning_unvalidated")
+                 class = "reintervals_design_warning")
   ## lmm_predict carries the warning of its verb
   expect_warning(lmm_predict(dfx$uncovered$nested_between$fit, newdata = data.frame(z = 1),
                              interval = "tolerance"),
-                 class = "reintervals_warning_unvalidated")
+                 class = "reintervals_design_warning")
 })
 
 test_that("every class-c design row of the evidence is exercised, and the covered list is the evidence's", {

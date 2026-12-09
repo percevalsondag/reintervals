@@ -95,6 +95,10 @@ mean), with \code{":containment"} where the Hessian-Satterthwaite df fell
 back; on tolerance rows \code{"ems-mls"}, \code{"anova-mls"}, \code{"gpq-approx"},
 \code{"gpq-content"} (two-sided GPQ) or \code{"gpq"} (one-sided GPQ); a
 rerouted row (\code{reroute = TRUE}) is \code{"gpq-content"};
+\item \code{validation_class}, the validation class of the row: \code{"a"}
+(validated), \code{"b"} (validated with limitations) or \code{"c"} (not
+validated), the worst class of every source that applies to the row
+(see section "Validation classes" in \code{\link[=lmm_interval_control]{lmm_interval_control()}});
 \item \code{design} (the route-independent model class, see
 \link{reintervals-models});
 \item the per-row flags \code{singular}, \code{boundary}, \code{vg_floored}.
@@ -144,7 +148,10 @@ rows carry the reason); on GPQ rows
 the number of draws \code{M}; standard
 error \code{se}; and any GPQ / ANOVA intermediates);
 \code{attr(., "grouping")} is the random-intercept topology (\code{"oneway"},
-\code{"nested"}, \code{"crossed"}, or \code{NA} for slope models).
+\code{"nested"}, \code{"crossed"}, or \code{NA} for slope models);
+\code{attr(., "validation_notes")} is a character vector with the text of each
+distinct reason for a class b or c row (the failing region and its worst
+coverage), empty when every row is class a.
 }
 \description{
 A predict-style wrapper over the four interval verbs (\code{\link[=ci_lmm]{ci_lmm()}}, \code{\link[=pi_lmm]{pi_lmm()}},

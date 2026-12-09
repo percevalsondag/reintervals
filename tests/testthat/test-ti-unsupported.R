@@ -35,7 +35,7 @@ test_that("CI / PI stay available with finite bounds there (and warn: not valida
   fit <- crossed_noint_fit()
   for (verb in list(ci_lmm, pi_lmm)) {
     expect_warning(out <- quiet_limitation(verb(fit)),
-                   class = "reintervals_warning_unvalidated")
+                   class = "reintervals_design_warning")
     expect_true(all(is.finite(out$lower)))
     expect_true(all(is.finite(out$upper)))
   }

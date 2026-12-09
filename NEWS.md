@@ -2,11 +2,11 @@
 
 Development version, not yet on CRAN; preview builds report version 0.2.0.9000.
 
-The 1.0.0 defaults and warnings follow the two pre-registered validation
+The 1.0.0 defaults and validation classes follow the pre-registered validation
 studies (step 13, and its post-hoc addendum step 13b, run on fresh seeds).
 `vignette("validation-summary")` gives the designs, the decision rule, the
 class of every option and the measured coverage of every limitation; its
-numbers, the numbers below and those in the warnings are computed from the
+numbers, the numbers below and those in the validation notes are computed from the
 study decision files by `data-raw/validation/make_evidence.R`.
 
 ## Default changes (numbers change)
@@ -55,24 +55,47 @@ study decision files by `data-raw/validation/make_evidence.R`.
 * The `reintervals_warning_df_fallback` message now names the rule without
   calling it the default ("the Satterthwaite df could not be used").
 
-## Warnings
+## Validation classes and warnings
 
+* **Validation classes are reported in the result; targeted notices replace
+  per-call warnings.** Every verb (`ci_lmm()`, `pi_lmm()`, `ti_lmm()`,
+  `new_group_mean_lmm()`, `lmm_predict()`) and the raw engines return a
+  `validation_class` column next to `construction`: `"a"` (validated), `"b"`
+  (validated with limitations) or `"c"` (not validated), the worst class of
+  every source that applies to the row. `attr(x, "validation_notes")` holds
+  the text of each distinct reason (empty when every row is class a), and
+  printing a result adds a footer line when some row is class b or c. The
+  classes come from the same evidence as the warnings of the development
+  versions. A default is never signaled, whatever its class. A confidence
+  level outside the tested set, or a non-default arm at a level other than
+  0.95, gives one message of class `reintervals_validation_message` per
+  session for each verb, option and level;
+  `options(reintervals.validation_messages = FALSE)` silences these messages
+  and nothing else. A non-default value of class b or c chosen by the user
+  (in `control` or by `method`) gives one warning of class
+  `reintervals_validation_warning` per session for each option and value. A
+  design outside the simulated set gives a warning of class
+  `reintervals_design_warning` (also a `reintervals_validation_warning`) on
+  every call. Refused designs and options keep their errors. The condition
+  classes `reintervals_warning_limitation` (now only the zero pooled
+  within-lot residual sum of squares of the random-intercept GPQ) and
+  `reintervals_warning_unvalidated` (removed) of the development versions
+  no longer carry the validation classes. The section "Validation classes"
+  of `?lmm_interval_control` has the table.
 * Every non-default option value is now in one of three classes, computed
-  from the study units: **validated** (no warning), **validated with
-  limitations** (`reintervals_warning_limitation`, once per call where the
-  value is applied, naming the failing region in observable terms and its
-  worst measured coverage, only for the sides and confidence groups where
-  the study found a stratum below nominal) and **not validated**
-  (`reintervals_warning_unvalidated`: `reroute = TRUE`, `pi_df =
-  "ratio-guard"` with `pi_df_ratio` outside [1.25, 1.5], `M` below 20000
-  (a larger `M` only reduces the Monte-Carlo error and does not warn),
-  one-sided limits of a forced MLS engine). `reintervals_warning_unvalidated`
-  is no longer signaled for validated values (e.g. `ci_df = "kenward-roger"`
-  now signals the limitation warning of its region; `slope_ci_df =
-  "hessian-satterthwaite"`, `pi_df = "containment"`, `ngm_method =
-  "classical"` no warning). The condition field `limitation` is
+  from the study units: **validated** (class a), **validated with
+  limitations** (class b where the value is applied in its failing region,
+  with a note naming the region in observable terms and its worst measured
+  coverage, only for the sides and confidence groups where the study found a
+  stratum below nominal) and **not validated** (class c: `reroute = TRUE`,
+  `pi_df = "ratio-guard"` with `pi_df_ratio` outside [1.25, 1.5], `M` below
+  20000 (a larger `M` only reduces the Monte-Carlo error and is not
+  reported), one-sided limits of a forced MLS engine). For example
+  `ci_df = "kenward-roger"` is class b in its region; `slope_ci_df =
+  "hessian-satterthwaite"`, `pi_df = "containment"` and `ngm_method =
+  "classical"` are class a. The warning field `limitation` is
   `"<option>:<value>"`.
-* New limitation warnings on defaults: the random-slope prediction interval
+* New class-b regions of defaults (silent): the random-slope prediction interval
   on every random-slope fit (`limitation = "slope_pi_method:reml"`, with
   `slope_pi_method = "hybrid"` and its own region as the alternative); the
   random-intercept new-group mean on fixed-slope designs with few lots
@@ -80,10 +103,12 @@ study decision files by `data-raw/validation/make_evidence.R`.
   evaluation point beyond the observed range of a covariate
   (`"ti_mls_extrapolation"`, which names `method = "gpq"` with
   `gpq_two_sided = "content"` as validated there and `reroute = TRUE` as not
-  validated); a forced MLS engine that the auto route would not use.
+  validated). A forced MLS engine that the auto route would not use is the
+  user's choice: class b two-sided, class c one-sided, with one validation
+  warning per session.
 * `method = "gpq"` on random-intercept models and `gpq_two_sided =
-  "content"` are validated with limitations (step 13b): no unvalidated
-  warning; the GPQ limitation flags now come from the evidence. New flags
+  "content"` are validated with limitations (step 13b); the GPQ limitation
+  flags now come from the evidence, and the flagged rows are class b. New flags
   `"gpq_ri_group_mean"` (random-intercept group-mean target),
   `"gpq_ri_observation"` (two-sided `"approx"`, random intercept) and
   `"gpq_one_sided_observation"` (random-slope upper one-sided limits at
@@ -95,23 +120,25 @@ study decision files by `data-raw/validation/make_evidence.R`.
   diagnostics field `ti_warn_fired`. `ti_R` and `ti_df_T` stay as
   diagnostics. The 0.2.0 warnings on the single-observation fixed-slope CI /
   PI and on the Francq PI with five or fewer top-level groups are removed:
-  the new defaults pass there, and the regions are part of the limitation
-  warnings of `ci_df = "satterthwaite"` and `pi_df = "francq-satterthwaite"`.
-* **New `reintervals_warning_unvalidated` on three design routes** that no
+  the new defaults pass there, and the regions are part of the class-b notes
+  of `ci_df = "satterthwaite"` and `pi_df = "francq-satterthwaite"`.
+* **New design warning on three design routes** that no
   validation-study cell covers: `ci_lmm()` and `pi_lmm()` (and
   `lmm_predict()` through them) on a random-intercept model that is crossed
   without its interaction term, has three grouping factors other than two
   crossed factors with their interaction (e.g. three-level nesting,
   `(1 | a) + (1 | a:b) + (1 | a:b:c)`), or has four or more grouping
-  factors. One warning per call, naming the design; the interval values are
-  unchanged. `ti_lmm()` and `new_group_mean_lmm()` still signal an error of
+  factors. Class c and one warning on every call, naming the design; the
+  interval values are unchanged. `ti_lmm()` and `new_group_mean_lmm()` still
+  signal an error of
   class `reintervals_error_design` on these designs.
-* **New `reintervals_warning_unvalidated` on nested and
+* **New design warning on nested and
   crossed-with-interaction random intercepts with a fixed slope** (one numeric
   covariate varying within groups), which no validation-study cell covers
   either: `ci_lmm()`, `pi_lmm()` and `new_group_mean_lmm()` (and
-  `lmm_predict()` through them). One warning per call, naming the design and
-  pointing to `vignette("validation-summary")`; the interval values are
+  `lmm_predict()` through them). Class c and one warning on every call,
+  naming the design and pointing to `vignette("validation-summary")`; the
+  interval values are
   unchanged. `ti_lmm()` refuses these designs (below).
 * **Designs outside the simulated set now warn.** The hard-coded design
   checks above are replaced by a list of covered design classes: the 14
@@ -121,19 +148,20 @@ study decision files by `data-raw/validation/make_evidence.R`.
   matrix, so that `y ~ 0 + f` with `f` a factor is the design `y ~ 1 + f`;
   balance where the routing depends on it), computed by
   `data-raw/validation/make_evidence.R` and listed in
-  `vignette("validation-summary")`. All four verbs signal
-  `reintervals_warning_unvalidated` once per call, naming the design, on a
+  `vignette("validation-summary")`. All four verbs report class c and signal
+  `reintervals_design_warning` on every call, naming the design, on a
   model whose class is not in the list, for example a random intercept with
   a within-group covariate and another covariate, a nested random intercept
   with a between-group covariate, or a random slope with an added random
   intercept of another factor (six new class-c design rows). A verb that
   refuses a design keeps its error; the interval values are unchanged.
-* **Confidence levels outside the simulated set now warn.** Steps 13 and 13b
-  ran every confidence, prediction and new-group-mean unit at confidence
+* **Confidence levels outside the simulated set are class c.** Steps 13 and
+  13b ran every confidence, prediction and new-group-mean unit at confidence
   0.95. `ci_lmm()`, `pi_lmm()` and `new_group_mean_lmm()` (and
-  `lmm_predict()` through them) signal `reintervals_warning_unvalidated` once
-  per call (option `"level"`) when a requested `level` (or `1 - alpha`) is
-  not a tested level, including a level between tested ones; the condition
+  `lmm_predict()` through them) report class c for the rows of a requested
+  `level` (or `1 - alpha`) that is not a tested level, including a level
+  between tested ones, with one `reintervals_validation_message` per session
+  for each verb and level (option `"level"`); the condition
   carries the untested levels and the tested ones, read from the evidence
   (`data-raw/validation/make_evidence.R`, new class-c row "level"). The
   interval values are unchanged: the df does not depend on the level, which
@@ -143,27 +171,28 @@ study decision files by `data-raw/validation/make_evidence.R`.
   pre-registered study decided the six default arms of `ci_lmm()`, `pi_lmm()`
   and `new_group_mean_lmm()` at these levels by recomputing the stored
   step-13 and step-13b replicates (with new reruns where the decision needed
-  them). These levels are now tested and no longer signal the level warning.
+  them). These levels are now tested and are not class c by level.
   The class of a default can differ by level: `slope_ci_df = "k-minus-1"`
   (class a at 0.95) is validated with limitations at 0.80 (two-sided) and 0.90
   (lower side), and `slope_pi_method = "reml"` and `ngm_method = "package"`
-  are validated with limitations at every tested level. A class-b default
-  signals `reintervals_warning_limitation` naming the level, the failing
-  region at that level and its worst coverage; the 0.95 warnings are not
-  raised at the other levels. Non-default arms away from 0.95 signal
-  `reintervals_warning_unvalidated`. The classes are read from the evidence
+  are validated with limitations at every tested level. The rows of a
+  class-b default are class b, with a note naming the level, the failing
+  region at that level and its worst coverage; the 0.95 classes are not
+  carried to the other levels. Non-default arms away from 0.95 are class c,
+  with one `reintervals_validation_message` per session. The classes are
+  read from the evidence
   (`data-raw/validation/make_evidence.R`, tables `level_classes` and
   `level_warn`); the interval values are unchanged.
-* **The random-slope prediction interval warns on every random-slope fit at
-  0.95.** The limitation warning of `slope_pi_method = "reml"` (the default)
-  at confidence 0.95 fired on singular fits only (`limitation =
+* **The random-slope prediction interval is class b on every random-slope fit
+  at 0.95.** The limitation of `slope_pi_method = "reml"` (the default)
+  at confidence 0.95 applied to singular fits only (`limitation =
   "slope_pi_singular"` in the release candidates). Its failing cells at 0.95
-  include non-singular fits below nominal, so it now fires on every
+  include non-singular fits below nominal, so it now applies to every
   random-slope fit, for all three sides, as at 0.80, 0.90 and 0.99, with
-  `limitation = "slope_pi_method:reml"`. The message names the failing
+  `limitation = "slope_pi_method:reml"`. The note names the failing
   regions of steps 13 and 13b with their worst coverage and keeps the
   step-13 coverage on singular fits and the `"hybrid"` alternative. These
-  cells are no longer listed under *Failing regions without a warning* in
+  cells are no longer listed under *Failing regions reported as class a* in
   `vignette("validation-summary")`. The classes, regions and interval values
   are unchanged.
 
@@ -228,7 +257,7 @@ study decision files by `data-raw/validation/make_evidence.R`.
   models used to reach the one-factor fixed-slope routing and stop with an
   unclassed base-R error. Confidence, prediction and new-group-mean interval
   values on them are unchanged (computed, bit for bit as before) and now
-  signal `reintervals_warning_unvalidated` (*Warnings* above). No step-13 or
+  are class c with the design warning (*Validation classes and warnings* above). No step-13 or
   step-13b cell has this design: `make_evidence.R` checks the 305 grid cells
   and stops if one does (0 hits).
 * Attributions corrected (no interval changes). `slope_ci_df = "k-minus-1"`:
@@ -257,7 +286,7 @@ study decision files by `data-raw/validation/make_evidence.R`.
 ## Other changes since 0.2.0
 
 Changes made on the way to 1.0.0 that the sections above do not cover. The
-classes and warnings of the options named here are those of *Warnings* above.
+classes and warnings of the options named here are those of *Validation classes and warnings* above.
 
 ### Breaking changes
 
@@ -625,7 +654,8 @@ classes and warnings of the options named here are those of *Warnings* above.
   variance), `rerouted` and `reroute_reason` in `attr(., "diagnostics")`
   (`NA` / `"not_applicable"` on one-sided rows and on the GPQ routes).
 * Each GPQ tolerance row records `attr(., "diagnostics")$limitation_flag`, the
-  limitation region of *Warnings* above that the row falls in, or `NA`.
+  limitation region of *Validation classes and warnings* above that the row
+  falls in, or `NA`; the flagged rows are class b.
 * **`df_fallback_reason` on every random-slope coverage row.** The random-slope
   confidence-interval rows (every `slope_ci_df` arm) and new-group-mean rows
   (every `slope_ngm_method` arm) now carry `df_fallback_reason` in the

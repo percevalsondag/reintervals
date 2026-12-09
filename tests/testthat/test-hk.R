@@ -183,10 +183,16 @@ test_that("HK route: method choices; one-sided is Hoffman's (2010) limit", {
   up <- ti_anova_raw(hk_assay$conc, time = NULL, lot = hk_assay$run, P = 0.95, level = 0.90, sides = "upper")
   expect_equal(up$upper, lo$estimate + (lo$estimate - lo$lower), tolerance = 1e-12)
   ## method = "gpq" is available on the one-way model (step 13b; 1.0.0: validated
-  ## with limitations, the two-sided "approx" limitation warning; old: unvalidated)
-  expect_warning(suppressWarnings(ti_lmm(fm, method = "gpq", control = lmm_interval_control(seed = 1, M = 2000)),
-                                  classes = "reintervals_warning_unvalidated"),
-                 class = "reintervals_warning_limitation")
+  ## with limitations, the two-sided "approx" limitation: class b, and its
+  ## validation warning once per session; old: unvalidated)
+  local_validation_notices()
+  g <- withCallingHandlers(ti_lmm(fm, method = "gpq", control = lmm_interval_control(seed = 1, M = 20000)),
+                           reintervals_validation_warning = function(w) {
+                             expect_identical(w$limitation, "gpq_ri_observation")
+                             invokeRestart("muffleWarning")
+                           })
+  expect_identical(g$validation_class, "b")
+  expect_match(attr(g, "validation_notes"), "gpq_two_sided = \"approx\"", fixed = TRUE)
   expect_error(ti_anova_raw(hk_assay$conc, time = NULL, lot = hk_assay$run, t0 = 1),
                "only with a `time` covariate")
   # a one-way model WITH a covariate is not HK: here a clean-balanced fixed-slope

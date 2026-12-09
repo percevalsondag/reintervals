@@ -13,7 +13,7 @@
 #    `vg_floored`, and the class of any error) plus the code's own routing
 #    predicates (.is_oneway_intercept_only, .m1_time_name, classify_design).
 #    DESIGN ROUTES: a call that computes on a design outside the covered list
-#    of the evidence (the design warning, reintervals_warning_unvalidated with
+#    of the evidence (the design warning, reintervals_design_warning with
 #    option "design") is also the design route "design|<verb>|<class-c design
 #    row>". The method routes collapse the catalogued random-intercept designs
 #    into one family (C7), so before 1.0.0's design routes a reachable
@@ -71,7 +71,7 @@
 #      "ri-offcatalog" (same code plus a warning). Nested and
 #      crossed-with-interaction random intercepts with a fixed slope stay in
 #      family "ri": the same code, plus the class-c design warning
-#      (reintervals_warning_unvalidated, .warn_uncovered_design()) on CI, PI
+#      (reintervals_design_warning, .note_uncovered_design()) on CI, PI
 #      and the new-group mean; ti_lmm() refuses them. Every design outside the
 #      covered list is a design route as well (above). The new-group-mean default
 #      ("package") branches by design and reports the branch in its
@@ -290,7 +290,7 @@ run_q <- function(expr) {
   res <- tryCatch(withCallingHandlers(expr, warning = function(cnd) {
     w <<- c(w, class(cnd)[1])
     ## the design warning: its class-c design row (a design route, below)
-    if (inherits(cnd, "reintervals_warning_unvalidated") && identical(cnd$option, "design"))
+    if (inherits(cnd, "reintervals_design_warning") && identical(cnd$option, "design"))
       dr <<- c(dr, if (is.na(cnd$value)) "(no class-c row)" else cnd$value)
     invokeRestart("muffleWarning")
   }), error = function(e) e)
@@ -406,18 +406,22 @@ stop_if(!identical(c6("rs_corr"), c6("rs_ind")), "C6 violated: rs_corr and rs_in
 ## C2 (level): on every design, the default route of each coverage verb is
 ## the same at confidence 0.80, 0.90, 0.99 and 0.975 as at 0.95 (signature
 ## and df); the conditions that do not depend on the level class (design,
-## extrapolation, fallback, singular, ...) are the same; the level warning
-## fires once per call at the untested level only
+## extrapolation, fallback, singular, ...) are the same; the level message
+## (reintervals_validation_message, option "level"; once per session, so the
+## notices are reset before each call) is shown at the untested level only,
+## whose rows are class c
 lvl_run <- function(expr) {
+  ns$.reset_validation_notices()
   w <- character(0); nl <- 0L
   res <- tryCatch(withCallingHandlers(expr, warning = function(cnd) {
-    if (inherits(cnd, "reintervals_warning_unvalidated") && identical(cnd$option, "level"))
-      nl <<- nl + 1L
-    else if (!(inherits(cnd, "reintervals_warning_limitation") ||
-               (inherits(cnd, "reintervals_warning_unvalidated") &&
-                  isTRUE(cnd$option %in% names(ns$.df_arms)))))
+    if (!inherits(cnd, "reintervals_validation_warning") || inherits(cnd, "reintervals_design_warning"))
       w <<- c(w, class(cnd)[1])
     invokeRestart("muffleWarning")
+  }, message = function(cnd) {
+    if (inherits(cnd, "reintervals_validation_message")) {
+      if (identical(cnd$option, "level")) nl <<- nl + 1L
+      invokeRestart("muffleMessage")
+    }
   }), error = function(e) e)
   list(res = res, warn = sort(unique(w)), n_level = nl)
 }
@@ -429,17 +433,19 @@ for (dn in names(designs)) for (verb in c("ci_lmm", "pi_lmm", "new_group_mean_lm
                                                    control = ctl()))
     b <- call_at(0.95)
     sb <- sig_of(verb, fit, s, "-", b$res)
-    if (b$n_level != 0L) c2_bad <- c(c2_bad, paste(dn, verb, s, "0.95 warns"))
+    if (b$n_level != 0L) c2_bad <- c(c2_bad, paste(dn, verb, s, "0.95 level message"))
     for (lv in c(0.80, 0.90, 0.99, 0.975)) {
       o <- call_at(lv)
       tag <- paste(dn, verb, s, lv)
       if (!identical(sig_of(verb, fit, s, "-", o$res), sb)) c2_bad <- c(c2_bad, paste(tag, "route"))
       if (!identical(o$warn, b$warn)) c2_bad <- c(c2_bad, paste(tag, "other warnings"))
       if (inherits(b$res, "error")) {
-        if (o$n_level != 0L) c2_bad <- c(c2_bad, paste(tag, "warns on a refusal"))
+        if (o$n_level != 0L) c2_bad <- c(c2_bad, paste(tag, "level message on a refusal"))
       } else {
         if (o$n_level != as.integer(lv == 0.975))
-          c2_bad <- c(c2_bad, paste(tag, "level warnings:", o$n_level))
+          c2_bad <- c(c2_bad, paste(tag, "level messages:", o$n_level))
+        if (lv == 0.975 && !all(o$res$validation_class == "c"))
+          c2_bad <- c(c2_bad, paste(tag, "untested level not class c"))
         if (!identical(attr(o$res, "diagnostics")$df, attr(b$res, "diagnostics")$df))
           c2_bad <- c(c2_bad, paste(tag, "df"))
       }
@@ -468,7 +474,7 @@ universe <- aggregate(scenario ~ signature, data = calls, FUN = function(s) past
 names(universe) <- c("route_id", "reached_on")
 universe$n_calls <- as.integer(table(calls$signature)[universe$route_id])
 ## DESIGN ROUTES: a verb computing on a design outside the covered list (the
-## design warning, reintervals_warning_unvalidated with option "design") is a
+## design warning, reintervals_design_warning with option "design") is a
 ## design route "design|<verb>|<class-c design row>", whatever its method
 ## route. The method routes above collapse every catalogued random-intercept
 ## design into family "ri" (C7), so without this layer a reachable uncovered

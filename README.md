@@ -63,9 +63,9 @@ Or the 1.0.0 preview from GitHub:
 remotes::install_github("percevalsondag/reintervals@v1.0.0-preview1")
 ```
 
-This is a pre-release for exploratory use; its warnings report the
-validation class of each option, as described in
-`vignette("validation-summary")`.
+This is a pre-release for exploratory use; every result reports the
+validation class of each row in its `validation_class` column, as
+described in `vignette("validation-summary")`.
 
 ## Quick start
 
@@ -77,15 +77,19 @@ fm <- lme4::lmer(Reaction ~ Days + (1 | Subject), data = lme4::sleepstudy)
 # 95% confidence interval for the mean at Days = 5
 ci_lmm(fm, newdata = data.frame(Days = 5))
 #> <lmm_interval> ci  (method = ems-mls, construction = capped-kr:containment, design = random_intercept_fixed_slope)
-#>  Days type estimate   lower    upper level  P     sides singular boundary vg_floored
-#>     5   ci 303.7415 284.629 322.8541  0.95 NA two.sided    FALSE       NA         NA
+#>  Days type estimate   lower    upper level  P     sides validation_class singular
+#>     5   ci 303.7415 284.629 322.8541  0.95 NA two.sided                a    FALSE
+#>  boundary vg_floored
+#>        NA         NA
 #> diagnostics: df, df_method, ci_df_rule, slope_ci_df_rule, pi_df_rule, ngm_arm, slope_ngm_arm, slope_pi_arm, df_fallback_reason, df_KR, df_C, ci_cap_binds  (see attr(., "diagnostics"))
 
 # 99%-content / 95%-confidence tolerance interval at Days = 5
 ti_lmm(fm, newdata = data.frame(Days = 5), P = 0.99)
 #> <lmm_interval> ti  (method = ems-mls, construction = ems-mls, design = random_intercept_fixed_slope)
-#>  Days type estimate    lower    upper level    P     sides singular boundary vg_floored
-#>     5   ti 303.7415 142.9097 464.5734  0.95 0.99 two.sided    FALSE       NA         NA
+#>  Days type estimate    lower    upper level    P     sides validation_class singular
+#>     5   ti 303.7415 142.9097 464.5734  0.95 0.99 two.sided                a    FALSE
+#>  boundary vg_floored
+#>        NA         NA
 #> diagnostics: mls_bound, gpq_two_sided, ti_R, ti_df_T, rerouted, reroute_reason  (see attr(., "diagnostics"))
 ```
 
@@ -108,9 +112,13 @@ the four. `lmm_interval_control()` supplies the GPQ tuning (`seed`,
 validation studies (random-intercept CI: Kenward-Roger standard error
 with the df capped at the containment df; PI: the Francq et al. df
 capped likewise; random-slope CI: `K - 1`; random-slope new-group mean:
-`"fv-anova"`). Every other value is classed as validated, validated with
-limitations (a `reintervals_warning_limitation` naming the failing
-region) or not validated; see `vignette("validation-summary")`.
+`"fv-anova"`). Every other value is classed as validated (a), validated
+with limitations (b, with a validation note naming the failing region)
+or not validated (c). Each result carries the class of every row in its
+`validation_class` column and the notes in
+`attr(x, "validation_notes")`; the defaults are never signaled, and a
+non-default value of class b or c that you choose gives one warning per
+session; see `vignette("validation-summary")`.
 
 ## Engine and scope map
 

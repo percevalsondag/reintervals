@@ -96,6 +96,10 @@ mean), with \code{":containment"} where the Hessian-Satterthwaite df fell
 back; on tolerance rows \code{"ems-mls"}, \code{"anova-mls"}, \code{"gpq-approx"},
 \code{"gpq-content"} (two-sided GPQ) or \code{"gpq"} (one-sided GPQ); a
 rerouted row (\code{reroute = TRUE}) is \code{"gpq-content"};
+\item \code{validation_class}, the validation class of the row: \code{"a"}
+(validated), \code{"b"} (validated with limitations) or \code{"c"} (not
+validated), the worst class of every source that applies to the row
+(see section "Validation classes" in \code{\link[=lmm_interval_control]{lmm_interval_control()}});
 \item \code{design} (the route-independent model class, see
 \link{reintervals-models});
 \item the per-row flags \code{singular}, \code{boundary}, \code{vg_floored}.
@@ -145,7 +149,10 @@ rows carry the reason); on GPQ rows
 the number of draws \code{M}; standard
 error \code{se}; and any GPQ / ANOVA intermediates);
 \code{attr(., "grouping")} is the random-intercept topology (\code{"oneway"},
-\code{"nested"}, \code{"crossed"}, or \code{NA} for slope models).
+\code{"nested"}, \code{"crossed"}, or \code{NA} for slope models);
+\code{attr(., "validation_notes")} is a character vector with the text of each
+distinct reason for a class b or c row (the failing region and its worst
+coverage), empty when every row is class a.
 }
 \description{
 One of the four interval verbs, and the dispatched tolerance interval. It
@@ -250,7 +257,9 @@ that \code{P}, \code{level} and \code{sides}. With \code{seed = NULL} a vectoris
 one seed (one draw set) for all its rows, whereas separate scalar calls each
 draw their own seed, so the equality holds only with an explicit seed. The
 closed-form engines compute each combination with their scalar code.
-Warnings are signaled once per call. Every GPQ row (both routes, the
+Warnings are signaled once per call (validation notices at most once per
+session; see section "Validation classes" in \code{\link[=lmm_interval_control]{lmm_interval_control()}}).
+Every GPQ row (both routes, the
 GPQ new-group-mean arm and \code{\link[=ti_gpq_raw]{ti_gpq_raw()}}) reports the number of draws \code{M}
 in the diagnostics.
 
@@ -264,10 +273,13 @@ same as on the correlated (unstructured) fit of the same data.
 }
 \section{Known limitation (GPQ limits)}{
 
-GPQ tolerance-interval rows record \code{attr(., "diagnostics")$limitation_flag}
-and signal one warning of class \code{reintervals_warning_limitation} per call
-and flag, naming the failing region and its worst coverage (the interval
-is unchanged). The flags are set only for the side, target and confidence
+GPQ tolerance-interval rows record \code{attr(., "diagnostics")$limitation_flag};
+the flagged rows are class b in \code{validation_class}, and
+\code{attr(., "validation_notes")} names the failing region of each flag and
+its worst coverage (the interval is unchanged). On the default route the
+class is not signaled; \code{method = "gpq"} on a random-intercept model, the
+user's choice, signals one \code{reintervals_validation_warning} per session.
+The flags are set only for the side, target and confidence
 group (below 0.95, or 0.95 and above) where the validation found a
 stratum below nominal:
 \itemize{
@@ -277,7 +289,7 @@ stratum below nominal:
 \code{over = "group_mean"}, \code{c_resid = 0} in \code{\link[=ti_gpq_raw]{ti_gpq_raw()}}) and
 \code{"gpq_one_sided_observation"} (confidence 0.95 or above, observation
 target: the upper limit only); worst coverage
-step 13: 0.879-0.891 at confidence below 0.95 (nominal 0.90), 0.936-0.941 at confidence 0.95 (nominal 0.95) over the failing regions. Two-sided rows carry no flag and no warning, but not every two-sided unit passes: in step 13 the unit over = "group_mean", P 0.9, confidence 0.95 failed (random-slope models, 10 lots, staggered schedule, t0 within the observed time range (near-zero slope variance): worst 0.943); see vignette("validation-summary"), section "Failing regions without a warning";
+step 13: 0.879-0.891 at confidence below 0.95 (nominal 0.90), 0.936-0.941 at confidence 0.95 (nominal 0.95) over the failing regions. Two-sided rows carry no flag and are reported as class a, but not every two-sided unit passes: in step 13 the unit over = "group_mean", P 0.9, confidence 0.95 failed (random-slope models, 10 lots, staggered schedule, t0 within the observed time range (near-zero slope variance): worst 0.943); see vignette("validation-summary"), section "Failing regions reported as class a";
 \item random-intercept route (\code{method = "gpq"}, step 13b):
 \code{"gpq_ri_group_mean"} (\code{over = "group_mean"}, every side, both
 \code{gpq_two_sided} values; the one-way design was tested with two
@@ -297,17 +309,17 @@ intervals (auto or forced) can under-cover at an evaluation point beyond
 the observed range of the time covariate (or of another numeric
 covariate), typically with a small between-lot variance. When some
 evaluation point lies beyond the observed range of a numeric covariate,
-one warning of class \code{reintervals_warning_limitation} (condition field
-\code{limitation = "ti_mls_extrapolation"}) is signaled per call; it gives the
+the two-sided rows there are class b, and the note (\code{limitation = "ti_mls_extrapolation"}, not signaled on the default route) gives the
 coverage of the auto route in its failing step-13b cells
 (step 13b: 0.866-0.890 at confidence 0.90, 0.859-0.939 at confidence 0.95) and names \code{method = "gpq"} with
 \code{lmm_interval_control(gpq_two_sided = "content")} as validated for this
 case, and \code{reroute = TRUE} as available but not validated. A forced engine that the auto route would not use
 (\code{method = "ems-mls"} on a one-way or non-clean-balanced fixed-slope
-model, \code{method = "anova-mls"} on a clean balanced one) signals its own
-limitation warning (two-sided; step 13b: 0/4 units pass
-for each forced engine) and,
-for one-sided rows, \code{reintervals_warning_unvalidated} (never simulated).
+model, \code{method = "anova-mls"} on a clean balanced one) is the user's
+choice: its two-sided rows are class b
+(step 13b: 0/4 units pass for each forced
+engine) and its one-sided rows class c (never simulated), each with one
+\code{reintervals_validation_warning} per session.
 Every two-sided row of these routes reports in \code{attr(., "diagnostics")}:
 \itemize{
 \item \code{ti_R}, the variance of the predicted mean at the evaluation point over
@@ -339,8 +351,9 @@ design without such a decomposition (two crossed factors with no interaction
 term, three grouping factors other than two crossed factors with their
 interaction, or four or more grouping factors), \code{\link[=ti_lmm]{ti_lmm()}} and
 \code{\link[=new_group_mean_lmm]{new_group_mean_lmm()}} signal an error; \code{\link[=ci_lmm]{ci_lmm()}} and \code{\link[=pi_lmm]{pi_lmm()}} remain
-available for those models and signal \code{reintervals_warning_unvalidated},
-because no validation-study cell covers these designs.
+available for those models; their rows are class c, with a
+\code{reintervals_design_warning} on every call, because no validation-study
+cell covers these designs.
 
 The fixed-slope design has one grouping factor. A random intercept with
 nested or crossed grouping factors and a fixed slope (one numeric covariate
@@ -348,16 +361,17 @@ varying within groups) is refused by \code{\link[=ti_lmm]{ti_lmm()}} for every m
 error of class \code{reintervals_error_design}; \code{\link[=ci_lmm]{ci_lmm()}} and \code{\link[=pi_lmm]{pi_lmm()}} are
 computed for it, and \code{\link[=new_group_mean_lmm]{new_group_mean_lmm()}} on nested and
 crossed-with-interaction designs. No validation-study cell covers these
-designs: on nested and crossed-with-interaction designs the three verbs
-signal \code{reintervals_warning_unvalidated} once per call (class
+designs: on nested and crossed-with-interaction designs the rows of the
+three verbs are class c, with a \code{reintervals_design_warning} on every call
+(class
 c),
 and on crossed designs without interaction \code{\link[=ci_lmm]{ci_lmm()}} and \code{\link[=pi_lmm]{pi_lmm()}} signal
 the off-catalog warning above.
 
 On any other design outside the simulated set (see \code{\link[=ci_lmm]{ci_lmm()}}), for
 example a random intercept with a within-group covariate and another
-covariate, the tolerance interval is computed and signals
-\code{reintervals_warning_unvalidated} once per call, naming the design.
+covariate, the tolerance interval is computed; its rows are class c, with
+a \code{reintervals_design_warning} on every call naming the design.
 }
 
 \examples{

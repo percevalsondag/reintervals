@@ -133,24 +133,31 @@ list(oneway_bal.two.sided = list(estimate = 9.2427550562483418,
 
 F_b2 <- ngm_arm_fits()
 
-## muffle the documented limitation warnings only
+## muffle the documented limitation warnings only (a user-chosen arm's
+## validation warning, once per session)
 quiet <- function(expr) withCallingHandlers(expr,
+  reintervals_validation_warning = function(w) invokeRestart("muffleWarning"),
   reintervals_warning_limitation = function(w) invokeRestart("muffleWarning"),
   reintervals_warning_extrapolation = function(w) invokeRestart("muffleWarning"),
   reintervals_warning_df_fallback   = function(w) invokeRestart("muffleWarning"))
-## ... and the unvalidated-arm warning (tested separately in (g))
+## ... and the arm warning (tested separately in (g))
 quiet_arm <- function(expr) withCallingHandlers(expr,
-  reintervals_warning_unvalidated = function(w) invokeRestart("muffleWarning"),
+  reintervals_validation_warning = function(w) invokeRestart("muffleWarning"),
   reintervals_warning_limitation  = function(w) invokeRestart("muffleWarning"),
   reintervals_warning_extrapolation = function(w) invokeRestart("muffleWarning"),
   reintervals_warning_df_fallback   = function(w) invokeRestart("muffleWarning"))
 ngm <- function(fx, ..., sides = "two.sided")
   quiet_arm(new_group_mean_lmm(fx$fit, newdata = fx$nd, sides = sides,
                                control = lmm_interval_control(...)))
-n_unvalidated <- function(expr) {
+## the validation warnings of a call, counted with the notice memory reset
+## (restored afterwards)
+n_validation <- function(expr) {
+  old <- .validation_state$seen
+  .reset_validation_notices()
+  on.exit(.validation_state$seen <- old, add = TRUE)
   n <- 0L
   withCallingHandlers(expr,
-    reintervals_warning_unvalidated = function(w) { n <<- n + 1L; invokeRestart("muffleWarning") },
+    reintervals_validation_warning = function(w) { n <<- n + 1L; invokeRestart("muffleWarning") },
     reintervals_warning_limitation  = function(w) invokeRestart("muffleWarning"),
     reintervals_warning_extrapolation = function(w) invokeRestart("muffleWarning"),
     reintervals_warning_df_fallback   = function(w) invokeRestart("muffleWarning"))
@@ -312,7 +319,7 @@ test_that("B2 (c): an arm not defined for the model or design is a no-op, with n
   for (cs in cases) {
     fx <- F_b2[[cs[[1]]]]; info <- paste(cs[[1]], names(cs[[2]]), cs[[2]][[1]])
     ctl <- do.call(lmm_interval_control, cs[[2]])
-    expect_identical(n_unvalidated(r <- new_group_mean_lmm(fx$fit, newdata = fx$nd, control = ctl)), 0L,
+    expect_identical(n_validation(r <- new_group_mean_lmm(fx$fit, newdata = fx$nd, control = ctl)), 0L,
                      info = info)
     b <- quiet(new_group_mean_lmm(fx$fit, newdata = fx$nd))
     d <- attr(r, "diagnostics")
@@ -324,7 +331,7 @@ test_that("B2 (c): an arm not defined for the model or design is a no-op, with n
   ctl <- lmm_interval_control(ngm_method = "broad-inference", slope_ngm_method = "gpq")
   for (nm in c("oneway_bal", "rs_un")) {
     fx <- F_b2[[nm]]
-    expect_identical(n_unvalidated(a <- ci_lmm(fx$fit, newdata = fx$nd, control = ctl)), 0L)
+    expect_identical(n_validation(a <- ci_lmm(fx$fit, newdata = fx$nd, control = ctl)), 0L)
     expect_equal(as.data.frame(a), as.data.frame(quiet(ci_lmm(fx$fit, newdata = fx$nd))), tolerance = 0)
     ## (CI rows record the NGM fields as not_applicable under any control)
     expect_identical(unique(attr(a, "diagnostics")$ngm_arm), "not_applicable")
@@ -621,51 +628,50 @@ test_that("B2b: random-slope broad-inference accepts a lot with one time point, 
                class = "reintervals_error_time_points")
 })
 
-test_that("B2 (g): the warning of a non-default NGM arm follows its validation class, once per call", {
+test_that("B2 (g): a non-default NGM arm is reported by its validation class, with one warning per session", {
   ## 1.0.0 (old -> new): every non-default arm signalled one unvalidated
-  ## warning -> class b arms (broad-inference, hts, reml, gpq) signal one
-  ## limitation warning, class a arms (classical) none; M = 2000 is class c
-  n_lim <- function(expr) {
-    n <- 0L
-    withCallingHandlers(expr,
-      reintervals_warning_limitation = function(w) { n <<- n + 1L; invokeRestart("muffleWarning") },
-      reintervals_warning_unvalidated = function(w) invokeRestart("muffleWarning"))
-    n
-  }
+  ## warning -> class b arms (broad-inference, hts, reml, gpq) are class b in
+  ## validation_class with one validation warning per session, class a arms
+  ## (classical) class a and silent; M = 2000 is class c
+  cls <- function(x) unique(x$validation_class)
   for (a in c("broad-inference", "hts")) {
-    expect_identical(n_unvalidated(new_group_mean_lmm(F_b2$oneway_bal$fit,
-      control = lmm_interval_control(ngm_method = a))), 0L, info = a)
-    expect_identical(n_lim(new_group_mean_lmm(F_b2$oneway_bal$fit,
-      control = lmm_interval_control(ngm_method = a))), 1L, info = a)
+    ctl <- lmm_interval_control(ngm_method = a)
+    expect_identical(n_validation(x <- new_group_mean_lmm(F_b2$oneway_bal$fit, control = ctl)),
+                     1L, info = a)
+    expect_identical(cls(x), "b", info = a)
   }
-  expect_identical(n_unvalidated(new_group_mean_lmm(F_b2$oneway_bal$fit,
-    control = lmm_interval_control(ngm_method = "classical"))), 0L)
-  expect_identical(n_lim(new_group_mean_lmm(F_b2$oneway_bal$fit,
-    control = lmm_interval_control(ngm_method = "classical"))), 0L)
-  for (a in c("broad-inference", "gpq", "reml"))
-    expect_identical(n_lim(new_group_mean_lmm(F_b2$rs_un$fit, newdata = data.frame(Days = c(0, 5)),
-      control = lmm_interval_control(slope_ngm_method = a, seed = 1L))), 1L, info = a)
-  ## a non-default M on the GPQ arm: not validated
-  expect_identical(n_unvalidated(new_group_mean_lmm(F_b2$rs_un$fit, newdata = data.frame(Days = 5),
-    control = lmm_interval_control(slope_ngm_method = "gpq", seed = 1L, M = 2000))), 1L)
-  ## defaults never warn (the balanced one-way model is outside the fixed-slope
-  ## limitation region of ngm_method = "package")
-  expect_identical(n_unvalidated(new_group_mean_lmm(F_b2$oneway_bal$fit)), 0L)
-  expect_identical(n_lim(new_group_mean_lmm(F_b2$oneway_bal$fit)), 0L)
-  expect_identical(n_unvalidated(new_group_mean_lmm(F_b2$rs_un$fit, newdata = data.frame(Days = 5))), 0L)
-  expect_identical(n_lim(new_group_mean_lmm(F_b2$rs_un$fit, newdata = data.frame(Days = 5))), 0L)
-  ## the warning names the option, the default and the region
-  w <- tryCatch(new_group_mean_lmm(F_b2$oneway_bal$fit, control = lmm_interval_control(ngm_method = "hts")),
-                reintervals_warning_limitation = function(w) w)
+  ctl <- lmm_interval_control(ngm_method = "classical")
+  expect_identical(n_validation(x <- new_group_mean_lmm(F_b2$oneway_bal$fit, control = ctl)), 0L)
+  expect_identical(cls(x), "a")
+  for (a in c("broad-inference", "gpq", "reml")) {
+    ctl <- lmm_interval_control(slope_ngm_method = a, seed = 1L)
+    expect_identical(n_validation(x <- new_group_mean_lmm(F_b2$rs_un$fit,
+      newdata = data.frame(Days = c(0, 5)), control = ctl)), 1L, info = a)
+    expect_identical(cls(x), "b", info = a)
+  }
+  ## a non-default M on the GPQ arm: not validated (class c; the class-b arm
+  ## warning and the M warning)
+  expect_identical(n_validation(x <- new_group_mean_lmm(F_b2$rs_un$fit, newdata = data.frame(Days = 5),
+    control = lmm_interval_control(slope_ngm_method = "gpq", seed = 1L, M = 2000))), 2L)
+  expect_identical(cls(x), "c")
+  ## defaults are silent and class a here (the balanced one-way model is
+  ## outside the fixed-slope limitation region of ngm_method = "package")
+  expect_identical(n_validation(x <- new_group_mean_lmm(F_b2$oneway_bal$fit)), 0L)
+  expect_identical(cls(x), "a")
+  expect_identical(n_validation(x <- new_group_mean_lmm(F_b2$rs_un$fit, newdata = data.frame(Days = 5))), 0L)
+  expect_identical(cls(x), "a")
+  ## the warning names the option, the default and the region, once per session
+  local_validation_notices()
+  hts <- lmm_interval_control(ngm_method = "hts")
+  w <- tryCatch(new_group_mean_lmm(F_b2$oneway_bal$fit, control = hts),
+                reintervals_validation_warning = function(w) w)
   expect_identical(w$option, "ngm_method"); expect_identical(w$value, "hts")
   expect_identical(w$limitation, "ngm_method:hts")
   expect_match(conditionMessage(w), "ngm_method = \"package\"", fixed = TRUE)
   expect_match(conditionMessage(w), "one-way random-intercept models", fixed = TRUE)
+  expect_no_warning(x <- new_group_mean_lmm(F_b2$oneway_bal$fit, control = hts))
+  expect_identical(attr(x, "validation_notes"), conditionMessage(w))
 })
-
-## Chow & Shao (1991): their Table 2 data carry a random-slope CI analytic
-## check (slope_ci_df arms vs the exact t_23 limits, computed in closed form, not
-## printed in the paper) in test-oracle-chow-shao.R.
 
 test_that("claims: lme4's default convergence moves the nested-fixture limits by about 1e-4 of the half-width; tight settings remove it", {
   local_default_convergence()   # exception to tight fixtures: the default fit is the subject

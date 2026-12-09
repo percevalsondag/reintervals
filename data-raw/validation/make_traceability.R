@@ -175,7 +175,7 @@ universe <- rbind(
     covers = "reroute;ti_reroute_dfT;ti_reroute_R"),
   u("reroute=TRUE,other", "reroute = TRUE, ti_reroute_dfT / ti_reroute_R",
     "ti_reroute_dfT not in {15, 20, 30}, or ti_reroute_R other than 0.25 (not run)", FALSE,
-    cls_fixed = "c: reroute = TRUE always signals reintervals_warning_unvalidated",
+    cls_fixed = "c: reroute = TRUE is always class c (reintervals_validation_warning once per session)",
     covers = "reroute;ti_reroute_dfT;ti_reroute_R"),
   u("ti_method=auto:anova-mls", "method (ti_lmm)", "auto: anova-mls", TRUE, "method (ti_lmm)",
     "auto: anova-mls", u13 = "TI-anova-mls/default", u13b = "TI-auto:anova-mls"),
@@ -227,7 +227,7 @@ universe <- rbind(
     alias_of = "the default CI, PI and new-group-mean arms",
     alias_keys = "ci_df=capped-kr;pi_df=capped;ngm_method=package"),
   ## the designs outside the covered list (covered_designs.csv) added with it:
-  ## every verb computes with its default route and warns; the computation is
+  ## every verb computes with its default route, class c with a design warning; the computation is
   ## the default arms' (verified there), the warning is test-design-coverage.R
   u("design=ri-oneway-multicoef", "design (every verb)", .uncovered_design_rows[["N1"]], TRUE,
     "design (every verb)", .uncovered_design_rows[["N1"]],

@@ -114,9 +114,11 @@ test_that("slope interval rows surface the vg_floored flag (FALSE in the normal 
 # ---- the unified output contract ---------------------------------------------
 test_that("every verb on every engine returns the identical core column contract (no list)", {
   skip_if_not_installed("lme4")
-  ## 1.0.0: `construction` follows `method` (old contract without it)
+  ## 1.0.0: `construction` follows `method`, and `validation_class` follows
+  ## `construction` (old contract without them)
   core <- c("type","estimate","lower","upper","level","P","sides",
-            "method","construction","design","singular","boundary","vg_floored")
+            "method","construction","validation_class","design","singular","boundary",
+            "vg_floored")
   m  <- fit_52()                                   # EMS
   fs <- slope_fit()                                # slope
   verbs_ri <- list(ci_lmm(m), pi_lmm(m), suppressWarnings(ti_lmm(m, P = 0.99)),
@@ -130,8 +132,12 @@ test_that("every verb on every engine returns the identical core column contract
     expect_s3_class(x, "lmm_interval")
     expect_s3_class(x, "data.frame")              # never a list
     expect_true(all(core %in% names(x)))          # full core contract
-    # the trailing 13 columns are exactly the core, in order (eval cols precede)
+    # the trailing 14 columns are exactly the core, in order (eval cols precede)
     expect_identical(tail(names(x), length(core)), core)
+    # one validation class per row, "a", "b" or "c"
+    expect_type(x$validation_class, "character")
+    expect_true(all(x$validation_class %in% c("a", "b", "c")))
+    expect_type(attr(x, "validation_notes"), "character")
   }
   # type tags are the lower-case kinds
   expect_identical(vapply(verbs_sl, function(z) z$type[1], ""),
@@ -161,9 +167,11 @@ test_that("A3: all four verbs compute on a multi-fixed-covariate random-intercep
   y  <- 50 + 2 * x1 - 1.5 * x2 + b[as.integer(g)] + stats::rnorm(n)
   fm <- suppressWarnings(lme4::lmer(y ~ x1 + x2 + (1 | g), control = lc))
   nd <- data.frame(x1 = 0.5, x2 = -0.5)
-  ## 1.0.0: `construction` follows `method` (old contract without it)
+  ## 1.0.0: `construction` follows `method`, and `validation_class` follows
+  ## `construction` (old contract without them)
   core <- c("type","estimate","lower","upper","level","P","sides",
-            "method","construction","design","singular","boundary","vg_floored")
+            "method","construction","validation_class","design","singular","boundary",
+            "vg_floored")
 
   ## two within-group covariates: outside the covered designs (class-c row
   ## N1), so every verb signals the unvalidated-design warning once
@@ -239,19 +247,25 @@ test_that("B8: print/as.data.frame dispatch for the internal classes", {
 ## Satterthwaite CI / Francq PI on single-observation fixed-slope data is
 ## removed: the new defaults (capped-kr, capped) pass there (step 13b), and the
 ## region is part of the limitation warning of the 0.2.0 arms.
-test_that("C1: single-obs (MBL) fixed-slope data: the defaults do not warn; the 0.2.0 arms name the region", {
+test_that("C1: single-obs (MBL) fixed-slope data: the defaults are class a; the 0.2.0 arms name the region", {
   skip_if_not_installed("lme4")
   fm <- suppressWarnings(lme4::lmer(Y ~ Month + (1 | Lot), data = mbl_appendix_a,
                                     control = lc))
   nd <- data.frame(Month = 12)
-  expect_warning(ci_lmm(fm, newdata = nd),             NA)
-  expect_warning(pi_lmm(fm, newdata = nd),             NA)
-  expect_warning(new_group_mean_lmm(fm, newdata = nd), NA)    # Fa: no warning
+  local_validation_notices()
+  expect_no_warning(ci <- ci_lmm(fm, newdata = nd))
+  expect_no_warning(pi <- pi_lmm(fm, newdata = nd))
+  expect_no_warning(ngm <- new_group_mean_lmm(fm, newdata = nd))    # Fa: no warning
+  expect_identical(ci$validation_class, "a")
+  expect_identical(pi$validation_class, "a")
   w <- tryCatch(ci_lmm(fm, newdata = nd, control = lmm_interval_control(ci_df = "satterthwaite")),
-                reintervals_warning_limitation = function(w) w)
+                reintervals_validation_warning = function(w) w)
   expect_match(conditionMessage(w), "single-obs", fixed = TRUE)
+  x <- ci_lmm(fm, newdata = nd, control = lmm_interval_control(ci_df = "satterthwaite"))
+  expect_identical(x$validation_class, "b")
+  expect_match(attr(x, "validation_notes"), "single-obs", fixed = TRUE)
   w <- tryCatch(pi_lmm(fm, newdata = nd, control = lmm_interval_control(pi_df = "francq-satterthwaite")),
-                reintervals_warning_limitation = function(w) w)
+                reintervals_validation_warning = function(w) w)
   expect_match(conditionMessage(w), "single-obs", fixed = TRUE)
 })
 

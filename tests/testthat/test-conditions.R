@@ -108,30 +108,43 @@ test_that("reintervals_warning_singular", {
   expect_warning(ti_lmm(f1, method = "ems-mls"), class = "reintervals_warning_singular")
 })
 
-test_that("reintervals_warning_limitation: the 0.2.0 limitations are now those of the 0.2.0 arms", {
+test_that("validation classes: the 0.2.0 limitations are now class b of the 0.2.0 arms, with one validation warning per session", {
   ## 1.0.0 (old -> new): the once-per-session few-groups warning of the default
   ## Francq PI and the single-observation warning of the default CI / PI are
   ## removed; the new defaults (capped, capped-kr) pass there (step 13b), and
-  ## the regions are part of the limitation warnings of the 0.2.0 arms
+  ## the regions are part of the class-b notes of the 0.2.0 arms, which signal
+  ## one reintervals_validation_warning per session when the user chooses them
   skip_if_not_installed("lme4")
   set.seed(1); g <- factor(rep(1:5, each = 4))
   d <- data.frame(g = g, y = 10 + rnorm(5, 0, 2)[g] + rnorm(20))
   f5 <- lmer_q(y ~ 1 + (1 | g), d)
-  .reset_once_warnings()
-  expect_warning(pi_lmm(f5), NA)                                     # old: warned (5 levels)
+  local_validation_notices()
+  expect_warning(x <- pi_lmm(f5), NA)                                # old: warned (5 levels)
+  expect_identical(x$validation_class, "a")
   expect_warning(ci_lmm(f5), NA)
   fq <- lmm_interval_control(pi_df = "francq-satterthwaite")
-  for (i in 1:2) {                                                   # every call, not once per session
-    w <- tryCatch(pi_lmm(f5, control = fq), warning = identity)
-    expect_s3_class(w, "reintervals_warning_limitation")
-    expect_identical(w$limitation, "pi_df:francq-satterthwaite")
-    expect_match(conditionMessage(w), "one-way random-intercept models", fixed = TRUE)
+  w <- tryCatch(pi_lmm(f5, control = fq), warning = identity)
+  expect_s3_class(w, "reintervals_validation_warning")
+  expect_identical(class(w), c("reintervals_validation_warning", "warning", "condition"))
+  expect_identical(w$limitation, "pi_df:francq-satterthwaite")
+  expect_match(conditionMessage(w), "one-way random-intercept models", fixed = TRUE)
+  for (i in 1:2) {                                                   # once per session, class b every call
+    expect_no_warning(x <- pi_lmm(f5, control = fq))
+    expect_identical(x$validation_class, "b")
+    expect_identical(attr(x, "validation_notes"), conditionMessage(w))
   }
-  ## fixed-slope single-observation lots (MBL): the default CI does not warn
+  ## fixed-slope single-observation lots (MBL): the default CI is class a
   fm <- lmer_q(Y ~ Month + (1 | Lot), mbl_appendix_a)
-  expect_warning(ci_lmm(fm, newdata = data.frame(Month = 12)), NA)   # old: warned
+  expect_warning(x <- ci_lmm(fm, newdata = data.frame(Month = 12)), NA)   # old: warned
+  expect_identical(x$validation_class, "a")
   expect_warning(ci_lmm(fm, newdata = data.frame(Month = 12),
                         control = lmm_interval_control(ci_df = "satterthwaite")),
+                 class = "reintervals_validation_warning")
+})
+
+test_that("reintervals_warning_limitation (a zero pooled within-lot residual sum of squares)", {
+  y0 <- rep(c(1, 2, 3), each = 3)
+  expect_warning(.gpq_prepare_ri(y0, matrix(0, 9, 0), rep(1:3, each = 3)),
                  class = "reintervals_warning_limitation")
 })
 

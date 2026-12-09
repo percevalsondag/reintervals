@@ -62,6 +62,9 @@ vec_fits_build <- function() {
 vec_strip <- function(x) {
   y <- x
   attr(y, "diagnostics") <- NULL; attr(y, "grouping") <- NULL
+  ## validation_notes are per call (a vectorised call carries the notes of all
+  ## its rows); the per-row validation_class column is compared
+  attr(y, "validation_notes") <- NULL
   class(y) <- "data.frame"; rownames(y) <- NULL
   y
 }
@@ -333,11 +336,19 @@ test_that("GPQ: one draw set per call; per-call seed, rng kind and MC sections",
 test_that("warnings are signalled once per call, not once per combination", {
   skip_if_not_installed("lme4")
   fits <- vec_fits()
+  ## the conditions of class `class` signaled by a call, counted with the
+  ## validation-notice memory reset (restored afterwards)
   count <- function(expr, class) {
+    old <- .validation_state$seen
+    .reset_validation_notices()
+    on.exit(.validation_state$seen <- old, add = TRUE)
     n <- 0L
     withCallingHandlers(expr, warning = function(w) {
       if (inherits(w, class)) n <<- n + 1L
       invokeRestart("muffleWarning")
+    }, message = function(m) {
+      if (inherits(m, class)) n <<- n + 1L
+      invokeRestart("muffleMessage")
     })
     n
   }
@@ -349,23 +360,31 @@ test_that("warnings are signalled once per call, not once per combination", {
                          "reintervals_warning_extrapolation"), 1L)
   expect_identical(count(ci_lmm(rs, far, level = vec_level, sides = vec_sides),
                          "reintervals_warning_extrapolation"), 1L)
-  ## an arm validated with limitations: once per call (1.0.0: fv-anova is the
-  ## default; "reml" is class b, a limitation warning; old: fv-anova, unvalidated)
-  expect_identical(count(new_group_mean_lmm(rs, fits$rs_un$nd, level = vec_level,
-                                            sides = vec_sides,
-                                            control = lmm_interval_control(
-                                              slope_ngm_method = "reml")),
-                         "reintervals_warning_limitation"), 1L)
-  ## the GPQ arm with M below 20000 at 0.90 and 0.95: one unvalidated
-  ## warning for M and one for the arm away from 0.95 (option
-  ## slope_ngm_method, step 13c decided the default arms only), each once per
-  ## call; an untested level: one level warning per call
-  count_opt <- function(expr, option) {
+  ## an arm validated with limitations at 0.95 and away from 0.95: one
+  ## validation warning (0.95) and one validation message (0.90) per call
+  ## (1.0.0: fv-anova is the default; "reml" is class b; old: one limitation
+  ## warning per call)
+  reml_call <- function() new_group_mean_lmm(rs, fits$rs_un$nd, level = vec_level,
+                                             sides = vec_sides,
+                                             control = lmm_interval_control(
+                                               slope_ngm_method = "reml"))
+  expect_identical(count(reml_call(), "reintervals_validation_warning"), 1L)
+  expect_identical(count(reml_call(), "reintervals_validation_message"), 1L)
+  ## the GPQ arm with M below 20000 at 0.90 and 0.95: one validation warning
+  ## for M, one for the class-b arm at 0.95 and one message for the arm away
+  ## from 0.95 (option slope_ngm_method, step 13c decided the default arms
+  ## only), each once per call; no level message (both levels are tested)
+  count_opt <- function(expr, option, class = "reintervals_validation_warning") {
+    old <- .validation_state$seen
+    .reset_validation_notices()
+    on.exit(.validation_state$seen <- old, add = TRUE)
     n <- 0L
     withCallingHandlers(expr, warning = function(w) {
-      if (inherits(w, "reintervals_warning_unvalidated") && identical(w$option, option))
-        n <<- n + 1L
+      if (inherits(w, class) && identical(w$option, option)) n <<- n + 1L
       invokeRestart("muffleWarning")
+    }, message = function(m) {
+      if (inherits(m, class) && identical(m$option, option)) n <<- n + 1L
+      invokeRestart("muffleMessage")
     })
     n
   }
@@ -373,18 +392,20 @@ test_that("warnings are signalled once per call, not once per combination", {
                                             sides = vec_sides,
                                             control = lmm_interval_control(
                                               M = 2000L, slope_ngm_method = "gpq"))
-  expect_identical(count(gpq_call(), "reintervals_warning_unvalidated"), 2L)
+  expect_identical(count(gpq_call(), "reintervals_validation_warning"), 2L)
   expect_identical(count_opt(gpq_call(), "M"), 1L)
   expect_identical(count_opt(gpq_call(), "slope_ngm_method"), 1L)
-  expect_identical(count_opt(gpq_call(), "level"), 0L)
+  expect_identical(count_opt(gpq_call(), "slope_ngm_method", "reintervals_validation_message"), 1L)
+  expect_identical(count_opt(gpq_call(), "level", "reintervals_validation_message"), 0L)
+  ## an untested level: one level message per untested level (0.975, 0.85)
   expect_identical(count_opt(ci_lmm(rs, far, level = c(0.975, 0.95, 0.85), sides = vec_sides),
-                             "level"), 1L)
+                             "level", "reintervals_validation_message"), 2L)
   ## limitation (fixed slope with single-observation lots, the 0.2.0 CI arm;
   ## old: the default, which no longer warns there): once per call
   fs1 <- fits$fs_single
   expect_identical(count(ci_lmm(fs1$fit, fs1$nd, level = vec_level, sides = vec_sides,
                                 control = lmm_interval_control(ci_df = "satterthwaite")),
-                         "reintervals_warning_limitation"), 1L)
+                         "reintervals_validation_warning"), 1L)
   ## singular fit: the EMS TI singular warning and the default df fallback,
   ## once per call (they are raised inside the looped scalar engine)
   dsg <- sqrt(0.001253)

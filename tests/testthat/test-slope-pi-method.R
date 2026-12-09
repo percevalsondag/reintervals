@@ -15,7 +15,7 @@ ctl <- function(m) lmm_interval_control(slope_pi_method = m)
 ## the arms and add the singular-fit warning of "reml")
 quiet_pi <- function(expr) {
   withCallingHandlers(expr,
-    reintervals_warning_unvalidated   = function(w) invokeRestart("muffleWarning"),
+    reintervals_validation_warning    = function(w) invokeRestart("muffleWarning"),
     reintervals_warning_limitation    = function(w) invokeRestart("muffleWarning"),
     reintervals_warning_df_fallback   = function(w) invokeRestart("muffleWarning"),
     reintervals_warning_extrapolation = function(w) invokeRestart("muffleWarning"))
@@ -132,6 +132,9 @@ test_that("singular fit: 'hybrid' equals 'fv-anova', tagged 'fv-anova', finite, 
     expect_identical(dg(b)$slope_pi_route_reason, rep(NA_character_, 4))
     attr(b, "diagnostics")$slope_pi_route_reason <- NULL
     attr(a, "diagnostics") <- dg(a); a$construction <- NULL; b$construction <- NULL
+    ## both class b; the notes name the option used
+    expect_identical(a$validation_class, b$validation_class, info = sd)
+    attr(a, "validation_notes") <- NULL; attr(b, "validation_notes") <- NULL
     expect_identical(a, b, info = sd)
     ## method names the engine that computed the row (rc1/rc2: "reml"); the
     ## construction is in `construction`
@@ -159,7 +162,8 @@ test_that("non-singular fit: 'hybrid' equals 'reml' (also without a covariance: 
   expect_false(lme4::isSingular(fm))
   strip <- function(x) {
     attr(x, "diagnostics")$slope_pi_arm <- NULL
-    attr(x, "diagnostics")$slope_pi_route_reason <- NULL; x
+    attr(x, "diagnostics")$slope_pi_route_reason <- NULL
+    attr(x, "validation_notes") <- NULL; x           # both class b; the notes name the option
   }
   re <- quiet_pi(pi_lmm(fm, ss_nd))
   hy <- quiet_pi(pi_lmm(fm, ss_nd, control = ctl("hybrid")))
@@ -177,7 +181,7 @@ test_that("non-singular fit: 'hybrid' equals 'reml' (also without a covariance: 
   expect_identical(strip(hy2), strip(re2))
   expect_identical(dg(hy2)$df_rule, rep("containment", 3))
   expect_warning(withCallingHandlers(pi_lmm(fm, ss_nd, control = ctl("hybrid")),
-                   reintervals_warning_limitation = function(w) invokeRestart("muffleWarning")),
+                   reintervals_validation_warning = function(w) invokeRestart("muffleWarning")),
                  class = "reintervals_warning_df_fallback")
 })
 
@@ -225,13 +229,19 @@ test_that("'fv-anova' recomputes from its formula (sides, levels, balanced and u
   expect_identical(v$construction, rep("fv-anova", 12))
 })
 
-test_that("non-default slope_pi_method warns as validated with limitations; no-op elsewhere", {
+test_that("non-default slope_pi_method is class b, with one warning per session; no-op elsewhere", {
   skip_if_not_installed("lme4")
   fm <- ss_fit()
-  ## 1.0.0: class b, a limitation warning (old: reintervals_warning_unvalidated)
-  for (m in c("fv-anova", "hybrid"))
-    expect_warning(pi_lmm(fm, ss_nd, control = ctl(m)), m, fixed = TRUE,
-                   class = "reintervals_warning_limitation")
+  ## 1.0.0: class b in validation_class and one validation warning per session
+  ## (old: reintervals_warning_unvalidated on every call)
+  local_validation_notices()
+  for (m in c("fv-anova", "hybrid")) {
+    expect_warning(x <- pi_lmm(fm, ss_nd, control = ctl(m)), m, fixed = TRUE,
+                   class = "reintervals_validation_warning")
+    expect_identical(x$validation_class, rep("b", 3))
+    expect_no_warning(y <- pi_lmm(fm, ss_nd, control = ctl(m)))
+    expect_identical(y$validation_class, rep("b", 3))
+  }
   ## other random-slope verbs: not applied, recorded "not_applicable"
   a <- quiet_pi(ci_lmm(fm, ss_nd, control = ctl("fv-anova")))
   expect_identical(a, quiet_pi(ci_lmm(fm, ss_nd)))

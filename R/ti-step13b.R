@@ -55,9 +55,9 @@
 
 ## Add ti_R, ti_df_T, rerouted and reroute_reason to the native rows `out` of
 ## an MLS tolerance-interval call (ems-mls or anova-mls, one block of n_eval
-## rows per (sides, P, level) combination, evaluation point fastest); signal
-## the extrapolation warning (two-sided rows beyond the observed range of a
-## covariate); with reroute = TRUE, replace the
+## rows per (sides, P, level) combination, evaluation point fastest); note
+## the extrapolation limitation (two-sided rows beyond the observed range of a
+## covariate, class b); with reroute = TRUE, replace the
 ## qualifying two-sided rows by the random-intercept GPQ interval with
 ## gpq_two_sided = "content" (same seed / M contract as an explicit
 ## method = "gpq" call).
@@ -75,22 +75,23 @@
   dfT <- rep(if (is.null(pr)) NA_real_ else pr$df_T, n)
   R[!two] <- NA_real_; dfT[!two] <- NA_real_
 
-  ## extrapolation warning (step 13b): two-sided rows evaluated beyond the
-  ## observed range of a numeric covariate
+  ## extrapolation note (step 13b): two-sided rows evaluated beyond the
+  ## observed range of a numeric covariate are class b
   ext <- if (any(two)) .ri_extrapolated_points(model, newdata) else NULL
-  if (length(ext)) .warn_ti_mls_extrapolation(model, newdata, ext)
+  if (length(ext)) .note_ti_mls_extrapolation(model, newdata, ext, rows = two & ev %in% ext)
 
   rerouted <- ifelse(two, FALSE, NA)
   reason <- ifelse(two, NA_character_, "not_applicable")
   if (isTRUE(.ctl_value(control, "reroute")) && any(two)) {
     rR <- .ctl_value(control, "ti_reroute_R"); rD <- .ctl_value(control, "ti_reroute_dfT")
-    .warn("reroute = TRUE is not validated (step 13b, rule 5.4: ", .rule54_text(), "): ",
-          "two-sided ems-mls / anova-mls tolerance-interval rows with R > ", rR,
-          " and df_T_hat >= ", rD, " are computed with method = \"gpq\" and ",
-          "gpq_two_sided = \"content\" on fits eligible for the random-intercept GPQ. ",
-          "The default is reroute = FALSE.",
-          class = "reintervals_warning_unvalidated",
-          data = list(option = "reroute", value = TRUE))
+    .vnote(paste0("reroute = TRUE is not validated (step 13b, rule 5.4: ", .rule54_text(), "): ",
+                  "two-sided ems-mls / anova-mls tolerance-interval rows with R > ", rR,
+                  " and df_T_hat >= ", rD, " are computed with method = \"gpq\" and ",
+                  "gpq_two_sided = \"content\" on fits eligible for the random-intercept GPQ. ",
+                  "The default is reroute = FALSE."),
+           class = "c", rows = function(o) o$sides == "two.sided",
+           signal = "warning", key = c("reroute", "TRUE"),
+           data = list(option = "reroute", value = TRUE))
     cand <- two & (R > rR & dfT >= rD) %in% TRUE
     if (any(cand)) {
       if (!is.null(.gpq_ri_ineligible(model))) {
@@ -112,22 +113,21 @@
 ## (gpq_two_sided = "content"): one GPQ call over the evaluation points, P and
 ## levels of those rows (common random numbers, so each row equals the explicit
 ## method = "gpq" call at that point, P and level with the same seed and M).
-## The GPQ route's limitation warnings (and any warning about its `method` or
-## `gpq_two_sided` option) are muffled: the reroute warning covers them. Its M
-## warning is not muffled: with reroute = TRUE and M below 20000 the call gives
-## both the reroute warning and the M warning.
+## The GPQ route's validation notes (its limitation flags, its `method` and
+## `gpq_two_sided` option) and its zero-residual limitation warning are
+## dropped: the reroute note (class c) covers them. Its M note is kept, on the
+## rerouted rows: with reroute = TRUE and M below 20000 the call reports both.
 .ti_reroute_rows <- function(out, model, idx, ev, P_row, control, target, meth, fx) {
   pts <- sort(unique(ev[idx]))
   P_u <- unique(P_row[idx]); conf_u <- unique(out$conf[idx])
-  g <- withCallingHandlers(
+  drop <- .vn_open()
+  g <- tryCatch(withCallingHandlers(
     .ti_ri_gpq_path(model, newdata = fx$newdata[pts, , drop = FALSE], content = P_u,
                     conf = conf_u, target = target, sides = "two.sided",
                     seed = control$seed, M = control$M, two_sided = "content"),
-    reintervals_warning = function(w) {
-      if (inherits(w, "reintervals_warning_limitation") ||
-            isTRUE(w$option %in% c("method", "gpq_two_sided")))
-        invokeRestart("muffleWarning")
-    })
+    reintervals_warning_limitation = function(w) invokeRestart("muffleWarning")),
+    finally = .vn_close(drop))
+  .note_M(control$M, rows = seq_len(nrow(out)) %in% idx)
   key <- function(p, P, conf) paste(p, sprintf("%.17g", P), sprintf("%.17g", conf))
   gk <- key(rep_len(seq_along(pts), nrow(g)), g$content, g$conf)
   m <- match(key(match(ev[idx], pts), P_row[idx], out$conf[idx]), gk)

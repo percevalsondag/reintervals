@@ -117,12 +117,14 @@ test_that("liao2005-sulfur: two-sided (0.99, 0.95) GPQ TI for N(mu, sigma_alpha^
   d <- sulfur_data(); p <- sulfur_printed()
   fm <- lli_q(lme4::lmer(sulfur ~ 1 + (1 | bottle), data = d))
   M <- 200000L; seed <- 1L
+  local_validation_notices()
   rw <- with_warn(ti_lmm(fm, P = 0.99, level = 0.95, over = "group_mean", method = "gpq",
                          control = lmm_interval_control(seed = seed, M = M)))
   ## 1.0.0: the group-mean target of the random-intercept GPQ is validated with
   ## limitations (old: the unvalidated warning of method = "gpq"); rc2: M above
   ## 20000 does not warn (rc1: unvalidated + limitation -> rc2: limitation only)
-  expect_identical(rw$warnings, "reintervals_warning_limitation")
+  expect_identical(rw$warnings, "reintervals_validation_warning")
+  expect_identical(rw$value$validation_class, "b")
   r <- rw$value
   dg <- attr(r, "diagnostics")
   expect_identical(r$method, "gpq")
@@ -244,7 +246,8 @@ test_that("liao2005-ex3-nist: package GPQ lower limits next to the printed GPQ a
                          control = lmm_interval_control(seed = 2005L, M = 20000L)))
   ## 1.0.0: one-sided observation-target RI GPQ limits pass in step 13b: no
   ## unvalidated or limitation warning (old: the unvalidated warning of method = "gpq")
-  expect_false(any(c("reintervals_warning_unvalidated", "reintervals_warning_limitation") %in% rw$warnings))
+  expect_false("reintervals_validation_warning" %in% rw$warnings)
+  expect_identical(rw$value$validation_class, rep("a", 7))
   r <- rw$value
   expect_identical(r$method, rep("gpq", 7))
   dg <- attr(r, "diagnostics")

@@ -214,8 +214,9 @@ test_that("MBL (single-observation fixed slope) at Month 12: anova-mls, no anti-
   expect_equal(c(x$lower, x$upper), c(r$est - r$hw, r$est + r$hw), tolerance = 1e-10)
   ## 1.0.0: the default CI passes on single-observation designs and no longer
   ## warns (old: "anti-conservative"); the 0.2.0 Satterthwaite arm names the region
+  local_validation_notices()
   expect_warning(ci_lmm(fm, newdata = data.frame(Month = 12)), NA)
   expect_warning(ci_lmm(fm, newdata = data.frame(Month = 12),
                         control = lmm_interval_control(ci_df = "satterthwaite")),
-                 "single-obs", class = "reintervals_warning_limitation")
+                 "single-obs", class = "reintervals_validation_warning")
 })

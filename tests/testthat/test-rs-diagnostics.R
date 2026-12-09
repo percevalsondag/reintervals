@@ -15,7 +15,7 @@ dg <- function(x) attr(x, "diagnostics")
 ## muffle the warnings these calls signal by design; any other surfaces
 quiet_rs <- function(expr) {
   withCallingHandlers(expr,
-    reintervals_warning_unvalidated   = function(w) invokeRestart("muffleWarning"),
+    reintervals_validation_warning    = function(w) invokeRestart("muffleWarning"),
     reintervals_warning_df_fallback   = function(w) invokeRestart("muffleWarning"),
     reintervals_warning_limitation    = function(w) invokeRestart("muffleWarning"),
     reintervals_warning_extrapolation = function(w) invokeRestart("muffleWarning"))

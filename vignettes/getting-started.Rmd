@@ -188,8 +188,9 @@ is an error unless it is in the allowed set for that model's design and
 interval. For CI, PI, and new-group-mean the only allowed engine is the one in
 the table. For the tolerance interval, an intercept-only one-way model and a
 fixed-slope model accept both MLS engines, `"anova-mls"` and `"ems-mls"`;
-forcing the one that `"auto"` does not use warns (two-sided: validated with
-limitations; one-sided: not validated) and is mainly useful for comparison. A
+forcing the one that `"auto"` does not use gives class b two-sided (validated
+with limitations) and class c one-sided (not validated), with one validation
+warning per session, and is mainly useful for comparison. A
 random-intercept model with a single random factor also accepts `"gpq"`
 (validated with limitations; `vignette("choosing-an-interval")`). Nested and
 crossed models accept only `"ems-mls"`, and random-slope models only `"gpq"`.
@@ -200,27 +201,39 @@ refuses a fixed slope combined with nested or crossed grouping factors.
 Random-slope models accept a single continuous covariate (the stability
 design).
 
-### Warnings
+### Validation classes
 
-Every limitation warning names a documented region. A non-default option that the
-validation studies found to under-cover somewhere signals
-`reintervals_warning_limitation` with the failing region and its worst
-measured coverage; the 0.2.0 Satterthwaite confidence interval on the
-single-observation MBL design is an example.
-
-```{r c1-warning}
-ci_lmm(fm_mbl, newdata = data.frame(Month = 12),
-       control = lmm_interval_control(ci_df = "satterthwaite"))
-```
-
-The default confidence interval passes on this design and does not warn:
+Every result reports the validation class of each row in its
+`validation_class` column: `"a"` (validated), `"b"` (validated with
+limitations) or `"c"` (not validated). The default confidence interval passes
+on the single-observation MBL design and is class a:
 
 ```{r c1-default}
 ci_lmm(fm_mbl, newdata = data.frame(Month = 12))
 ```
 
-The class of every option value and the regions behind each warning are in
-`vignette("validation-summary")`.
+A non-default option that the validation studies found to under-cover
+somewhere is class b in its failing region, and
+`attr(x, "validation_notes")` names the region and its worst measured
+coverage; the 0.2.0 Satterthwaite confidence interval on this design is an
+example. Because you chose it, the first such call of the session also signals
+a warning of class `reintervals_validation_warning`; the printed result ends
+with a footer line.
+
+```{r c1-warning}
+x <- ci_lmm(fm_mbl, newdata = data.frame(Month = 12),
+            control = lmm_interval_control(ci_df = "satterthwaite"))
+x
+x$validation_class
+```
+
+The defaults are never signaled, whatever their class. A confidence level
+outside the tested set gives class c and one message per session
+(`options(reintervals.validation_messages = FALSE)` silences the messages and
+nothing else), and a design outside the simulated set gives class c and a
+warning on every call. The class of every option value and the regions behind
+each note are in `vignette("validation-summary")`; the section "Validation
+classes" of `?lmm_interval_control` has the full table.
 
 ## 5. Limitations
 
@@ -242,7 +255,7 @@ The class of every option value and the regions behind each warning are in
   design tags.
 * `?ci_lmm`: the full `lmm_interval` output contract, shared by all verbs.
 * `vignette("validation-summary")`: the validation evidence behind the
-  defaults and warnings.
+  defaults and validation classes.
 * `NEWS.md`: the change log.
 
 ```{r teardown, include = FALSE}

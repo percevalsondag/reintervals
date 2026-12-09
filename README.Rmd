@@ -70,7 +70,7 @@ Or the 1.0.0 preview from GitHub:
 remotes::install_github("percevalsondag/reintervals@v1.0.0-preview1")
 ```
 
-This is a pre-release for exploratory use; its warnings report the validation class of each option, as described in `vignette("validation-summary")`.
+This is a pre-release for exploratory use; every result reports the validation class of each row in its `validation_class` column, as described in `vignette("validation-summary")`.
 
 ## Quick start
 
@@ -105,9 +105,12 @@ rules and the constructions; the defaults follow the validation studies
 (random-intercept CI: Kenward-Roger standard error with the
 df capped at the containment df; PI: the Francq et al. df capped likewise;
 random-slope CI: `K - 1`; random-slope new-group mean: `"fv-anova"`). Every
-other value is classed as validated, validated with limitations (a
-`reintervals_warning_limitation` naming the failing region) or not validated;
-see `vignette("validation-summary")`.
+other value is classed as validated (a), validated with limitations (b, with a
+validation note naming the failing region) or not validated (c). Each result
+carries the class of every row in its `validation_class` column and the notes
+in `attr(x, "validation_notes")`; the defaults are never signaled, and a
+non-default value of class b or c that you choose gives one warning per
+session; see `vignette("validation-summary")`.
 
 ## Engine and scope map
 

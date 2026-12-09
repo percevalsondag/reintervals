@@ -9,18 +9,24 @@
 # variance components or the raw data, not from the arm's code path.
 
 lmer_q <- function(f, d, ...) suppressWarnings(suppressMessages(lme4::lmer(f, data = d, ...)))
-## value and every warning (class, message, condition), each muffled
+## value, validation notes and classes, and every warning (class, message,
+## condition), each muffled; run with the validation-notice memory reset
+## (restored afterwards)
 run_w <- function(expr) {
-  .reset_once_warnings()
+  old <- .validation_state$seen
+  .reset_validation_notices()
+  on.exit(.validation_state$seen <- old, add = TRUE)
   w <- list()
   v <- withCallingHandlers(expr, warning = function(cnd) {
     w[[length(w) + 1L]] <<- cnd; invokeRestart("muffleWarning")
   })
-  list(value = v, warnings = w, classes = vapply(w, function(x) class(x)[1], ""))
+  list(value = v, warnings = w, classes = vapply(w, function(x) class(x)[1], ""),
+       notes = attr(v, "validation_notes"), vclass = v$validation_class)
 }
-is_ti_warn <- function(w) inherits(w, "reintervals_warning_limitation") &&
-  identical(w$limitation, "ti_mls_extrapolation")
-n_ti_warn <- function(r) sum(vapply(r$warnings, is_ti_warn, logical(1)))
+## the extrapolation note of the MLS tolerance interval (class b, silent)
+is_ti_note <- function(x) grepl("beyond the observed range of the covariate: validated with limitations",
+                                x, fixed = TRUE)
+n_ti_note <- function(r) sum(is_ti_note(r$notes))
 dg <- function(x) attr(x, "diagnostics")
 qside <- function(s, level = 0.95) ifelse(s == "two.sided", 1 - (1 - level) / 2, level)
 ## half-width of an interval on its finite side(s)
@@ -338,41 +344,47 @@ test_that("ti_R = 1 / n_E and ti_df_T on the anova-mls routes (Hoffman-Kringle, 
   expect_equal(dg(y)$ti_R, rep(ref$Vhat_Yhat / ref$Vhat_Y, 2), tolerance = 1e-10)
 })
 
-## ---- TI: extrapolation warning ---------------------------------------------
+## ---- TI: extrapolation note ------------------------------------------------
 ## 1.0.0 (old -> new): the provisional predicate warning (ti_R > ti_warn_R and
 ## ti_df_T >= ti_warn_dfT; 13b rule 5.5 validated no threshold) is replaced by
-## a warning on two-sided rows evaluated beyond the observed covariate range.
-test_that("the TI extrapolation warning: once per call, two-sided rows beyond the observed range", {
+## class b on two-sided rows evaluated beyond the observed covariate range
+## (a default: reported in validation_class and its note, no warning).
+test_that("the TI extrapolation note: once per call, two-sided rows beyond the observed range are class b", {
   d <- fs_data(); fm <- lmer_q(y ~ time + (1 | lot), d)
   nd <- data.frame(time = c(0, 12, 30))
   r <- run_w(ti_lmm(fm, nd, P = c(0.9, 0.99), sides = SIDES))
-  expect_identical(n_ti_warn(r), 1L)
-  w <- Filter(is_ti_warn, r$warnings)[[1]]
-  expect_match(conditionMessage(w), "time = 30", fixed = TRUE)
-  expect_match(conditionMessage(w), "gpq_two_sided = \"content\"", fixed = TRUE)
-  expect_match(conditionMessage(w), "reroute = TRUE) is available but not validated", fixed = TRUE)
-  expect_identical(w$points, 3L)
+  expect_identical(n_ti_note(r), 1L)
+  expect_length(Filter(function(w) inherits(w, "reintervals_validation_warning"), r$warnings), 0L)
+  msg <- r$notes[is_ti_note(r$notes)]
+  expect_match(msg, "time = 30", fixed = TRUE)
+  expect_match(msg, "gpq_two_sided = \"content\"", fixed = TRUE)
+  expect_match(msg, "reroute = TRUE) is available but not validated", fixed = TRUE)
+  ## the rows: two-sided at the third evaluation point
+  x <- r$value
+  expect_identical(r$vclass, ifelse(x$sides == "two.sided" & x$time == 30, "b", "a"))
   ## the numbers quoted come from the evidence table (13b auto arm, failing G4 cells)
   g4 <- .validation_evidence$numbers$ti_auto_g4
   for (i in seq_len(nrow(g4)))
-    expect_match(conditionMessage(w), .fmt_rng(g4$lo[i], g4$hi[i]), fixed = TRUE)
+    expect_match(msg, .fmt_rng(g4$lo[i], g4$hi[i]), fixed = TRUE)
   expect_null(dg(r$value)$ti_warn_fired)
-  ## inside the observed range: no warning; one-sided only: no warning
-  expect_identical(n_ti_warn(run_w(ti_lmm(fm, nd[1:2, , drop = FALSE], sides = SIDES))), 0L)
-  expect_identical(n_ti_warn(run_w(ti_lmm(fm, nd, sides = "upper"))), 0L)
-  ## forced anova-mls on this clean balanced design warns as well (and its own
-  ## forced-engine limitation)
+  ## inside the observed range: no note; one-sided only: no note
+  r1 <- run_w(ti_lmm(fm, nd[1:2, , drop = FALSE], sides = SIDES))
+  expect_identical(n_ti_note(r1), 0L)
+  expect_true(all(r1$vclass == "a"))
+  expect_identical(n_ti_note(run_w(ti_lmm(fm, nd, sides = "upper"))), 0L)
+  ## forced anova-mls on this clean balanced design has the note as well (and
+  ## its own forced-engine limitation, with its warning)
   rf <- run_w(ti_lmm(fm, nd, method = "anova-mls"))
-  expect_identical(n_ti_warn(rf), 1L)
+  expect_identical(n_ti_note(rf), 1L)
   lim <- vapply(rf$warnings, function(w) if (is.null(w$limitation)) "" else w$limitation, "")
   expect_true("ti_forced:anova-mls" %in% lim)
 })
 
-test_that("the GPQ routes carry NA / not_applicable step-13b TI fields and never warn", {
+test_that("the GPQ routes carry NA / not_applicable step-13b TI fields and no extrapolation or reroute notice", {
   fm <- lmer_q(Reaction ~ Days + (1 | Subject), lme4::sleepstudy)
   ctl <- lmm_interval_control(seed = 1, M = 2000, reroute = TRUE)
   r <- run_w(ti_lmm(fm, data.frame(Days = 30), method = "gpq", control = ctl))
-  expect_identical(n_ti_warn(r), 0L)
+  expect_identical(n_ti_note(r), 0L)
   fs <- lmer_q(Reaction ~ Days + (Days | Subject), lme4::sleepstudy)
   r2 <- run_w(ti_lmm(fs, data.frame(Days = 5), control = ctl))
   for (x in list(r$value, r2$value)) {
@@ -398,11 +410,14 @@ test_that("reroute = TRUE: qualifying two-sided rows equal the explicit method =
                               ti_reroute_dfT = dfT)
   r <- run_w(ti_lmm(fm, nd, P = P, level = lv, sides = SIDES, control = ctl))
   x <- r$value
-  ## one reroute warning, the GPQ route's own unvalidated warnings muffled
+  ## one reroute warning, the GPQ route's own notes dropped
   opts <- unlist(lapply(r$warnings, function(w)
-    if (inherits(w, "reintervals_warning_unvalidated")) w$option))
+    if (inherits(w, "reintervals_validation_warning")) w$option))
   ## 1.0.0: also the not-validated M = 2000 (old: "reroute" only)
   expect_identical(opts, c("reroute", "M"))
+  ## the two-sided rows are class c (reroute = TRUE); the one-sided rows are not rerouted
+  expect_identical(r$vclass[two], rep("c", sum(two)))
+  expect_false(any(grepl("random-intercept GPQ tolerance interval", r$notes, fixed = TRUE)))
   cand <- two & R > r_cut
   expect_identical(which(cand), which(two & rep_len(1:3, nrow(x)) == 3))
   expect_identical(x$method, ifelse(cand, "gpq", "ems-mls"))
@@ -454,8 +469,9 @@ test_that("reroute = TRUE does not fire on an ineligible (nested) fit or below t
   expect_identical(dg(r$value)$reroute_reason, "not GPQ-eligible")
   ## 1.0.0: no covariate to extrapolate, no extrapolation warning (old: the
   ## predicate warning at ti_warn_R = ti_warn_dfT = 0, 1 -> 0)
-  expect_identical(n_ti_warn(r), 0L)
-  expect_true("reintervals_warning_unvalidated" %in% r$classes)
+  expect_identical(n_ti_note(r), 0L)
+  expect_true("reintervals_validation_warning" %in% r$classes)
+  expect_identical(r$vclass, "c")
   ## eligible fit, below the reroute thresholds: nothing rerouted, warning kept
   fm <- lmer_q(Reaction ~ Days + (1 | Subject), lme4::sleepstudy)
   nd <- data.frame(Days = c(0, 9))
@@ -466,7 +482,7 @@ test_that("reroute = TRUE does not fire on an ineligible (nested) fit or below t
   expect_identical(dg(r2$value)$rerouted, c(FALSE, FALSE))
   expect_identical(dg(r2$value)$reroute_reason, c(NA_character_, NA_character_))
   ## Days 0 and 9 lie in the observed range: no extrapolation warning (old 1 -> 0)
-  expect_identical(n_ti_warn(r2), 0L)
+  expect_identical(n_ti_note(r2), 0L)
   ## the default thresholds: R on sleepstudy at Days 0..9 is small
   r3 <- run_w(ti_lmm(fm, nd, control = lmm_interval_control(reroute = TRUE)))
   expect_identical(dg(r3$value)$rerouted, c(FALSE, FALSE))

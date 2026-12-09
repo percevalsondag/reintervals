@@ -29,15 +29,26 @@
 #   |  +- reintervals_warning_hybrid_fallback  slope_pi_method = "hybrid": the fv-anova
 #   |                                   PI is infeasible on a singular fit; "reml" used
 #   +- reintervals_warning_singular     singular (boundary) fit
-#   +- reintervals_warning_limitation   a documented known limitation applies; the
-#   |                                   interval is still returned unchanged
+#   +- reintervals_warning_limitation   the data make the GPQ residual-variance pivot
+#   |                                   degenerate (zero pooled within-lot residual
+#   |                                   sum of squares); the interval is returned
 #   +- reintervals_warning_deprecated   reserved: deprecated method names
 #   +- reintervals_warning_mc           reserved: Monte-Carlo error above threshold
-#   +- reintervals_warning_unvalidated  a class-c (not validated) option value was applied
-#   |                                   (lmm_interval_control), or the design is outside
-#   |                                   the simulated set (no validation-study cell)
 #   +- reintervals_warning_extrapolation  a slope-model t0 lies outside the observed
 #                                       time range (the interval extrapolates the model)
+#
+# The validation classes are reported in the result (the validation_class
+# column, attr(x, "validation_notes"); validation-notices.R). The conditions
+# they still signal are outside the hierarchy above:
+#
+#   reintervals_validation_warning      a non-default arm of class b or c chosen by
+#                                       the user (once per session per option and
+#                                       value)
+#   +- reintervals_design_warning       a design outside the validated allowlist
+#                                       (class c; every call)
+#   reintervals_validation_message      a confidence level outside the tested set,
+#                                       or a non-default arm away from 0.95 (once
+#                                       per session per verb, option and level)
 # =============================================================================
 
 .reintervals_condition_parents <- c(
@@ -61,7 +72,6 @@
   reintervals_warning_limitation = "reintervals_warning",
   reintervals_warning_deprecated = "reintervals_warning",
   reintervals_warning_mc         = "reintervals_warning",
-  reintervals_warning_unvalidated = "reintervals_warning",
   reintervals_warning_extrapolation = "reintervals_warning",
   reintervals_warning_df_fallback = "reintervals_warning_fallback",
   reintervals_warning_hybrid_fallback = "reintervals_warning_fallback"
@@ -117,6 +127,26 @@
                  c(list(.makeMessage(...), class = .condition_chain(class),
                         call = NULL), data))
   warning(cnd)
+}
+
+## Signal a validation warning: class c("reintervals_validation_warning",
+## "warning", "condition"), or for a design outside the validated allowlist
+## c("reintervals_design_warning", "reintervals_validation_warning", "warning",
+## "condition"). No call is recorded.
+.signal_validation_warning <- function(msg, design = FALSE, data = list()) {
+  cl <- c(if (design) "reintervals_design_warning", "reintervals_validation_warning")
+  warning(do.call(warningCondition, c(list(msg, class = cl, call = NULL), data)))
+}
+
+## Signal a validation message: class c("reintervals_validation_message",
+## "message", "condition"). Base R has errorCondition() and
+## warningCondition() but no message counterpart, so the condition is built
+## as they build theirs (a list of message, call and the data fields). The
+## message ends in a newline, as message() adds one to its text.
+.signal_validation_message <- function(msg, data = list()) {
+  cnd <- structure(c(list(message = paste0(msg, "\n"), call = NULL), data),
+                   class = c("reintervals_validation_message", "message", "condition"))
+  message(cnd)
 }
 
 ## ---- slope-model newdata guard and extrapolation warning ----------------------

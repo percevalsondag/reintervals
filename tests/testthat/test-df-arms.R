@@ -26,14 +26,16 @@ df_arm_fits <- function() {
     rs_ind = list(fit = fit(Reaction ~ Days + (1 | Subject) + (0 + Days | Subject), ss), nd = data.frame(Days = c(0, 5, 9))))
 }
 
-## muffle only the documented limitation warnings (few-groups PI, once per session)
+## muffle only the documented limitation warnings (a user-chosen arm's
+## validation warning, once per session)
 quiet <- function(expr) withCallingHandlers(expr,
+  reintervals_validation_warning = function(w) invokeRestart("muffleWarning"),
   reintervals_warning_limitation = function(w) invokeRestart("muffleWarning"),
   reintervals_warning_extrapolation = function(w) invokeRestart("muffleWarning"),
   reintervals_warning_df_fallback   = function(w) invokeRestart("muffleWarning"))
-## muffle the B1 unvalidated-arm warning (tested separately in (d))
+## muffle the B1 arm warning (tested separately in (d))
 quiet_arm <- function(expr) withCallingHandlers(expr,
-  reintervals_warning_unvalidated = function(w) invokeRestart("muffleWarning"),
+  reintervals_validation_warning = function(w) invokeRestart("muffleWarning"),
   reintervals_warning_limitation  = function(w) invokeRestart("muffleWarning"),
   reintervals_warning_extrapolation = function(w) invokeRestart("muffleWarning"),
   reintervals_warning_df_fallback   = function(w) invokeRestart("muffleWarning"))
@@ -213,61 +215,74 @@ test_that("B1 (c'): a failed Kenward-Roger df on a random slope aborts; it never
   expect_true(is.finite(attr(ok, "diagnostics")$df))
 })
 
-test_that("B1 (d): the warning of a non-default arm follows its validation class, once per call", {
-  ## 1.0.0: class a (validated) -> no warning, class b -> one limitation
-  ## warning, class c -> one unvalidated warning (was: one unvalidated warning
-  ## for every non-default arm except ci_df = "kenward-roger")
+test_that("B1 (d): a non-default arm is reported by its validation class, with one warning per session", {
+  ## 1.0.0: class a (validated) -> class a, no condition; class b -> class b
+  ## on the sides of its failing region; class c -> class c; a user-chosen
+  ## arm of class b or c signals one reintervals_validation_warning per
+  ## session per option and value (was: one warning per call)
   fx <- F_b1$oneway; fs <- F_b1$rs_un
-  count <- function(expr) {
-    n <- c(unvalidated = 0L, limitation = 0L)
-    withCallingHandlers(expr,
-      reintervals_warning_unvalidated = function(w) {
-        n[["unvalidated"]] <<- n[["unvalidated"]] + 1L; invokeRestart("muffleWarning") },
-      reintervals_warning_limitation  = function(w) {
-        n[["limitation"]] <<- n[["limitation"]] + 1L; invokeRestart("muffleWarning") })
-    n
+  run <- function(expr) {
+    ws <- list()
+    out <- withCallingHandlers(expr, reintervals_validation_warning = function(w) {
+      ws[[length(ws) + 1L]] <<- w; invokeRestart("muffleWarning") })
+    list(class = unique(out$validation_class), n = length(ws), w = ws,
+         notes = attr(out, "validation_notes"))
   }
-  none <- c(unvalidated = 0L, limitation = 0L)
-  lim <- c(unvalidated = 0L, limitation = 1L)
-  unv <- c(unvalidated = 1L, limitation = 0L)
-  ## ci_df = "containment": class b (was unvalidated)
-  expect_identical(count(ci_lmm(fx$fit, newdata = fx$nd,
-                   control = lmm_interval_control(ci_df = "containment"))), lim)
+  local_validation_notices()
+  ## ci_df = "containment": class b (was unvalidated); once per session
+  ctl <- lmm_interval_control(ci_df = "containment")
+  r <- run(ci_lmm(fx$fit, newdata = fx$nd, control = ctl))
+  expect_identical(r$class, "b"); expect_identical(r$n, 1L)
+  expect_identical(class(r$w[[1]]), c("reintervals_validation_warning", "warning", "condition"))
+  expect_identical(r$w[[1]]$option, "ci_df"); expect_identical(r$w[[1]]$value, "containment")
+  expect_identical(r$w[[1]]$limitation, "ci_df:containment")
+  expect_identical(r$notes, conditionMessage(r$w[[1]]))
+  r2 <- run(ci_lmm(fx$fit, newdata = fx$nd, control = ctl))
+  expect_identical(r2$class, "b"); expect_identical(r2$n, 0L)
+  expect_identical(r2$notes, r$notes)
   ## pi_df = "containment": class a (was unvalidated)
-  expect_identical(count(pi_lmm(fx$fit, newdata = fx$nd,
-                   control = lmm_interval_control(pi_df = "containment"))), none)
+  r <- run(pi_lmm(fx$fit, newdata = fx$nd, control = lmm_interval_control(pi_df = "containment")))
+  expect_identical(r$class, "a"); expect_identical(r$n, 0L); expect_length(r$notes, 0L)
   ## slope_ci_df = "hessian-satterthwaite" (the 0.2.0 default): class a
-  expect_identical(count(ci_lmm(fs$fit, newdata = fs$nd,
-                   control = lmm_interval_control(slope_ci_df = "hessian-satterthwaite"))), none)
-  ## pi_df = "ratio-guard" outside [1.25, 1.5]: class c, every call
-  for (i in 1:2)
-    expect_identical(count(pi_lmm(fx$fit, newdata = fx$nd,
-                     control = lmm_interval_control(pi_df = "ratio-guard", pi_df_ratio = 2))), unv)
-  expect_warning(pi_lmm(fx$fit, newdata = fx$nd,
-                        control = lmm_interval_control(pi_df = "ratio-guard", pi_df_ratio = 2)),
-                 class = "reintervals_warning_unvalidated")
+  r <- run(ci_lmm(fs$fit, newdata = fs$nd,
+                  control = lmm_interval_control(slope_ci_df = "hessian-satterthwaite")))
+  expect_identical(r$class, "a"); expect_identical(r$n, 0L)
+  ## pi_df = "ratio-guard" outside [1.25, 1.5]: class c on every call, one
+  ## warning per session
+  rg <- lmm_interval_control(pi_df = "ratio-guard", pi_df_ratio = 2)
+  r <- run(pi_lmm(fx$fit, newdata = fx$nd, control = rg))
+  expect_identical(r$class, "c"); expect_identical(r$n, 1L)
+  expect_match(conditionMessage(r$w[[1]]), "is not validated: no passing validation result",
+               fixed = TRUE)
+  r <- run(pi_lmm(fx$fit, newdata = fx$nd, control = rg))
+  expect_identical(r$class, "c"); expect_identical(r$n, 0L)
+  .reset_validation_notices()
+  expect_warning(pi_lmm(fx$fit, newdata = fx$nd, control = rg),
+                 class = "reintervals_validation_warning")
+  expect_no_warning(pi_lmm(fx$fit, newdata = fx$nd, control = rg))
   ## ... and inside it: class a
-  expect_identical(count(pi_lmm(fx$fit, newdata = fx$nd,
-                   control = lmm_interval_control(pi_df = "ratio-guard", pi_df_ratio = 1.25))), none)
-  ## defaults never warn
-  expect_identical(count(ci_lmm(fx$fit, newdata = fx$nd)), none)
-  expect_identical(count(pi_lmm(fx$fit, newdata = fx$nd)), none)
-  expect_identical(count(ci_lmm(fs$fit, newdata = fs$nd)), none)
+  r <- run(pi_lmm(fx$fit, newdata = fx$nd,
+                  control = lmm_interval_control(pi_df = "ratio-guard", pi_df_ratio = 1.25)))
+  expect_identical(r$class, "a"); expect_identical(r$n, 0L)
+  ## defaults: class a, never a condition
+  for (x in list(ci_lmm(fx$fit, newdata = fx$nd), pi_lmm(fx$fit, newdata = fx$nd),
+                 ci_lmm(fs$fit, newdata = fs$nd)))
+    expect_identical(unique(x$validation_class), "a")
+  expect_no_warning(ci_lmm(fx$fit, newdata = fx$nd))
+  expect_no_warning(pi_lmm(fx$fit, newdata = fx$nd))
   ## ci_df = "kenward-roger" on a random intercept: class b (was: no warning)
-  expect_identical(count(ci_lmm(fx$fit, newdata = fx$nd,
-                   control = lmm_interval_control(ci_df = "kenward-roger"))), lim)
+  r <- run(ci_lmm(fx$fit, newdata = fx$nd, control = lmm_interval_control(ci_df = "kenward-roger")))
+  expect_identical(r$class, "b"); expect_identical(r$n, 1L)
   ## slope_ci_df = "kenward-roger": class a (was unvalidated)
-  expect_identical(count(ci_lmm(fs$fit, newdata = fs$nd,
-                   control = lmm_interval_control(slope_ci_df = "kenward-roger"))), none)
-  ## a class-b warning fires only for the sides where the study found a
-  ## stratum below nominal: ci_df = "kenward-roger" passes one-sided lower in
-  ## step 13b but not in step 13, so the lower side warns too
-  w <- tryCatch(ci_lmm(fx$fit, newdata = fx$nd, sides = "lower",
-                       control = lmm_interval_control(ci_df = "kenward-roger")),
-                reintervals_warning_limitation = function(w) w)
-  expect_s3_class(w, "reintervals_warning_limitation")
-  expect_identical(w$limitation, "ci_df:kenward-roger")
-  expect_match(conditionMessage(w), "Lower one-sided", fixed = TRUE)
+  r <- run(ci_lmm(fs$fit, newdata = fs$nd, control = lmm_interval_control(slope_ci_df = "kenward-roger")))
+  expect_identical(r$class, "a"); expect_identical(r$n, 0L)
+  ## class b applies only to the sides where the study found a stratum below
+  ## nominal: ci_df = "kenward-roger" passes one-sided lower in step 13b but
+  ## not in step 13, so the lower side is class b too
+  x <- ci_lmm(fx$fit, newdata = fx$nd, sides = "lower",
+              control = lmm_interval_control(ci_df = "kenward-roger"))
+  expect_identical(unique(x$validation_class), "b")
+  expect_match(attr(x, "validation_notes"), "Lower one-sided", fixed = TRUE)
 })
 
 test_that("B1 (e): an option where it does not apply is a no-op, recorded as not_applicable", {

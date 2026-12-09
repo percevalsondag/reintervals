@@ -6,14 +6,22 @@
 
 gri_q <- function(e) suppressWarnings(suppressMessages(e))
 
-## value of `expr` and the classes of its warnings (each muffled)
+## value of `expr`, the classes of its warnings (each muffled) and the
+## options its validation warnings name, with the validation-notice memory
+## reset (restored afterwards)
 gri_warn <- function(expr) {
-  w <- character(0)
+  old <- .validation_state$seen
+  .reset_validation_notices()
+  on.exit(.validation_state$seen <- old, add = TRUE)
+  w <- character(0); opt <- character(0)
   v <- withCallingHandlers(expr, warning = function(cnd) {
-    w <<- c(w, class(cnd)[1]); invokeRestart("muffleWarning")
+    w <<- c(w, class(cnd)[1])
+    if (inherits(cnd, "reintervals_validation_warning")) opt <<- c(opt, cnd$option %||% cnd$limitation)
+    invokeRestart("muffleWarning")
   })
-  list(value = v, warnings = unique(w))
+  list(value = v, warnings = unique(w), options = opt)
 }
+`%||%` <- function(a, b) if (is.null(a)) b else a
 
 ## random intercept + fixed slope, unbalanced, with single-observation lots
 gri_data <- function(seed = 3) {
@@ -36,14 +44,16 @@ test_that("gpq on an eligible random-intercept fit: all sides, both targets, GPQ
     rw <- gri_warn(ti_lmm(fm, nd, over = ov, sides = s, method = "gpq", control = gri_ctl))
     r <- rw$value
     ## 1.0.0 (old -> new): no unvalidated warning for method = "gpq" (validated
-    ## with limitations, step 13b); the M = 2000 unvalidated warning, the
-    ## extrapolation warning for t0 = 36, and the limitation warnings of the
-    ## group-mean target and of the two-sided "approx" observation target
-    ## (test-gpq-limitation.R)
-    expect_setequal(rw$warnings, c("reintervals_warning_unvalidated",
-                                   "reintervals_warning_extrapolation",
-                                   if (ov == "group_mean" || s == "two.sided")
-                                     "reintervals_warning_limitation"))
+    ## with limitations, step 13b); the M = 2000 validation warning (class c
+    ## on every row), the extrapolation warning for t0 = 36, and the
+    ## validation warning of the flagged rows of the group-mean target and of
+    ## the two-sided "approx" observation target (test-gpq-limitation.R)
+    expect_setequal(rw$warnings, c("reintervals_validation_warning",
+                                   "reintervals_warning_extrapolation"))
+    expect_setequal(rw$options, c("M", if (ov == "group_mean" || s == "two.sided")
+                                         if (ov == "group_mean") "gpq_ri_group_mean"
+                                         else "gpq_ri_observation"))
+    expect_identical(r$validation_class, rep("c", 3), info = info)
     expect_identical(r$method, rep("gpq", 3), info = info)
     expect_identical(r$design, rep("random_intercept_fixed_slope", 3), info = info)
     expect_identical(r$time, nd$time, info = info)

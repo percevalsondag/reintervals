@@ -22,18 +22,22 @@
 #' `vignette("validation-summary")`, which lists the tested region of every
 #' value and the coverage measured there). Every other value is in one of
 #' three classes:
-#' * **validated**: every unit where the value was tested passes. No warning.
-#' * **validated with limitations**: at least one unit fails. Where the value
-#'   is applied, one warning of class `reintervals_warning_limitation` per
-#'   call names the failing region (model class, side, confidence, number of
-#'   groups or lots, extrapolation) and the worst coverage measured there; it
-#'   fires only for the sides (and, for tolerance intervals, the confidence
-#'   group, below 0.95 or 0.95 and above) where the study found a stratum
-#'   below nominal. The condition carries `limitation = "<option>:<value>"`.
-#' * **not validated**: no passing selection-rule result, or never simulated:
-#'   `reroute = TRUE`, `pi_df = "ratio-guard"` with `pi_df_ratio` outside
-#'   \[1.25, 1.5\], `M` below 20000. Applying it signals a warning of class
-#'   `reintervals_warning_unvalidated` on every call (muffle it by class).
+#' * **validated** (class a): every unit where the value was tested passes.
+#' * **validated with limitations** (class b): at least one unit fails. Where
+#'   the value is applied, the rows of the sides (and, for tolerance
+#'   intervals, of the confidence group, below 0.95 or 0.95 and above) where
+#'   the study found a stratum below nominal are class b, and the validation
+#'   note names the failing region (model class, side, confidence, number of
+#'   groups or lots, extrapolation) and the worst coverage measured there.
+#'   Its warning, when the value is the user's choice, carries
+#'   `limitation = "<option>:<value>"`.
+#' * **not validated** (class c): no passing selection-rule result, or never
+#'   simulated: `reroute = TRUE`, `pi_df = "ratio-guard"` with `pi_df_ratio`
+#'   outside \[1.25, 1.5\], `M` below 20000. The rows where it applies are
+#'   class c.
+#'
+#' Section "Validation classes" below describes how the classes reach the
+#' user.
 #'
 #' The classes and tested regions below are read from the package's
 #' validation evidence (the internal table built from the study decision
@@ -60,6 +64,40 @@
 #' `"fv-anova"`, `"gpq"`); the `construction` column is the arm or rule actually used on the row, after
 #' defaults, caps, guards, fallbacks and reroute (see [ci_lmm()], Value).
 #'
+#' @section Validation classes:
+#' Every verb ([ci_lmm()], [pi_lmm()], [ti_lmm()], [new_group_mean_lmm()],
+#' [lmm_predict()]) and the raw engines [ti_gpq_raw()] and [ti_anova_raw()]
+#' report the validation class of each row in the `validation_class` column
+#' of the result, next to `construction`: `"a"` (validated), `"b"`
+#' (validated with limitations) or `"c"` (not validated). The class comes from
+#' the validation evidence, as follows; a row takes the worst class of every
+#' source that applies to it (c, then b, then a).
+#'
+#' | Source | Class | Signal |
+#' |:-------|:------|:-------|
+#' | A default at a tested level, validated there | `"a"` | none |
+#' | A default at a tested level, validated with limitations there (for example `slope_pi_method = "reml"`, `ngm_method = "package"` with few lots, a default TI route in its failing region) | `"b"` | none |
+#' | A level outside the tested set, or a non-default arm at a level other than 0.95 | `"c"` | one message per session for each verb, option and level |
+#' | A non-default value the user chose (in `control` or by `method`) that is validated with limitations or not validated | its class | one warning per session for each option and value |
+#' | A design outside the simulated set | `"c"` | one warning on every call |
+#' | A refused design or option | --- | an error |
+#'
+#' `attr(x, "validation_notes")` holds the text of each distinct reason (the
+#' failing region, the worst coverage measured there, the alternative); it
+#' is empty exactly when every row is class a. Printing a result adds one
+#' footer line when some row is class b or c, with the number of rows of each
+#' class.
+#'
+#' The messages have class `reintervals_validation_message`;
+#' `options(reintervals.validation_messages = FALSE)` (default `TRUE`)
+#' silences them and nothing else: the classes, the notes and the warnings
+#' are unchanged. The warnings have class `reintervals_validation_warning`,
+#' and those of a design outside the simulated set also
+#' `reintervals_design_warning`; they carry the fields of their reason
+#' (`option` and `value`, or `limitation` and `evidence`, `level`, `design`).
+#' A notice shown once per session is not shown again in the same R session
+#' for the same key, whatever the model or the evaluation point.
+#'
 #' @param seed Optional integer seed for the GPQ draws (reproducibility / GxP
 #'   traceability). One seed and one draw set serve the whole call, including
 #'   every `P`, `level` and `sides` of a vectorised call. With the default `NULL`, one integer seed is drawn from the
@@ -74,9 +112,10 @@
 #'   `rng_kind`, returns an identical interval.
 #' @param M Number of GPQ Monte-Carlo realizations, an integer `>= 2000`.
 #'   Default 20000, the size of every GPQ interval in the validation studies.
-#'   A value below 20000 is **not validated** and signals
-#'   `reintervals_warning_unvalidated` on the GPQ routes (it runs faster, with a
-#'   larger Monte-Carlo error); a value above 20000 does not warn, since a
+#'   A value below 20000 is **not validated**: the GPQ rows are class c, with
+#'   one `reintervals_validation_warning` per session for each value (it runs
+#'   faster, with a larger Monte-Carlo error); a value above 20000 is not
+#'   reported, since a
 #'   larger `M` only reduces the Monte-Carlo error of the same interval. Values below 2000 are an error: the
 #'   Monte-Carlo standard error of each limit (`mc_se_lower`, `mc_se_upper` in
 #'   the diagnostics) is computed from 20 MC sections of consecutive draws, and
@@ -173,7 +212,7 @@
 #'   random-intercept models: `"package"` (default, unchanged; the 0.2.0
 #'   constructions, see [new_group_mean_lmm()];
 #'   `r .class_word("ngm_method", "package")`: on fixed-slope designs with
-#'   few lots it signals `reintervals_warning_limitation`, see
+#'   few lots its rows are class b, see
 #'   [new_group_mean_lmm()]). Other values:
 #'   `"broad-inference"` (`r .class_word("ngm_method", "broad-inference")`;
 #'   a prediction of a new group's mean in the broad inference space, the
@@ -244,8 +283,8 @@
 #'   `mu(t0) +/- t(nu_T) sqrt(V_F + V_G(t0) + sigma^2)`, with the REML variance
 #'   function at `t0` and the Hessian-Satterthwaite df `nu_T`, falling back to
 #'   containment as described under `slope_ci_df`. On every random-slope fit
-#'   it signals `reintervals_warning_limitation` (`limitation =
-#'   "slope_pi_method:reml"`; see [pi_lmm()]). Other values: `"fv-anova"`
+#'   its rows are class b (the note of `"slope_pi_method:reml"`; see
+#'   [pi_lmm()]). Other values: `"fv-anova"`
 #'   (`r .class_word("slope_pi_method", "fv-anova")`; package-original) is
 #'   the `slope_ngm_method = "fv-anova"` construction with the pooled
 #'   within-lot residual variance `S2_E` added:
@@ -319,9 +358,9 @@
 #'   `seed = NULL`, one seed is drawn from the caller's stream, only when some
 #'   row is rerouted, and reported as `gpq_seed`). On a fit that is not
 #'   eligible nothing is rerouted and `reroute_reason` is
-#'   `"not GPQ-eligible"`. Signals `reintervals_warning_unvalidated` on every
-#'   call where it applies (a two-sided MLS tolerance interval on a
-#'   random-intercept model).
+#'   `"not GPQ-eligible"`. Where it applies (a two-sided MLS tolerance interval
+#'   on a random-intercept model) the two-sided rows are class c, with one
+#'   `reintervals_validation_warning` per session.
 #' @param ti_reroute_R,ti_reroute_dfT Thresholds of `reroute = TRUE`
 #'   (defaults 0.25 and 20): non-negative numbers, `Inf` allowed. Not
 #'   validated (step 13b tested `ti_reroute_dfT` = 15, 20 and 30; none passed).
@@ -501,8 +540,8 @@ lmm_interval_control <- function(seed = NULL, M = 20000L,
 ## is a no-op, recorded as "not_applicable" in the diagnostics field
 ## `<option>_rule`, so one control object can be reused across a simulation
 ## grid. The new-group-mean arms record the arm in `ngm_arm` / `slope_ngm_arm`.
-## The warning of a non-default value follows its validation class
-## (.warn_arms, validation-policy.R).
+## The validation class of a non-default value, and its warning, follow the
+## evidence (.note_arms, validation-policy.R).
 .df_arms <- list(
   ci_df       = list(default = "capped-kr", rule = "ci_df_rule"),
   slope_ci_df = list(default = "k-minus-1", rule = "slope_ci_df_rule"),
@@ -702,7 +741,7 @@ lmm_interval_control <- function(seed = NULL, M = 20000L,
 ## placeholder -- renamed to the actual covariate when a model is in hand.
 .value_cols <- c("time", "type", "estimate", "lower", "upper", "level", "conf",
                  "content", "P", "sides", "df", "se", "method", "construction",
-                 "design",
+                 "validation_class", "design",
                  "singular", "boundary", "vg_floored", "tau2_med", "s2e_med",
                  "frac_boundary", "K", "df_resid", "phi1", "c_resid", "n_E",
                  "df_method", "route_reason", "df_rule", "W", "mls_bound",
@@ -716,9 +755,12 @@ lmm_interval_control <- function(seed = NULL, M = 20000L,
 ## The output unifier. Maps any engine's native frame to the single tidy
 ## contract; relabels only, never recomputes. Universal columns, in order:
 ##   <eval cols...>, type, estimate, lower, upper, level, P, sides, method,
-##   construction, design, singular, boundary, vg_floored
+##   construction, validation_class, design, singular, boundary, vg_floored
 ## `construction` is the arm or rule actually used on the row (native column
 ## `construction`; the engine tag `method` when the route sets none).
+## `validation_class` is "a" here, with attr(, "validation_notes") empty; a
+## verb sets both from its validation notes (.vn_finalize,
+## validation-notices.R).
 ## Engine-specific diagnostics (df, se, beta_hat, GPQ audit, ...) go to
 ## attr(.,"diagnostics"). `model = NULL` serves the raw engines (design taken
 ## from the native row, grouping NA, the generic "time" eval column kept).
@@ -771,6 +813,7 @@ lmm_interval_control <- function(seed = NULL, M = 20000L,
     method = method_out,
     construction = if ("construction" %in% names(native)) native$construction
                    else method_out,
+    validation_class = rep("a", n),
     design = design_out,
     singular = singular_out, boundary = pick("boundary"),
     vg_floored = pick("vg_floored"), stringsAsFactors = FALSE
@@ -797,6 +840,7 @@ lmm_interval_control <- function(seed = NULL, M = 20000L,
   if (!is.null(attr(grp, "reason"))) diag$grouping_reason <- attr(grp, "reason")
   attr(out, "diagnostics") <- diag
   attr(out, "grouping") <- as.vector(grp)
+  attr(out, "validation_notes") <- character(0)
   class(out) <- c("lmm_interval", "data.frame")
   out
 }
@@ -819,6 +863,14 @@ print.lmm_interval <- function(x, ...) {
   d <- attr(x, "diagnostics")
   if (length(d)) cat(sprintf("diagnostics: %s  (see attr(., \"diagnostics\"))\n",
                              paste(names(d), collapse = ", ")))
+  vc <- x$validation_class
+  cnt <- vapply(c("c", "b"), function(k) sum(vc %in% k), integer(1))
+  cnt <- cnt[cnt > 0L]
+  if (length(cnt)) {
+    cat(sprintf(paste0("Validation class: %s; see attr(x, \"validation_notes\") and ",
+                       "vignette(\"validation-summary\").\n"),
+                paste(sprintf("%s for %d row(s)", names(cnt), cnt), collapse = ", ")))
+  }
   invisible(x)
 }
 
@@ -841,12 +893,12 @@ print.lmm_interval <- function(x, ...) {
 #'   Value). The validation studies decided the default arms of [ci_lmm()],
 #'   [pi_lmm()] and [new_group_mean_lmm()] at confidence
 #'   `r .tested_levels_text()` (0.95 in steps 13 and 13b, the others in step
-#'   13c); at each tested level a default warns by its class at that level
+#'   13c); at each tested level a default takes its class at that level
 #'   (see Validation in [ci_lmm()]). Any
-#'   other level (including one between tested levels) is not validated, and
-#'   the interval is computed with one `reintervals_warning_unvalidated` per
-#'   call (`option = "level"`), whatever the number of untested levels
-#'   requested.
+#'   other level (including one between tested levels) is not validated: the
+#'   interval is computed, its rows are class c, and one message of class
+#'   `reintervals_validation_message` is shown per session for each verb and
+#'   untested level.
 #' @param sides `"two.sided"` (default), `"lower"` or `"upper"`, or a vector
 #'   of them (unique; one block of rows per side, see Value). A
 #'   one-sided interval keeps the two-sided interval's center, variance, and df
@@ -906,6 +958,10 @@ print.lmm_interval <- function(x, ...) {
 #'       back; on tolerance rows `"ems-mls"`, `"anova-mls"`, `"gpq-approx"`,
 #'       `"gpq-content"` (two-sided GPQ) or `"gpq"` (one-sided GPQ); a
 #'       rerouted row (`reroute = TRUE`) is `"gpq-content"`;
+#'     \item `validation_class`, the validation class of the row: `"a"`
+#'       (validated), `"b"` (validated with limitations) or `"c"` (not
+#'       validated), the worst class of every source that applies to the row
+#'       (see section "Validation classes" in [lmm_interval_control()]);
 #'     \item `design` (the route-independent model class, see
 #'       [reintervals-models]);
 #'     \item the per-row flags `singular`, `boundary`, `vg_floored`.
@@ -956,7 +1012,10 @@ print.lmm_interval <- function(x, ...) {
 #'   the number of draws `M`; standard
 #'   error `se`; and any GPQ / ANOVA intermediates);
 #'   `attr(., "grouping")` is the random-intercept topology (`"oneway"`,
-#'   `"nested"`, `"crossed"`, or `NA` for slope models).
+#'   `"nested"`, `"crossed"`, or `NA` for slope models);
+#'   `attr(., "validation_notes")` is a character vector with the text of each
+#'   distinct reason for a class b or c row (the failing region and its worst
+#'   coverage), empty when every row is class a.
 #'
 #' @section Validation:
 #' The default df rules are the ones selected in validation (steps 13 and
@@ -966,9 +1025,10 @@ print.lmm_interval <- function(x, ...) {
 #' `slope_ci_df = "k-minus-1"` on random-slope models; both pass every unit
 #' where they were tested, including the single-observation fixed-slope
 #' designs on which the 0.2.0 default (Satterthwaite) under-covered. A
-#' non-default value that is validated with limitations signals
-#' `reintervals_warning_limitation` naming its failing region (see
-#' [lmm_interval_control()]).
+#' non-default value that is validated with limitations makes its rows in the
+#' failing region class b, with a note naming the region and one
+#' `reintervals_validation_warning` per session (see section "Validation
+#' classes" in [lmm_interval_control()]).
 #'
 #' Steps 13 and 13b ran every confidence, prediction and new-group-mean unit
 #' at confidence 0.95. Step 13c decided the default arms of the three
@@ -976,33 +1036,35 @@ print.lmm_interval <- function(x, ...) {
 #' `r .levels13c_text()`, from the stored replicates of the two studies. The
 #' class of a default can differ by level: here
 #' `r .level_classes_text(c("ci_df", "slope_ci_df"))`. At a tested level
-#' other than 0.95, a default of class b there signals one
-#' `reintervals_warning_limitation` per call and level, for the requested
-#' sides where it is class b, naming the level, the failing region at that
-#' level and its worst coverage; the 0.95 warnings of the defaults are not
-#' carried over to the other levels. The other arms were not in the scope of
-#' step 13c: away from 0.95 they signal `reintervals_warning_unvalidated`
-#' (option the arm). At any other `level` (or `alpha`) the three
-#' coverage verbs compute the
-#' interval with the same construction and df and signal
-#' `reintervals_warning_unvalidated` once per call (`option = "level"`; the
-#' condition carries the untested `level` and the `tested_levels`). The
-#' design warnings do not depend on the level. [ti_lmm()]
-#' keeps its own classes by content and confidence.
+#' other than 0.95, a default of class b there makes the rows of that level
+#' class b, for the requested sides where it is class b, with a note naming
+#' the level, the failing region at that level and its worst coverage; the
+#' 0.95 classes of the defaults are not carried over to the other levels.
+#' The defaults are never signaled. The other arms were not in the scope of
+#' step 13c: away from 0.95 their rows are class c, with one
+#' `reintervals_validation_message` per session for each verb, arm and level.
+#' At any other `level` (or `alpha`) the three coverage verbs compute the
+#' interval with the same construction and df; its rows are class c, with
+#' one `reintervals_validation_message` per session for each verb and level
+#' (`option = "level"`; the condition carries the untested `level` and the
+#' `tested_levels`). The design warnings do not depend on the level.
+#' [ti_lmm()] keeps its own classes by content and confidence.
 #'
 #' No validation-study cell covers the random-intercept designs outside the
 #' closed-form catalog: two crossed factors without their interaction, three
 #' grouping factors other than two crossed factors with their interaction
 #' (e.g. three-level nesting, `(1 | a) + (1 | a:b) + (1 | a:b:c)`), and four or
 #' more grouping factors. On these designs [ci_lmm()] and [pi_lmm()] compute
-#' the interval and signal `reintervals_warning_unvalidated` once per call. The
-#' same warning, naming the design, is signaled by [ci_lmm()], [pi_lmm()] and
+#' the interval, its rows are class c, and they signal one
+#' `reintervals_design_warning` (also a `reintervals_validation_warning`) on
+#' every call. The same warning, naming the design, is signaled by
+#' [ci_lmm()], [pi_lmm()] and
 #' [new_group_mean_lmm()] on a random intercept with nested or
 #' crossed-with-interaction grouping factors and a fixed slope (one numeric
 #' covariate varying within groups), which no validation-study cell covers
 #' either.
 #'
-#' More generally, every verb signals this warning, once per call and naming
+#' More generally, every verb signals this warning, on every call and naming
 #' the design, when the model's design is outside the simulated set: the
 #' `r nrow(.validation_evidence$covered_designs)` design classes of the
 #' `r .validation_evidence$meta$design$n_cells` grid cells of the validation
@@ -1012,7 +1074,7 @@ print.lmm_interval <- function(x, ...) {
 #' model matrix: `y ~ 0 + f` with `f` a factor is the design `y ~ 1 + f`)
 #' and, where the routing depends on it, the balance.
 #' For example, a random intercept with a within-group covariate and another
-#' covariate warns. The covered classes are listed in
+#' covariate is class c with this warning. The covered classes are listed in
 #' `vignette("validation-summary")`. A verb that refuses a design keeps its
 #' error.
 #'
@@ -1048,32 +1110,34 @@ ci_lmm <- function(model, newdata = NULL, alpha = NULL, level = NULL,
 #' al. 2019 center and variance, df capped at the containment df) passes every
 #' unit of step 13b; the 0.2.0 default `"francq-satterthwaite"` under-covered
 #' with few top-level groups and a dominant between-group variance and is now
-#' validated with limitations (its warning names the region). On random-slope
+#' validated with limitations (class b; its note names the region). On random-slope
 #' models no construction passed (step 13b rule 5.3) and the default stays
 #' `slope_pi_method = "reml"`. On the off-catalog random-intercept designs
 #' and on nested or crossed-with-interaction random intercepts with a fixed
-#' slope (see [ci_lmm()]) the interval signals `reintervals_warning_unvalidated`,
-#' as on every other design outside the simulated set.
+#' slope (see [ci_lmm()]) the rows are class c with a
+#' `reintervals_design_warning` on every call, as on every other design
+#' outside the simulated set.
 #' At a confidence level the validation studies did not test (they tested
-#' `r .tested_levels_text("pi_lmm")`), it signals
-#' `reintervals_warning_unvalidated` once per call (see [ci_lmm()]). By level
+#' `r .tested_levels_text("pi_lmm")`), the rows are class c, with one
+#' `reintervals_validation_message` per session (see [ci_lmm()]). By level
 #' and side, `r .level_classes_text(c("pi_df", "slope_pi_method"))`.
 #' @section Known limitation (random-slope prediction interval):
 #' At confidence 0.95, on every random-slope fit (singular or not), the
-#' default `slope_pi_method = "reml"` signals one warning of class
-#' `reintervals_warning_limitation` (`limitation = "slope_pi_method:reml"`)
-#' per call, for the sides where it is class b at 0.95 (all three). Its
+#' default `slope_pi_method = "reml"` is class b, for the sides where it is
+#' class b at 0.95 (all three), with the note of `"slope_pi_method:reml"` in
+#' `attr(x, "validation_notes")`; as a default it signals nothing. Its
 #' failing cells at 0.95 include non-singular fits below nominal
-#' (`r .slope_pi_95_text()`). The message names the failing regions of steps
+#' (`r .slope_pi_95_text()`). The note names the failing regions of steps
 #' 13 and 13b for the requested sides with their worst coverage, the step-13
 #' coverage on the singular fits of the failing cells, and the alternative
 #' `slope_pi_method = "hybrid"` (fv-anova on singular fits, `"reml"`
 #' otherwise) with its own failing region
 #' (`r .warn_text_example("slope_pi")`). The interval is unchanged. At
-#' `r .levels13c_text()` the warning of `"reml"` comes from the failing strata
-#' of that level (step 13c), which also include non-singular fits: it fires on
-#' every random-slope fit, for the sides where `"reml"` is class b at that
-#' level, naming the level, the region and its worst coverage.
+#' `r .levels13c_text()` the class of `"reml"` comes from the failing strata
+#' of that level (step 13c), which also include non-singular fits: the rows
+#' of every random-slope fit are class b at that level, for the sides where
+#' `"reml"` is class b there, and the note names the level, the region and
+#' its worst coverage.
 #' @seealso [ci_lmm()], [ti_lmm()], [new_group_mean_lmm()], [lmm_predict()],
 #'   [reintervals-models].
 #' @examples
@@ -1158,21 +1222,21 @@ pi_lmm <- function(model, newdata = NULL, alpha = NULL, level = NULL,
 #'
 #' On a random intercept with nested or crossed-with-interaction grouping
 #' factors and a fixed slope (one numeric covariate varying within groups),
-#' which no validation-study cell covers, the interval is computed and signals
-#' `reintervals_warning_unvalidated` once per call, naming the design (see
-#' [ci_lmm()]), as on every other design outside the simulated set.
+#' which no validation-study cell covers, the interval is computed, its rows
+#' are class c, and it signals a `reintervals_design_warning` on every call,
+#' naming the design (see [ci_lmm()]), as on every other design outside the
+#' simulated set.
 #' At a confidence level the validation studies did not test (they tested
-#' `r .tested_levels_text("new_group_mean_lmm")`), it signals
-#' `reintervals_warning_unvalidated` once per call (see [ci_lmm()]). By level
+#' `r .tested_levels_text("new_group_mean_lmm")`), the rows are class c, with
+#' one `reintervals_validation_message` per session (see [ci_lmm()]). By level
 #' and side, `r .level_classes_text(c("ngm_method", "slope_ngm_method"))`.
 #'
 #' @section Known limitation (fixed-slope designs with few lots):
 #' The random-intercept default `ngm_method = "package"` is
 #' `r .class_word("ngm_method", "package")` at confidence 0.95: on a fixed-slope model (random intercept, one time covariate)
-#' with at most `r .warn_text_example("ngm_lots")` lots it signals one
-#' `reintervals_warning_limitation` per call (`limitation =
-#' "ngm_method:package"`) for the sides where step 13 found the shortfall,
-#' naming the region and the worst coverage
+#' with at most `r .warn_text_example("ngm_lots")` lots its rows are class b
+#' (note `"ngm_method:package"`) for the sides where step 13 found the
+#' shortfall; the note names the region and the worst coverage
 #' (`r .warn_text_example("ngm_range")`). At `r .levels13c_text()` the lot
 #' count and the region are those of the failing strata of that level (step
 #' 13c; the largest failing lot count is `r .level_ngm_lots_text()`), for the
@@ -1206,6 +1270,9 @@ new_group_mean_lmm <- function(model, newdata = NULL, alpha = NULL, level = NULL
 ## (.interval_lmm) then stamp harmonized provenance. method tags: slope ->
 ## "reml" (already on the row; "reml-mls" until 1.0.0); EMS -> "ems-mls".
 .coverage_verb <- function(model, newdata, kind, level, sides, method, control) {
+  ## the validation notes of this call (validation-notices.R)
+  vn <- .vn_open()
+  on.exit(.vn_close(vn), add = TRUE)
   if (identical(method, "reml-mls") && .has_random_slope(model)) {
     .abort("method = \"reml-mls\" is no longer a method of the random-slope ",
            "confidence, prediction and new-group-mean intervals: since 1.0.0 their ",
@@ -1233,10 +1300,10 @@ new_group_mean_lmm <- function(model, newdata = NULL, alpha = NULL, level = NULL
   ## fail there (ci_df = "satterthwaite", pi_df = "francq-satterthwaite"),
   ## and the new defaults pass there (validation-policy.R).
   applied <- .applied_arms(model, kind, control)
-  ## the arm classes of steps 13 and 13b hold at confidence 0.95; the other
-  ## levels are .warn_level_classes() below
+  ## the arm classes of steps 13 and 13b hold at confidence 0.95 (the rows at
+  ## 0.95); the other levels are .note_level_classes() below
   at95 <- .has_level(level, 0.95)
-  if (at95) .warn_arms(applied, sides, control)
+  if (at95) .note_arms(applied, sides, control)
   ## B3: one row per evaluation point x sides x level (evaluation point
   ## fastest, then sides, then level). The GPQ new-group-mean arm evaluates
   ## every combination on one draw set (one call); the other engines loop
@@ -1254,17 +1321,17 @@ new_group_mean_lmm <- function(model, newdata = NULL, alpha = NULL, level = NULL
                     control = control, applied = applied))
     out <- .bind_natives(blocks)
   }
-  ## a design outside the simulated set (after the computation: a design the
-  ## verb refuses keeps its error only)
-  .warn_uncovered_design(model)
+  ## a design outside the simulated set (a design the verb refuses keeps its
+  ## error only: the notes are resolved on a finished result)
+  .note_uncovered_design(model)
   ## a confidence level at which the validation studies did not run the verb
-  .warn_untested_level(kind, level)
+  .note_untested_level(kind, level)
   ## the classes of the arms at the step-13c levels (0.80, 0.90, 0.99)
-  .warn_level_classes(model, kind, applied, sides, level)
+  .note_level_classes(model, kind, applied, sides, level)
   .warn_df_fallback(out, model, kind, applied)
-  if (at95) .warn_default_limitations(model, kind, applied, sides, out)
+  if (at95) .note_default_limitations(model, kind, applied, sides, out)
   if (kind == "new_group_mean" && identical(unname(applied["slope_ngm_method"]), "gpq"))
-    .warn_M(control$M)
+    .note_M(control$M)
   ## the arm or rule actually used on each row; `method` is the engine that
   ## computed the row (e.g. "fv-anova" on the per-lot OLS rows), as set by it
   out$construction <- .construction_coverage(out, model, kind, applied)
@@ -1277,7 +1344,7 @@ new_group_mean_lmm <- function(model, newdata = NULL, alpha = NULL, level = NULL
   ## the df arm of every option: the value applied here, or "not_applicable"
   for (r in names(rules <- .arm_rules(applied))) out[[r]] <- rules[[r]]
   tag <- if (.has_random_slope(model)) NULL else "ems-mls"   # slope row already tagged
-  .unify_intervals(out, model, kind = kind, method_tag = tag)
+  .vn_finalize(.unify_intervals(out, model, kind = kind, method_tag = tag), vn)
 }
 
 ## The `construction` column of a coverage-verb result: the arm (or the rule

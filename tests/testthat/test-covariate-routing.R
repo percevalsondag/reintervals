@@ -82,10 +82,14 @@ test_that("numeric covariate with single-observation lots still routes to anova-
   r <- ti_lmm(fm, newdata = nd)
   expect_identical(r$method, "anova-mls")
   ## 1.0.0: the default CI passes on single-observation designs (old: the
-  ## "anti-conservative" warning); the 0.2.0 arm names the region
-  expect_warning(ci_lmm(fm, newdata = nd), NA)
-  expect_warning(ci_lmm(fm, newdata = nd, control = lmm_interval_control(ci_df = "satterthwaite")),
-                 "single-obs", class = "reintervals_warning_limitation")
+  ## "anti-conservative" warning); the 0.2.0 arm names the region (class b,
+  ## one validation warning per session)
+  local_validation_notices()
+  expect_warning(x <- ci_lmm(fm, newdata = nd), NA)
+  expect_identical(x$validation_class, "a")
+  expect_warning(x <- ci_lmm(fm, newdata = nd, control = lmm_interval_control(ci_df = "satterthwaite")),
+                 "single-obs", class = "reintervals_validation_warning")
+  expect_identical(x$validation_class, "b")
 })
 
 test_that("numeric covariate CONSTANT within groups (between-group) is not M1: EMS on all four verbs, no warning", {
@@ -120,17 +124,21 @@ test_that("staggered fixed-slope design, every lot >= 2 obs: no CI/PI warning, T
   expect_identical(new_group_mean_lmm(fm, newdata = nd)$method, "anova-mls")
 })
 
-test_that("MBL (single-observation lots): the 0.2.0 CI / PI arms warn, the defaults do not; the TI routes to anova-mls", {
+test_that("MBL (single-observation lots): the 0.2.0 CI / PI arms are class b with a validation warning, the defaults class a; the TI routes to anova-mls", {
   skip_if_not_installed("lme4")
   fm <- lme4::lmer(Y ~ Month + (1 | Lot), data = mbl_appendix_a, control = lc)
   nd <- data.frame(Month = 12)
   expect_true(.m1_has_single_obs_lot(fm))
-  ## 1.0.0 (old: the defaults warned "single-observation lots")
-  expect_warning(ci_lmm(fm, newdata = nd), NA)
-  expect_warning(pi_lmm(fm, newdata = nd), NA)
-  expect_warning(ci_lmm(fm, newdata = nd, control = lmm_interval_control(ci_df = "satterthwaite")),
-                 "single-obs", class = "reintervals_warning_limitation")
-  expect_warning(pi_lmm(fm, newdata = nd, control = lmm_interval_control(pi_df = "francq-satterthwaite")),
-                 "single-obs", class = "reintervals_warning_limitation")
+  ## 1.0.0 (old: the defaults warned "single-observation lots"); the 0.2.0
+  ## arms are class b, with one validation warning per session
+  local_validation_notices()
+  expect_warning(x <- ci_lmm(fm, newdata = nd), NA)
+  expect_warning(y <- pi_lmm(fm, newdata = nd), NA)
+  expect_identical(c(x$validation_class, y$validation_class), c("a", "a"))
+  expect_warning(x <- ci_lmm(fm, newdata = nd, control = lmm_interval_control(ci_df = "satterthwaite")),
+                 "single-obs", class = "reintervals_validation_warning")
+  expect_warning(y <- pi_lmm(fm, newdata = nd, control = lmm_interval_control(pi_df = "francq-satterthwaite")),
+                 "single-obs", class = "reintervals_validation_warning")
+  expect_identical(c(x$validation_class, y$validation_class), c("b", "b"))
   expect_identical(ti_lmm(fm, newdata = nd)$method, "anova-mls")
 })

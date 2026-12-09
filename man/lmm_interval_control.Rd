@@ -36,9 +36,10 @@ afterwards. Either way the seed actually used is reported as
 
 \item{M}{Number of GPQ Monte-Carlo realizations, an integer \verb{>= 2000}.
 Default 20000, the size of every GPQ interval in the validation studies.
-A value below 20000 is \strong{not validated} and signals
-\code{reintervals_warning_unvalidated} on the GPQ routes (it runs faster, with a
-larger Monte-Carlo error); a value above 20000 does not warn, since a
+A value below 20000 is \strong{not validated}: the GPQ rows are class c, with
+one \code{reintervals_validation_warning} per session for each value (it runs
+faster, with a larger Monte-Carlo error); a value above 20000 is not
+reported, since a
 larger \code{M} only reduces the Monte-Carlo error of the same interval. Values below 2000 are an error: the
 Monte-Carlo standard error of each limit (\code{mc_se_lower}, \code{mc_se_upper} in
 the diagnostics) is computed from 20 MC sections of consecutive draws, and
@@ -139,7 +140,7 @@ random-slope models (see \code{slope_pi_method}).}
 random-intercept models: \code{"package"} (default, unchanged; the 0.2.0
 constructions, see \code{\link[=new_group_mean_lmm]{new_group_mean_lmm()}};
 validated with limitations: on fixed-slope designs with
-few lots it signals \code{reintervals_warning_limitation}, see
+few lots its rows are class b, see
 \code{\link[=new_group_mean_lmm]{new_group_mean_lmm()}}). Other values:
 \code{"broad-inference"} (validated with limitations;
 a prediction of a new group's mean in the broad inference space, the
@@ -212,7 +213,8 @@ validated with limitations): the Francq et al.
 \verb{mu(t0) +/- t(nu_T) sqrt(V_F + V_G(t0) + sigma^2)}, with the REML variance
 function at \code{t0} and the Hessian-Satterthwaite df \code{nu_T}, falling back to
 containment as described under \code{slope_ci_df}. On every random-slope fit
-it signals \code{reintervals_warning_limitation} (\code{limitation = "slope_pi_method:reml"}; see \code{\link[=pi_lmm]{pi_lmm()}}). Other values: \code{"fv-anova"}
+its rows are class b (the note of \code{"slope_pi_method:reml"}; see
+\code{\link[=pi_lmm]{pi_lmm()}}). Other values: \code{"fv-anova"}
 (validated with limitations; package-original) is
 the \code{slope_ngm_method = "fv-anova"} construction with the pooled
 within-lot residual variance \code{S2_E} added:
@@ -289,9 +291,9 @@ random-intercept GPQ (one random factor, no prior weights; see
 \code{seed = NULL}, one seed is drawn from the caller's stream, only when some
 row is rerouted, and reported as \code{gpq_seed}). On a fit that is not
 eligible nothing is rerouted and \code{reroute_reason} is
-\code{"not GPQ-eligible"}. Signals \code{reintervals_warning_unvalidated} on every
-call where it applies (a two-sided MLS tolerance interval on a
-random-intercept model).}
+\code{"not GPQ-eligible"}. Where it applies (a two-sided MLS tolerance interval
+on a random-intercept model) the two-sided rows are class c, with one
+\code{reintervals_validation_warning} per session.}
 
 \item{ti_reroute_R, ti_reroute_dfT}{Thresholds of \code{reroute = TRUE}
 (defaults 0.25 and 20): non-negative numbers, \code{Inf} allowed. Not
@@ -321,19 +323,23 @@ by the 1.0.0 validation studies (steps 13 and 13b; see
 value and the coverage measured there). Every other value is in one of
 three classes:
 \itemize{
-\item \strong{validated}: every unit where the value was tested passes. No warning.
-\item \strong{validated with limitations}: at least one unit fails. Where the value
-is applied, one warning of class \code{reintervals_warning_limitation} per
-call names the failing region (model class, side, confidence, number of
-groups or lots, extrapolation) and the worst coverage measured there; it
-fires only for the sides (and, for tolerance intervals, the confidence
-group, below 0.95 or 0.95 and above) where the study found a stratum
-below nominal. The condition carries \code{limitation = "<option>:<value>"}.
-\item \strong{not validated}: no passing selection-rule result, or never simulated:
-\code{reroute = TRUE}, \code{pi_df = "ratio-guard"} with \code{pi_df_ratio} outside
-[1.25, 1.5], \code{M} below 20000. Applying it signals a warning of class
-\code{reintervals_warning_unvalidated} on every call (muffle it by class).
+\item \strong{validated} (class a): every unit where the value was tested passes.
+\item \strong{validated with limitations} (class b): at least one unit fails. Where
+the value is applied, the rows of the sides (and, for tolerance
+intervals, of the confidence group, below 0.95 or 0.95 and above) where
+the study found a stratum below nominal are class b, and the validation
+note names the failing region (model class, side, confidence, number of
+groups or lots, extrapolation) and the worst coverage measured there.
+Its warning, when the value is the user's choice, carries
+\code{limitation = "<option>:<value>"}.
+\item \strong{not validated} (class c): no passing selection-rule result, or never
+simulated: \code{reroute = TRUE}, \code{pi_df = "ratio-guard"} with \code{pi_df_ratio}
+outside [1.25, 1.5], \code{M} below 20000. The rows where it applies are
+class c.
 }
+
+Section "Validation classes" below describes how the classes reach the
+user.
 
 The classes and tested regions below are read from the package's
 validation evidence (the internal table built from the study decision
@@ -359,6 +365,42 @@ record each option as \code{ci_df_rule}, \code{slope_ci_df_rule}, \code{pi_df_ru
 the engine that computed the row (\code{"ems-mls"}, \code{"anova-mls"}, \code{"reml"},
 \code{"fv-anova"}, \code{"gpq"}); the \code{construction} column is the arm or rule actually used on the row, after
 defaults, caps, guards, fallbacks and reroute (see \code{\link[=ci_lmm]{ci_lmm()}}, Value).
+}
+
+\section{Validation classes}{
+
+Every verb (\code{\link[=ci_lmm]{ci_lmm()}}, \code{\link[=pi_lmm]{pi_lmm()}}, \code{\link[=ti_lmm]{ti_lmm()}}, \code{\link[=new_group_mean_lmm]{new_group_mean_lmm()}},
+\code{\link[=lmm_predict]{lmm_predict()}}) and the raw engines \code{\link[=ti_gpq_raw]{ti_gpq_raw()}} and \code{\link[=ti_anova_raw]{ti_anova_raw()}}
+report the validation class of each row in the \code{validation_class} column
+of the result, next to \code{construction}: \code{"a"} (validated), \code{"b"}
+(validated with limitations) or \code{"c"} (not validated). The class comes from
+the validation evidence, as follows; a row takes the worst class of every
+source that applies to it (c, then b, then a).\tabular{lll}{
+   Source \tab Class \tab Signal \cr
+   A default at a tested level, validated there \tab \code{"a"} \tab none \cr
+   A default at a tested level, validated with limitations there (for example \code{slope_pi_method = "reml"}, \code{ngm_method = "package"} with few lots, a default TI route in its failing region) \tab \code{"b"} \tab none \cr
+   A level outside the tested set, or a non-default arm at a level other than 0.95 \tab \code{"c"} \tab one message per session for each verb, option and level \cr
+   A non-default value the user chose (in \code{control} or by \code{method}) that is validated with limitations or not validated \tab its class \tab one warning per session for each option and value \cr
+   A design outside the simulated set \tab \code{"c"} \tab one warning on every call \cr
+   A refused design or option \tab --- \tab an error \cr
+}
+
+
+\code{attr(x, "validation_notes")} holds the text of each distinct reason (the
+failing region, the worst coverage measured there, the alternative); it
+is empty exactly when every row is class a. Printing a result adds one
+footer line when some row is class b or c, with the number of rows of each
+class.
+
+The messages have class \code{reintervals_validation_message};
+\code{options(reintervals.validation_messages = FALSE)} (default \code{TRUE})
+silences them and nothing else: the classes, the notes and the warnings
+are unchanged. The warnings have class \code{reintervals_validation_warning},
+and those of a design outside the simulated set also
+\code{reintervals_design_warning}; they carry the fields of their reason
+(\code{option} and \code{value}, or \code{limitation} and \code{evidence}, \code{level}, \code{design}).
+A notice shown once per session is not shown again in the same R session
+for the same key, whatever the model or the evaluation point.
 }
 
 \examples{
