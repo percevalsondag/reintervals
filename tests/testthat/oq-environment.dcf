@@ -4,8 +4,23 @@ pbkrtest: 0.5.5
 Matrix: 1.7.4
 nloptr: 2.2.1
 numDeriv: 2016.8.1.1
-OS: macOS 27.0
+OS.family: Darwin
 arch: aarch64
-BLAS: /Library/Frameworks/R.framework/Versions/4.5-arm64/Resources/lib/libRblas.0.dylib
+BLAS: reference
+OS.version: macOS 27.0
+BLAS.path: /Library/Frameworks/R.framework/Versions/4.5-arm64/Resources/lib/libRblas.0.dylib
 LAPACK: /Library/Frameworks/R.framework/Versions/4.5-arm64/Resources/lib/libRlapack.dylib (3.12.1)
+Compared: R, lme4, pbkrtest, Matrix, nloptr, numDeriv, OS.family, arch, BLAS
+Not.compared: OS.version, BLAS.path, LAPACK, Recorded
+Fields: The validated environment of the OQ pin tier (helper-tolerance.R).
+ R and the five package versions as format(); OS.family is
+ Sys.info()[["sysname"]] (Darwin, Linux, Windows); arch is R.version$arch;
+ BLAS is the library identity oq_blas_identity() gives (reference,
+ Accelerate, OpenBLAS, MKL, BLIS, ATLAS), read from the file name of the
+ library extSoftVersion() reports, symbolic links resolved, and from the
+ directory that holds it; OS.version is utils::osVersion; BLAS.path is
+ extSoftVersion()[["BLAS"]]; LAPACK is La_library() (La_version());
+ Recorded is the date of the qualification. Every field in Compared must
+ equal the current environment for the OQ tier to run; the fields in
+ Not.compared are recorded only.
 Recorded: 2026-12-09

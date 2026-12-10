@@ -45,29 +45,73 @@
 #     tolerance, on the tight fixtures. expect_pin() records each pin;
 #     oq_pin_check() at the end of the file adds one test, "OQ: <file> pins at
 #     the validated-environment tolerance", which skips on CRAN and runs only
-#     when oq_validated_environment() is TRUE (R and the versions of lme4,
-#     pbkrtest, Matrix, nloptr and numDeriv equal
-#     tests/testthat/oq-environment.dcf); otherwise it skips with the message
-#     "not the validated environment". The dcf also records the OS, the
-#     architecture and the BLAS and LAPACK of the validated environment (since
-#     2026-12-09; recorded, not compared by the gate).
+#     when oq_validated_environment() is TRUE; otherwise it skips with the
+#     message "not the validated environment". The gate compares the fields
+#     OQ_COMPARED of tests/testthat/oq-environment.dcf with the current
+#     environment, all of which must be equal: the R version; the versions of
+#     lme4, pbkrtest, Matrix, nloptr and numDeriv; the OS family
+#     (Sys.info()[["sysname"]]: Darwin, Linux or Windows; not the OS version);
+#     the architecture (R.version$arch); and the BLAS, by library identity
+#     (oq_blas_identity(): reference, Accelerate, OpenBLAS, MKL, ...; from the
+#     library extSoftVersion() reports, symbolic links resolved, not its full
+#     path). Recorded, not compared: the OS version, the BLAS library path and
+#     the LAPACK (La_library(), La_version()). The dcf's own Compared field
+#     lists the compared fields; test-oq-gate.R checks it equals OQ_COMPARED.
+#     Changed 2026-12-09: the OS family, architecture and BLAS were recorded
+#     but not compared before; until then the gate compared R and the five
+#     package versions only.
 # =============================================================================
 
 PIN_TOL_CROSS <- 1e-4
 
 ## the recorded validated environment and the current one
 oq_environment_file <- function() testthat::test_path("oq-environment.dcf")
+OQ_COMPARED <- c("R", "lme4", "pbkrtest", "Matrix", "nloptr", "numDeriv",
+                 "OS.family", "arch", "BLAS")
+
+## The identity of a BLAS library, from its path: the implementation, not the
+## file. Symbolic links are resolved first (the macOS switch to Accelerate
+## links libRblas.dylib to libRblas.vecLib.dylib; Debian's libblas.so.3 is an
+## alternatives link). An empty path or R's own library (libR) is R's internal
+## reference BLAS. The implementation is read from the library's file name,
+## the directory that holds it (Debian's openblas-pthread/, atlas/,
+## blis-openmp/) and a macOS framework name, never from the rest of the path,
+## so that a directory such as /home/publisher/ does not read as BLIS.
+oq_blas_identity <- function(path = extSoftVersion()[["BLAS"]]) {
+  if (!nzchar(path)) return("reference")
+  full <- tolower(normalizePath(path, winslash = "/", mustWork = FALSE))
+  b <- basename(full)
+  d <- basename(dirname(full))
+  if (grepl("(accelerate|veclib)\\.framework/", full) || grepl("veclib", b)) "Accelerate"
+  else if (grepl("^openblas", d) || grepl("openblas", b)) "OpenBLAS"
+  else if (grepl("^mkl", d) || grepl("^(lib)?mkl", b)) "MKL"
+  else if (grepl("^blis", d) || grepl("^(lib)?blis", b)) "BLIS"
+  else if (grepl("^atlas", d) || grepl("^(lib)?[st]?atlas", b)) "ATLAS"
+  else if (grepl("^(lib)?rblas|^libr\\.|^r\\.dll|^libblas\\.", b)) "reference"
+  else sub("\\.(so|dylib|dll).*$", "", b)
+}
+
+## The current environment, compared fields first, then the recorded ones.
 oq_current_environment <- function() {
   v <- function(p) if (requireNamespace(p, quietly = TRUE)) format(utils::packageVersion(p)) else NA_character_
+  blas <- extSoftVersion()[["BLAS"]]
   c(R = format(getRversion()), lme4 = v("lme4"), pbkrtest = v("pbkrtest"),
-    Matrix = v("Matrix"), nloptr = v("nloptr"), numDeriv = v("numDeriv"))
+    Matrix = v("Matrix"), nloptr = v("nloptr"), numDeriv = v("numDeriv"),
+    OS.family = Sys.info()[["sysname"]], arch = R.version$arch,
+    BLAS = oq_blas_identity(blas),
+    OS.version = utils::osVersion, BLAS.path = blas,
+    LAPACK = sprintf("%s (%s)", La_library(), La_version()))
 }
-oq_validated_environment <- function() {
-  f <- oq_environment_file()
-  if (!file.exists(f)) return(FALSE)
-  rec <- read.dcf(f)[1, ]
-  cur <- oq_current_environment()
-  all(names(cur) %in% names(rec)) && identical(unname(rec[names(cur)]), unname(cur))
+
+## TRUE when every field of OQ_COMPARED is recorded and equals the current
+## environment. `current` and `file` are arguments so that the gate can be
+## tested against a mocked environment.
+oq_validated_environment <- function(current = oq_current_environment(),
+                                     file = oq_environment_file()) {
+  if (!file.exists(file)) return(FALSE)
+  rec <- read.dcf(file)[1, ]
+  all(OQ_COMPARED %in% names(rec)) && all(OQ_COMPARED %in% names(current)) &&
+    identical(unname(rec[OQ_COMPARED]), unname(current[OQ_COMPARED]))
 }
 
 ## the pins recorded for the validated-environment tier of the current file
