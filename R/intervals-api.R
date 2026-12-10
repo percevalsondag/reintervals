@@ -989,7 +989,8 @@ print.lmm_interval <- function(x, ...) {
 #'   Hessian is computed, as on the random-intercept path; no valid covariance;
 #'   or, on a fit with a variance parameter below about 1.8e-5 of the residual
 #'   variance, a covariance whose dfs changed by more than 1e-3 relative when
-#'   the Hessian step was halved; the default dfs fall back to containment and
+#'   the Hessian step was halved, or no valid covariance at all; the default
+#'   dfs fall back to containment and
 #'   the `"broad-inference"` arm reports `NA` limits); the Hessian is taken on
 #'   the variance parameters divided by the residual variance, so the route and
 #'   every df are unchanged by the units of the response or of time; next to it
@@ -997,7 +998,10 @@ print.lmm_interval <- function(x, ...) {
 #'   obtained, else `"singular fit"`, `"singularity check failed; treated as
 #'   singular"`, `"sentinel"` (the default and the retried Hessian both left the
 #'   valid region of the variance parameters), `"unstable numerical Hessian"`,
-#'   or `"Hessian not PD or not invertible"`; for the confidence, prediction
+#'   or `"Hessian not PD or not invertible"` (on a fit with a variance
+#'   parameter below about 1.8e-5 of the residual variance, a Hessian that gives
+#'   no valid covariance is reported as `"unstable numerical Hessian"`, the
+#'   same reason as a failed half-step check); for the confidence, prediction
 #'   and new-group-mean intervals (random intercept and random slope)
 #'   `df_fallback_reason`,
 #'   per row, why the default Satterthwaite df fell back to containment (e.g.

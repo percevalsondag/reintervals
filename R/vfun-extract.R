@@ -242,8 +242,10 @@
 ## reason (vc_cov_reason): NA when a covariance was obtained, else "singular
 ## fit", "singularity check failed; treated as singular", "sentinel" (the
 ## default Hessian gave no valid covariance and the d = 1e-3 retry also left the
-## valid region), "unstable numerical Hessian", or "Hessian not PD or not
-## invertible" (also a Hessian that could not be evaluated).
+## valid region), "unstable numerical Hessian" (the half-step guard rejected
+## the covariance, or, on a fit with some |psi_j| < 1.78e-5, the Hessian gave
+## no valid covariance), or "Hessian not PD or not invertible" (also a Hessian
+## that could not be evaluated; fits with every |psi_j| >= 1.78e-5).
 ##
 ## SINGULAR FITS (the same rule as .theta_cov on the random-intercept path): when
 ## lme4::isSingular() is TRUE, or the check failed (.singular_status: NA, read as
@@ -291,8 +293,14 @@
     h2 <- hess(d)
     cov <- if (h2$hit) NULL else cov_from(h2$H)
     route <- if (is.null(cov)) "unavailable" else "retry-d1e-3"
+    ## a not-PD (or non-invertible, or failed) Hessian on a near-boundary fit
+    ## is reported as "unstable numerical Hessian": there, which of the two
+    ## failures occurs depends on round-off-level differences in the optimum
+    ## (the same rule as .theta_cov)
     if (is.null(cov))
-      reason <- if (h2$hit) "sentinel" else "Hessian not PD or not invertible"
+      reason <- if (h2$hit) "sentinel"
+                else if (.nd_unstable_psi(phi, s)) "unstable numerical Hessian"
+                else "Hessian not PD or not invertible"
   }
   ## half-step stability guard (.nd_unstable_psi): the Satterthwaite F, T, G
   ## dfs at every guard_t0 from the step-d and step-d/2 Hessians must agree to

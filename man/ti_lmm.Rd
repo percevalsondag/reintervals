@@ -127,14 +127,18 @@ inside it was used) or \code{"unavailable"} (a singular fit, on which no
 Hessian is computed, as on the random-intercept path; no valid covariance;
 or, on a fit with a variance parameter below about 1.8e-5 of the residual
 variance, a covariance whose dfs changed by more than 1e-3 relative when
-the Hessian step was halved; the default dfs fall back to containment and
+the Hessian step was halved, or no valid covariance at all; the default
+dfs fall back to containment and
 the \code{"broad-inference"} arm reports \code{NA} limits); the Hessian is taken on
 the variance parameters divided by the residual variance, so the route and
 every df are unchanged by the units of the response or of time; next to it
 \code{vc_cov_reason}, why that covariance is unavailable --- \code{NA} when it was
 obtained, else \code{"singular fit"}, \code{"singularity check failed; treated as singular"}, \code{"sentinel"} (the default and the retried Hessian both left the
 valid region of the variance parameters), \code{"unstable numerical Hessian"},
-or \code{"Hessian not PD or not invertible"}; for the confidence, prediction
+or \code{"Hessian not PD or not invertible"} (on a fit with a variance
+parameter below about 1.8e-5 of the residual variance, a Hessian that gives
+no valid covariance is reported as \code{"unstable numerical Hessian"}, the
+same reason as a failed half-step check); for the confidence, prediction
 and new-group-mean intervals (random intercept and random slope)
 \code{df_fallback_reason},
 per row, why the default Satterthwaite df fell back to containment (e.g.

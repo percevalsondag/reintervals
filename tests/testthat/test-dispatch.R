@@ -195,7 +195,10 @@ test_that("a boundary-adjacent non-singular random-slope fit: the half-step stab
   # t0 = 12, nu_F 19.13 vs 19.08 and nu_T 24.19 vs 24.12 (0.26% and 0.33%,
   # above the 1e-3 tolerance; nu_G at t0 = 12 is 12.16 at d = 0.05 and 11.87
   # at d = 2.5e-4), so Cov(phi) is unavailable ("unstable numerical Hessian")
-  # and nu_G falls back to containment. (Before the scale-free derivatives the
+  # and nu_G falls back to containment. (That is the path on the development
+  # machine, macOS arm64 with R 4.5.3; on the CI runners, macOS included,
+  # lme4's default stop differs slightly and the d = 1e-3 retry is not PD. On a near-boundary fit that failure carries
+  # the same reason, so the assertions below hold on either path.) (Before the scale-free derivatives the
   # retry was accepted here only because s2_1 = 1.83e-5 sat just above
   # zero.tol in these units; at y x 0.9 it was not.)
   set.seed(20261026L + 100000L * 3L + 1084L)

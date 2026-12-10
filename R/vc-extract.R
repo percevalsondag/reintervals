@@ -145,7 +145,10 @@
 ## also gives a PD covariance and every Satterthwaite df built on the two
 ## agrees to 1e-3 relative (.df_stable); otherwise the covariance is
 ## unavailable (reason "unstable numerical Hessian"). Fits with every
-## |psi_j| >= 1.78e-5 skip the guard.
+## |psi_j| >= 1.78e-5 skip the guard. On a non-singular fit that triggers the
+## guard, a Hessian that gives no valid covariance at all is also reported as
+## "unstable numerical Hessian" (.vfun_vc_cov; .theta_cov): which of the two
+## failures occurs there depends on round-off-level differences in the optimum.
 .nd_unstable_psi <- function(x, s = .nd_scale(x)) {
   any(abs(x / s) < sqrt(.Machine$double.eps / 7e-7))
 }
@@ -235,6 +238,9 @@
     else if (singular) "singular fit"
     else if (is.null(hmat)) "the REML Hessian could not be computed"
     else if (unstable) "unstable numerical Hessian"
+    ## a non-PD covariance on a near-boundary fit: the same label as the guard
+    ## (the same rule as .vfun_vc_cov)
+    else if (is.null(cov_theta) && .nd_unstable_psi(th, s)) "unstable numerical Hessian"
     else if (is.null(cov_theta)) "non-PD covariance of the variance components"
     else "non-finite df"
   list(sigmaT2 = sigmaT2,

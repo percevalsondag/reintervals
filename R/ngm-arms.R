@@ -121,7 +121,7 @@
     .abort("Internal: unknown ngm_method arm '", arm, "'.",
            class = "reintervals_error_internal")
   }
-  if (any(!is.finite(W) | W <= 0)) {
+  if (any(.zero_variance(W, lme4::getME(model, "y")))) {
     .abort("The new-group-mean variance W is not positive for this fit; the ",
            "ngm_method = \"", arm, "\" interval is not available.",
            class = "reintervals_error_numerical")
@@ -209,7 +209,7 @@
   }
   list(K = K, Ybar = mean(Yk), S2L = stats::var(Yk),
        S2E = if (n > 2L * K) sse / (n - 2L * K) else NA_real_, df_E = n - 2L * K,
-       abar = mean(a), a = a)
+       abar = mean(a), a = a, y = y)
 }
 
 ## slope_ngm_method = "fv-anova": Ybar_fit +/- t_{K-1} S_L sqrt(1 + 1/K), one
@@ -221,7 +221,7 @@
     L <- .lotline(y, time, batch, t0)
     W <- L$S2L * (1 + 1 / L$K)
     df <- L$K - 1
-    if (!is.finite(W) || W <= 0) {
+    if (.zero_variance(W, y)) {
       .abort("The per-lot fitted values at t0 = ", t0, " are all equal, so the ",
              "fv-anova new-group-mean variance is zero; the interval is not available.",
              class = "reintervals_error_numerical")

@@ -172,6 +172,59 @@ test_that("vc_cov_reason 'unstable numerical Hessian' (rep-1084 boundary-adjacen
   skip_if(isTRUE(lme4::isSingular(fm)), "the fit is singular on this platform")
   r <- rs_calls(fm, data.frame(time = c(6, 12)))
   expect_reason(r, "unavailable", "unstable numerical Hessian")
+  ## The same fit with theta[3] (the slope SD, 9.8e-4 at lme4's default stop)
+  ## moved by +0.3%: on the development machine (macOS arm64) the d = 1e-3
+  ## retry is then not PD instead of failing the half-step check, the path the
+  ## original fit takes on the CI runners. Either branch carries the one label on a near-boundary fit.
+  th <- lme4::getME(fm, "theta"); th[3] <- th[3] * 1.003
+  fm2 <- suppressWarnings(suppressMessages(stats::update(fm, start = list(theta = th),
+           control = lme4::lmerControl(optCtrl = list(maxeval = 1)))))
+  skip_if(isTRUE(lme4::isSingular(fm2)), "the nudged fit is singular on this platform")
+  expect_true(.nd_unstable_psi(.vfun_parse(fm2)$phi))
+  expect_reason(rs_calls(fm2, data.frame(time = c(6, 12))), "unavailable", "unstable numerical Hessian")
+})
+
+test_that("a near-boundary fit whose Hessian gives no valid covariance reports 'unstable numerical Hessian' (random slope and random intercept)", {
+  skip_if_not_installed("lme4")
+  ## sleepstudy, with the two predicates mocked: no PD covariance from any
+  ## Hessian (.is_pd_cov) on a fit flagged near-boundary (.nd_unstable_psi).
+  ## Without the near-boundary flag the label stays "Hessian not PD or not
+  ## invertible" (random slope) / "non-PD covariance of the variance
+  ## components" (random intercept); the route, the dfs and the limits are the
+  ## same either way.
+  fs <- lmer_q(Reaction ~ Days + (Days | Subject), lme4::sleepstudy)
+  nd <- data.frame(Days = c(2, 5))
+  plain <- local({
+    local_mocked_bindings(.is_pd_cov = function(M, tol = 1e-8) FALSE)
+    rs_calls(fs, nd)
+  })
+  near <- local({
+    local_mocked_bindings(.is_pd_cov = function(M, tol = 1e-8) FALSE,
+                          .nd_unstable_psi = function(x, s) TRUE)
+    rs_calls(fs, nd)
+  })
+  expect_reason(plain, "unavailable", "Hessian not PD or not invertible")
+  expect_reason(near, "unavailable", "unstable numerical Hessian")
+  for (v in names(near)) {
+    expect_identical(near[[v]]$lower, plain[[v]]$lower, info = v)
+    expect_identical(near[[v]]$upper, plain[[v]]$upper, info = v)
+    expect_identical(dg(near[[v]])$df, dg(plain[[v]])$df, info = v)
+  }
+  fr <- lmer_q(Reaction ~ Days + (1 | Subject), lme4::sleepstudy)
+  L <- .fixed(fr, nd)$L
+  th_plain <- local({
+    local_mocked_bindings(.is_pd_cov = function(M, tol = 1e-8) FALSE)
+    .theta_cov(fr, L = L)
+  })
+  th_near <- local({
+    local_mocked_bindings(.is_pd_cov = function(M, tol = 1e-8) FALSE,
+                          .nd_unstable_psi = function(x, s) TRUE)
+    .theta_cov(fr, L = L)
+  })
+  expect_identical(th_plain$fallback_reason, "non-PD covariance of the variance components")
+  expect_identical(th_near$fallback_reason, "unstable numerical Hessian")
+  expect_identical(th_near$df_pi, th_plain$df_pi)
+  expect_null(th_near$cov_theta)
 })
 
 ## ---- random intercept: df_fallback_reason per row --------------------------

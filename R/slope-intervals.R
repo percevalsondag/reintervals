@@ -147,7 +147,7 @@
   tcrit <- function(df) if (sides == "two.sided") stats::qt(1 - (1 - level) / 2, df)
                         else stats::qt(level, df)
   value_rows <- function(est, W, df, rule, method, reason = NA_character_) {
-    if (any(!is.finite(W) | W <= 0)) {
+    if (any(.zero_variance(W, lme4::getME(model, "y")))) {
       .abort("The new-group-mean variance W is not positive for this fit (e.g. ",
              "all group means are identical, so the between-group mean square is ",
              "zero); the interval is not available.", class = "reintervals_error_numerical")
@@ -395,6 +395,21 @@
 ## S2E > 0. Uses the raw data only, not the fitted random-effects structure.
 ## No df fallback. One-sided: t_{1 - alpha}. df_E = 0 (every lot has exactly
 ## two observations) is an error: there is no residual variance to add.
+## Is a variance zero up to round-off? TRUE (elementwise) where W is not finite
+## or sqrt(W) <= 1e3 * .Machine$double.eps * max(|y|), y the response the
+## variance is computed from (W < 0 counts as 0). One test for every
+## zero-variance check of the interval engines (.pi_fv_anova, .ngm_fv_anova,
+## .fv_df_lots, the random-intercept new-group-mean rows): an exact `W <= 0`
+## depends on the platform's round-off (data on a common line give W = 0 on
+## one platform and W ~ 1e-30 on another). Scale-relative: the decision is
+## unchanged under y -> c y. A genuine relative SD of 1e-8 is far above the
+## threshold (about 2.2e-13 of max |y|).
+.zero_variance <- function(W, y) {
+  ys <- suppressWarnings(max(abs(y), na.rm = TRUE))
+  if (!is.finite(ys)) ys <- 0
+  !is.finite(W) | sqrt(pmax(W, 0)) <= 1e3 * .Machine$double.eps * ys
+}
+
 ## Effective (Satterthwaite) df of S2L = Y'AY, A = (I - J/K) / (K - 1), when
 ## the K per-lot fitted values at t0 are independent with variances
 ## v_k = max(VG_hat, 0) + a_k S2E (a_k the leverage of lot k at t0, VG_hat =
@@ -405,7 +420,7 @@
   K <- L$K; a <- L$a
   if (max(abs(a - L$abar)) <= 1e-12 * L$abar) return(K - 1)
   v <- max(L$S2L - L$abar * L$S2E, 0) + a * L$S2E
-  if (all(v == 0)) return(K - 1)
+  if (all(.zero_variance(v, L$y))) return(K - 1)
   AV <- (diag(K) - 1 / K) %*% diag(v, K) / (K - 1)
   sum(diag(AV))^2 / sum(AV * t(AV))
 }
@@ -426,7 +441,7 @@
     W <- W_L + L$S2E
     df_L <- .fv_df_lots(L)
     df <- W^2 / (W_L^2 / df_L + L$S2E^2 / L$df_E)
-    if (!is.finite(W) || W <= 0 || !is.finite(df) || df <= 0) {
+    if (.zero_variance(W, y) || !is.finite(df) || df <= 0) {
       .abort("The fv-anova prediction variance at t0 = ", t0, " is zero (equal per-lot ",
              "fitted values and no residual variation); the interval is not available.",
              class = "reintervals_error_numerical")

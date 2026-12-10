@@ -1,7 +1,11 @@
 R: 4.5.3
-lme4: 2.0.1
+lme4: 2.1.0
 pbkrtest: 0.5.5
 Matrix: 1.7.4
 nloptr: 2.2.1
 numDeriv: 2016.8.1.1
-Recorded: 2026-12-04
+OS: macOS 27.0
+arch: aarch64
+BLAS: /Library/Frameworks/R.framework/Versions/4.5-arm64/Resources/lib/libRblas.0.dylib
+LAPACK: /Library/Frameworks/R.framework/Versions/4.5-arm64/Resources/lib/libRlapack.dylib (3.12.1)
+Recorded: 2026-12-09

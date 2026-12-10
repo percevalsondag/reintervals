@@ -566,7 +566,8 @@ classes and warnings of the options named here are those of *Validation classes 
   step agrees: both positive definite, and every Satterthwaite df built on
   them (random slope: the mean-line, future-observation and between-group dfs
   at the call's time points; random intercept: the PI df and the CI df at the
-  call's rows) within 1e-3 relative. Otherwise it is unavailable (random slope:
+  call's rows) within 1e-3 relative. Otherwise, or when on such a fit the
+  Hessian gives no valid covariance at all, it is unavailable (random slope:
   `vc_cov_route = "unavailable"`), the default dfs fall back to containment
   with the reason "unstable numerical Hessian" in the df-fallback warning, and
   the `"broad-inference"` arms report `NA` limits. A failure of the
@@ -598,9 +599,11 @@ classes and warnings of the options named here are those of *Validation classes 
   df is unavailable is now reported per row in `attr(., "diagnostics")`:
   `vc_cov_reason` on the random-slope rows (`"singular fit"`, `"singularity
   check failed; treated as singular"`, `"sentinel"`, `"unstable numerical
-  Hessian"` or `"Hessian not PD or not invertible"`; `NA` when a covariance
-  was obtained) and `df_fallback_reason` on the random-intercept CI, PI and
-  new-group-mean rows (`NA` where the df did not fall back).
+  Hessian"` or `"Hessian not PD or not invertible"`, the latter only on fits
+  without a variance parameter below 1.8e-5 of the residual variance; `NA`
+  when a covariance was obtained) and `df_fallback_reason` on the
+  random-intercept CI, PI and new-group-mean rows (`NA` where the df did not
+  fall back).
 * The random-slope new-group-mean interval (and the random-slope
   confidence and prediction intervals) could return `(-Inf, Inf)` when the
   Hessian-Satterthwaite df was a tiny positive number (e.g. on a three-lot

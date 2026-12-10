@@ -48,7 +48,9 @@
 #     when oq_validated_environment() is TRUE (R and the versions of lme4,
 #     pbkrtest, Matrix, nloptr and numDeriv equal
 #     tests/testthat/oq-environment.dcf); otherwise it skips with the message
-#     "not the validated environment".
+#     "not the validated environment". The dcf also records the OS, the
+#     architecture and the BLAS and LAPACK of the validated environment (since
+#     2026-12-09; recorded, not compared by the gate).
 # =============================================================================
 
 PIN_TOL_CROSS <- 1e-4

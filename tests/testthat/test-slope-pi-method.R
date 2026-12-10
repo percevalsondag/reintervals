@@ -326,7 +326,9 @@ test_that("unbalanced design: fv_df_lots < K - 1 and equals tr(AV)^2 / tr((AV)^2
     expect_equal(dg(p)$df[i], W^2 / (WL^2 / ref + L$S2E^2 / L$df_E), tolerance = 1e-10)
   }
   ## the edge cases of .fv_df_lots
-  L <- list(K = 4, a = c(0.2, 0.5, 0.9, 1.4), abar = 0.75, S2L = 0, S2E = 0)
+  ## (y: the response the variances come from, as .lotline returns it; its
+  ## scale sets the zero-variance threshold, .zero_variance)
+  L <- list(K = 4, a = c(0.2, 0.5, 0.9, 1.4), abar = 0.75, S2L = 0, S2E = 0, y = c(1, 2, 3))
   expect_identical(.fv_df_lots(L), 3)                    # every v_k = 0 -> K - 1
   L$S2E <- 1                                             # VG_hat < 0: v_k = a_k S2E
   v <- L$a; ref <- sum(v - mean(v))^2 / sum(((diag(4) - 1 / 4) %*% diag(v))^2 * 1)
