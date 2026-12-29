@@ -47,8 +47,8 @@ random-slope models use the one-sided GPQ limit. See \link{reintervals-models}.}
 with the model. \code{"anova-mls"} is available for fixed-slope models and for
 intercept-only one-way models (Hoffman-Kringle); \code{"gpq"} for random-slope
 models and, validated with limitations (validation study 2), for random-intercept
-models with a single random factor (see the eligibility rule above). \code{"reml-mls"} is
-defunct (removed in 1.0.0) and errors.}
+models with a single random factor (see the eligibility rule above).
+\code{"reml-mls"} is defunct and errors.}
 
 \item{control}{\code{\link[=lmm_interval_control]{lmm_interval_control()}} tuning: the GPQ \code{seed} / \code{M}, the
 two-sided GPQ construction \code{gpq_two_sided}, and \code{reroute} with its
@@ -78,7 +78,7 @@ random-slope fit: the \code{"fv-anova"} new-group-mean rows, the
 default, and the \code{"fv-anova"} prediction rows, also when chosen by
 \code{slope_pi_method = "hybrid"}), or \code{"gpq"} (every GPQ row, including
 \code{slope_ngm_method = "gpq"});
-\item \code{construction}, the arm or rule actually used on the row after
+\item \code{construction}, the option or rule actually used on the row after
 defaults, caps, guards, fallbacks and reroute: on random-intercept
 confidence rows \code{"capped-kr"}, \code{"satterthwaite"}, \code{"kenward-roger"} or
 \code{"containment"}, and on prediction rows \code{"capped"},
@@ -86,26 +86,26 @@ confidence rows \code{"capped-kr"}, \code{"satterthwaite"}, \code{"kenward-roger
 the suffix \code{":containment"} where a cap, guard or fallback replaced its
 df by the containment df (e.g. \code{"capped-kr:containment"} where
 \code{df_C < df_KR}); on random-intercept new-group-mean rows
-\code{"package:<df_rule>"} (the 0.2.0 constructions, e.g.
-\code{"package:anova-satterthwaite"}) or the arm (\code{"broad-inference"},
+\code{"package:<df_rule>"} (e.g. \code{"package:anova-satterthwaite"}) or the option
+(\code{"broad-inference"},
 \code{"hts"}, \code{"classical"}); on random-slope rows \code{"k-minus-1"},
 \code{"hessian-satterthwaite"}, \code{"kenward-roger"} (confidence), \code{"reml"},
 \code{"fv-anova"}, \code{"hybrid:fv-anova"}, \code{"hybrid:reml"} (prediction),
 \code{"fv-anova"}, \code{"reml"}, \code{"broad-inference"}, \code{"gpq"} (new-group
 mean), with \code{":containment"} where the Hessian-Satterthwaite df fell
 back; on tolerance rows \code{"ems-mls"}, \code{"anova-mls"}, \code{"gpq-approx"},
-\code{"gpq-content"} (two-sided GPQ) or \code{"gpq"} (one-sided GPQ); a
-rerouted row (\code{reroute = TRUE}) is \code{"gpq-content"};
+\code{"gpq-content"} (two-sided GPQ) or \code{"gpq"} (one-sided GPQ); a row replaced
+by \code{reroute = TRUE} is \code{"gpq-content"};
 \item \code{validation_class}, the validation class of the row: \code{"a"}
 (validated), \code{"b"} (validated with limitations) or \code{"c"} (not
 validated), the worst class of every source that applies to the row
 (see section "Validation classes" in \code{\link[=lmm_interval_control]{lmm_interval_control()}});
-\item \code{design} (the route-independent model class, see
+\item \code{design} (the model class, whatever the method; see
 \link{reintervals-models});
 \item the per-row flags \code{singular}, \code{boundary}, \code{vg_floored}.
 \code{boundary} is advisory (the interval does not depend on it): on the random-slope
 confidence, prediction and new-group-mean rows computed from the
-fitted variance components (every arm but \code{"gpq"} and \code{"fv-anova"})
+fitted variance components (every option but \code{"gpq"} and \code{"fv-anova"})
 it is \code{TRUE} when some random-effect variance is below
 \code{1e-4} times the total variance, every term on the response scale
 (the intercept variance, the slope variance times the population
@@ -133,8 +133,8 @@ or, on a fit with a variance parameter below about 1.8e-5 of the residual
 variance, a covariance whose dfs changed by more than 1e-3 relative when
 the Hessian step was halved, or no valid covariance at all; the default
 dfs fall back to containment and
-the \code{"broad-inference"} arm reports \code{NA} limits); the Hessian is taken on
-the variance parameters divided by the residual variance, so the route and
+\code{"broad-inference"} reports \code{NA} limits); the Hessian is taken on
+the variance parameters divided by the residual variance, so this field and
 every df are unchanged by the units of the response or of time; next to it
 \code{vc_cov_reason}, why that covariance is unavailable --- \code{NA} when it was
 obtained, else a phrase: \code{"singular fit: a variance component is estimated as zero"}, \code{"lme4::isSingular() failed, so the fit is treated as singular"}, \code{"the likelihood could not be evaluated near the estimates"}
@@ -146,10 +146,9 @@ definite or cannot be inverted); for the confidence, prediction
 and new-group-mean intervals (random intercept and random slope)
 \code{df_fallback_reason},
 per row, why the default Satterthwaite df fell back to containment (e.g.
-a singular fit, \code{"the computed value is below 1"}, \code{"the computed value is not a finite number"}, or the \code{vc_cov_reason}; for the
-\code{ngm_method = "broad-inference"} arm, why its df could not be formed, the
-rows with \code{NA} limits), \code{NA} where it did not, and \code{NA} on the arms with
-no fallback (\code{slope_ci_df = "kenward-roger"} / \code{"k-minus-1"},
+a singular fit, \code{"the computed value is below 1"}, \code{"the computed value is not a finite number"}, or the \code{vc_cov_reason}; for \code{ngm_method = "broad-inference"}, why its df could not be formed, the
+rows with \code{NA} limits), \code{NA} where it did not, and \code{NA} with the options that
+have no fallback (\code{slope_ci_df = "kenward-roger"} / \code{"k-minus-1"},
 \code{slope_ngm_method = "fv-anova"} / \code{"broad-inference"} / \code{"gpq"} and the
 \code{"fv-anova"} prediction rows; the \code{"reml"} new-group-mean and prediction
 rows carry the reason); on GPQ rows
@@ -158,15 +157,13 @@ error \code{se}; and any GPQ / ANOVA intermediates);
 \code{attr(., "grouping")} is the random-intercept topology (\code{"oneway"},
 \code{"nested"}, \code{"crossed"}, or \code{NA} for slope models);
 \code{attr(., "validation_notes")} is a character vector with the text of each
-distinct reason for a class b or c row (the failing region and its worst
-coverage), empty when every row is class a.
+distinct reason for a class b or c row (the designs with low coverage and the
+lowest coverage), empty when every row is class a.
 }
 \description{
-One of the four interval verbs, and the dispatched tolerance interval. It
-classifies the fitted model and routes by random/fixed structure and the
-tolerance target (\code{over}) to the engine selected for that case (the
-validation class of each route is in \code{vignette("validation-summary")}) ---
-all transparently:
+One of the four interval verbs. The method depends on the random and fixed
+effects of the fitted model and on the tolerance target (\code{over}). The validation
+class of each method is in \code{vignette("validation-summary")}. The methods are:
 }
 \details{
 \itemize{
@@ -179,9 +176,8 @@ Chen & van der Vaart (2022) to the GPQ draws (see
 It is a Monte-Carlo interval: set \code{lmm_interval_control(seed = )} for
 reproducibility (see Details); the default \code{M = 20000} is the size used
 in the validation studies. \code{attr(., "diagnostics")$route_reason} is \code{"auto"}, or
-\code{"method"} when \code{method = "gpq"} was passed. The REML closed-form interval
-(\code{method = "reml-mls"}) was removed in 1.0.0 in favor of GPQ; it
-now signals an error of class \code{reintervals_error_defunct}.
+\code{"method"} when \code{method = "gpq"} was passed. \code{method = "reml-mls"} is defunct
+and signals an error of class \code{reintervals_error_defunct}.
 \item \strong{Random intercept + fixed slope.} Clean balanced -> EMS engine; single-
 observation / staggered / unbalanced -> the Montes ANOVA/MLS closed form.
 \item \strong{Intercept-only one-way} (\code{y ~ 1 + (1 | g)}, one grouping factor, no
@@ -193,11 +189,10 @@ non-singular fit and differ on singular or unbalanced data.
 covariates, nested, crossed) -> EMS engine.
 \item \strong{\code{method = "gpq"} on a random-intercept model} (never chosen by
 \code{"auto"}; validated with limitations,
-validation study 2: the observation
-target passes every unit with \code{gpq_two_sided = "content"}, and with the
-default \code{"approx"} one-sided; the two-sided \code{"approx"} interval and the
-group-mean target under-cover in parts of the grid, see the known
-limitations below). The same GPQ
+validation study 2: for single observations it met the validation criteria with
+\code{gpq_two_sided = "content"}, and one-sided with the default \code{"approx"}; the
+coverage of the two-sided \code{"approx"} interval and of the group-mean target was
+too low in some designs, see the known limitations below). The same GPQ
 engine, on the random-intercept members of the Oliva-Aviles & Hauser
 (2025) class (their sections 4.1 and 4.3; the two-sided
 \code{gpq_two_sided = "content"} limit adapts Algorithm 2 of Chen & van der
@@ -256,7 +251,7 @@ SE of a specification limit has a seed-dependent pass/fail.
 
 \strong{Vectorised calls.} \code{P}, \code{level} (or \code{alpha}) and \code{sides} accept vectors;
 the result is their full cross product with the time points (see Value).
-On the GPQ route one call draws the pivots once and solves for the
+With the GPQ one call draws the pivots once and solves for the
 between-lot variance once per time point, then evaluates every content,
 confidence and side on those same draws, each row with its own Monte-Carlo
 SE. With an explicit \code{seed}, each row is identical to the scalar call with
@@ -266,11 +261,11 @@ draw their own seed, so the equality holds only with an explicit seed. The
 closed-form engines compute each combination with their scalar code.
 Warnings are signaled once per call (validation notices at most once per
 session; see section "Validation classes" in \code{\link[=lmm_interval_control]{lmm_interval_control()}}).
-Every GPQ row (both routes, the
-GPQ new-group-mean arm and \code{\link[=ti_gpq_raw]{ti_gpq_raw()}}) reports the number of draws \code{M}
+Every GPQ row (random slope and random intercept, the GPQ new-group mean and
+\code{\link[=ti_gpq_raw]{ti_gpq_raw()}}) reports the number of draws \code{M}
 in the diagnostics.
 
-On a random-slope model the GPQ route requires
+On a random-slope model the GPQ requires
 every lot to have at least two distinct time points and otherwise signals
 an error of class \code{reintervals_error_time_points} (the random-intercept GPQ
 has no such requirement). The GPQ interval works
@@ -282,28 +277,28 @@ same as on the correlated (unstructured) fit of the same data.
 
 GPQ tolerance-interval rows record \code{attr(., "diagnostics")$limitation_flag};
 the flagged rows are class b in \code{validation_class}, and
-\code{attr(., "validation_notes")} names the failing region of each flag and
-its worst coverage (the interval is unchanged). On the default route the
-class is not signaled; \code{method = "gpq"} on a random-intercept model, the
-user's choice, signals one \code{reintervals_validation_warning} per session.
+\code{attr(., "validation_notes")} names the designs with low coverage for each flag
+and the lowest coverage (the interval is unchanged). The class of a default is
+not signaled; \code{method = "gpq"} on a random-intercept model, which is not a
+default, signals one \code{reintervals_validation_warning} per session.
 The flags are set only for the side, target and confidence
-group (below 0.95, or 0.95 and above) where the validation found a
-stratum below nominal:
+group (below 0.95, or 0.95 and above) where the validation studies found low
+coverage:
 \itemize{
-\item random-slope route and \code{\link[=ti_gpq_raw]{ti_gpq_raw()}}, one-sided rows (validation study 1):
+\item random-slope models and \code{\link[=ti_gpq_raw]{ti_gpq_raw()}}, one-sided rows (validation study 1):
 \code{"gpq_one_sided_lowconf"} (confidence below 0.95, either target),
 \code{"gpq_one_sided_group_mean"} (confidence 0.95 or above,
 \code{over = "group_mean"}, \code{c_resid = 0} in \code{\link[=ti_gpq_raw]{ti_gpq_raw()}}) and
 \code{"gpq_one_sided_observation"} (confidence 0.95 or above, observation
-target: the upper limit only); worst coverage
+target: the upper limit only); lowest coverage
 validation study 1: lowest coverage 0.879 at nominal 0.90 and 0.936 at nominal 0.95. Two-sided rows carry no flag, but not every two-sided setting met the validation criteria: in validation study 1 over = "group_mean", P 0.9, confidence 0.95 had lowest coverage 0.943 at nominal 0.95 (random intercept and slope, 10 lots, staggered entry, inside the observed time range). The data cannot identify such fits, so every two-sided row with over = "group_mean" at confidence 0.95 and above is class b; see vignette("validation-summary"), section "Where low coverage cannot be detected from the data";
-\item random-intercept route (\code{method = "gpq"}, validation study 2):
+\item random-intercept models (\code{method = "gpq"}, validation study 2):
 \code{"gpq_ri_group_mean"} (\code{over = "group_mean"}, every side, both
 \code{gpq_two_sided} values; the one-way design was tested with two
 observations per group) and \code{"gpq_ri_observation"} (two-sided
 \code{gpq_two_sided = "approx"}, observation target, on fixed-slope designs;
-\code{"content"} passes there). The one-sided observation-target limits have
-no failing stratum in validation study 2 and carry no flag.
+\code{"content"} passes there). The one-sided observation-target limits had no low
+coverage in validation study 2 and carry no flag.
 }
 
 Rows outside these cases have \code{limitation_flag = NA}.
@@ -334,22 +329,23 @@ section "Where low coverage cannot be detected from the data".
 \section{Known limitation (two-sided MLS tolerance interval under extrapolation)}{
 
 On random-intercept models the two-sided \code{ems-mls} and \code{anova-mls}
-intervals (auto or forced) can under-cover at an evaluation point beyond
+intervals (auto or forced) can have low coverage at an evaluation point beyond
 the observed range of the time covariate (or of another numeric
 covariate), typically with a small between-lot variance. When some
 evaluation point lies beyond the observed range of a numeric covariate,
-the two-sided rows there are class b, and the note (\code{limitation = "ti_mls_extrapolation"}, not signaled on the default route) gives the
-coverage of the auto route in its failing validation-study-2 cells
-(validation study 2: lowest coverage 0.866 at nominal 0.90 and 0.859 at nominal 0.95) and names \code{method = "gpq"} with
+the two-sided rows there are class b, and the note (\code{limitation = "ti_mls_extrapolation"}, not signaled for the default) gives
+the coverage of the default in the designs of validation study 2 with low
+coverage (validation study 2: lowest coverage 0.866 at nominal 0.90 and 0.859 at nominal 0.95) and names \code{method = "gpq"} with
 \code{lmm_interval_control(gpq_two_sided = "content")} as validated for this
-case, and \code{reroute = TRUE} as available but not validated. A forced engine that the auto route would not use
+case, and \code{reroute = TRUE} as available but not validated. A forced engine that
+\code{"auto"} would not use
 (\code{method = "ems-mls"} on a one-way or non-clean-balanced fixed-slope
-model, \code{method = "anova-mls"} on a clean balanced one) is the user's
-choice: its two-sided rows are class b
+model, \code{method = "anova-mls"} on a clean balanced one) is not a default: its
+two-sided rows are class b
 (validation study 2: 0/4 units pass for each forced
 engine) and its one-sided rows class c (never simulated), each with one
 \code{reintervals_validation_warning} per session.
-Every two-sided row of these routes reports in \code{attr(., "diagnostics")}:
+Every two-sided row of these intervals reports in \code{attr(., "diagnostics")}:
 \itemize{
 \item \code{ti_R}, the variance of the predicted mean at the evaluation point over
 the estimated total variance: on \code{ems-mls} rows
@@ -358,17 +354,15 @@ the predicted mean; \verb{sigma2_t = sum_j k_j EMS_j}); on \code{anova-mls} rows
 \code{1 / n_E = VhatYh / Vhat_Y} (the Montes / Hoffman-Kringle variance of the
 center over the content variance);
 \item \code{ti_df_T}, the Satterthwaite df of \code{sigma2_t} from the expected-mean-square
-decomposition, \verb{(sum_j k_j EMS_j)^2 / sum_j (k_j EMS_j)^2 / df_j}, on
-either route (\code{NA} when the decomposition is unavailable);
+decomposition, \verb{(sum_j k_j EMS_j)^2 / sum_j (k_j EMS_j)^2 / df_j}, for both
+engines (\code{NA} when the decomposition is unavailable);
 \item \code{rerouted} and \code{reroute_reason} (see \code{reroute} in
 \code{\link[=lmm_interval_control]{lmm_interval_control()}}): \code{FALSE} / \code{NA} unless \code{reroute = TRUE}.
 }
 
-One-sided rows carry \code{NA} (\code{reroute_reason = "not_applicable"}), as do the
-GPQ routes (random slope, \code{method = "gpq"}). \code{ti_R} and \code{ti_df_T} are
-diagnostics only: validation study 2 validated no warning threshold on
-them, and the provisional predicate warning of the development versions
-(\code{ti_warn_R}, \code{ti_warn_dfT}, \code{ti_warn_fired}) was removed.
+One-sided rows carry \code{NA} (\code{reroute_reason = "not_applicable"}), as do the GPQ
+rows (random slope, \code{method = "gpq"}). \code{ti_R} and \code{ti_df_T} are
+diagnostics only: validation study 2 validated no warning threshold on them.
 }
 
 \section{Availability}{
@@ -381,21 +375,21 @@ term, three grouping factors other than two crossed factors with their
 interaction, or four or more grouping factors), \code{\link[=ti_lmm]{ti_lmm()}} and
 \code{\link[=new_group_mean_lmm]{new_group_mean_lmm()}} signal an error; \code{\link[=ci_lmm]{ci_lmm()}} and \code{\link[=pi_lmm]{pi_lmm()}} remain
 available for those models; their rows are class c, with a
-\code{reintervals_design_warning} on every call, because no validation-study
-cell covers these designs.
+\code{reintervals_design_warning} on every call, because the validation studies did
+not simulate these designs.
 
 The fixed-slope design has one grouping factor. A random intercept with
 nested or crossed grouping factors and a fixed slope (one numeric covariate
 varying within groups) is refused by \code{\link[=ti_lmm]{ti_lmm()}} for every method, with an
 error of class \code{reintervals_error_design}; \code{\link[=ci_lmm]{ci_lmm()}} and \code{\link[=pi_lmm]{pi_lmm()}} are
 computed for it, and \code{\link[=new_group_mean_lmm]{new_group_mean_lmm()}} on nested and
-crossed-with-interaction designs. No validation-study cell covers these
+crossed-with-interaction designs. The validation studies did not simulate these
 designs: on nested and crossed-with-interaction designs the rows of the
 three verbs are class c, with a \code{reintervals_design_warning} on every call
 (class
 c),
-and on crossed designs without interaction \code{\link[=ci_lmm]{ci_lmm()}} and \code{\link[=pi_lmm]{pi_lmm()}} signal
-the off-catalog warning above.
+and on crossed designs without interaction \code{\link[=ci_lmm]{ci_lmm()}} and \code{\link[=pi_lmm]{pi_lmm()}} signal the
+design warning above.
 
 On any other design outside the simulated set (see \code{\link[=ci_lmm]{ci_lmm()}}), for
 example a random intercept with a within-group covariate and another
@@ -410,13 +404,12 @@ ti_lmm(fh, P = 0.95, level = 0.90)
 # random intercept + fixed slope (clean balanced) -> EMS engine
 fi <- lme4::lmer(Reaction ~ Days + (1 | Subject), data = lme4::sleepstudy)
 ti_lmm(fi, newdata = data.frame(Days = 0))
-# random slope -> GPQ (both targets). M = 2000 keeps the example fast; the
-# default M = 20000 is the validated size.
+# random slope -> GPQ (both targets), with the default M = 20000 draws
 fs <- lme4::lmer(Reaction ~ Days + (1 + Days | Subject), data = lme4::sleepstudy)
 ti_lmm(fs, newdata = data.frame(Days = 5),
-       control = lmm_interval_control(seed = 1, M = 2000))
+       control = lmm_interval_control(seed = 1))
 ti_lmm(fs, newdata = data.frame(Days = 5), over = "group_mean",
-       control = lmm_interval_control(seed = 1, M = 2000))
+       control = lmm_interval_control(seed = 1))
 }
 \references{
 Oliva-Aviles C, Hauser P (2025). Tolerance intervals under a class of unbalanced linear mixed models.

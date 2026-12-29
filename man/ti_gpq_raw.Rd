@@ -43,21 +43,22 @@ An \code{lmm_interval} data frame, one row per \code{t0}: \code{time}, \code{typ
 \code{estimate}, \code{lower}, \code{upper}, \code{level}, \code{P}, \code{sides}, \code{method = "gpq"},
 \code{construction} (\code{"gpq-approx"} or \code{"gpq-content"}),
 \code{design = "random_slope_correlated"}, plus the flag columns. The
-diagnostics attribute carries the same fields as the \code{\link[=ti_lmm]{ti_lmm()}} GPQ route
+diagnostics attribute carries the same fields as the GPQ rows of \code{\link[=ti_lmm]{ti_lmm()}}
 (\code{df}, \code{tau2_med}, \code{s2e_med}, \code{frac_boundary}, \code{K}, \code{df_resid}, \code{phi1},
 \code{c_resid}, \code{route_reason = "method"}, \code{n_na_draws}, \code{mc_se_lower},
 \code{mc_se_upper}, \code{gpq_seed}, \code{rng_kind}, \code{mc_sections}, \code{M},
 \code{limitation_flag}), and the \code{validation_class} column and
-\code{attr(., "validation_notes")} of \code{\link[=ci_lmm]{ci_lmm()}} (Value). One-sided rows in
-the failing regions are class b, as documented in \code{\link[=ti_lmm]{ti_lmm()}} (section
+\code{attr(., "validation_notes")} of \code{\link[=ci_lmm]{ci_lmm()}} (Value). One-sided rows are class b
+where the validation studies found low coverage, as documented in \code{\link[=ti_lmm]{ti_lmm()}}
+(section
 "Known limitation (GPQ limits)"; \code{c_resid = 0} is the batch-mean target);
 \code{M} below 20000 makes every row class c.
 }
 \description{
 The Oliva-Aviles & Hauser (2025) generalized-pivotal-
 quantity tolerance interval for the random-intercept + random-slope stability
-model, from raw \verb{(y, time, batch)} vectors without a fitted \code{lmer} model. The
-fit-based dispatcher \code{\link[=ti_lmm]{ti_lmm()}} uses it for every random-slope tolerance
+model, from raw \verb{(y, time, batch)} vectors without a fitted \code{lmer} model.
+\code{\link[=ti_lmm]{ti_lmm()}} uses it for every random-slope tolerance
 interval (both targets, all sides); use \code{ti_gpq_raw()} directly when you have
 data but no model object.
 }
@@ -76,13 +77,14 @@ class \code{reintervals_error_time_points}, naming the batches).
 fm <- lme4::lmer(Reaction ~ Days + (1 + Days | Subject), data = lme4::sleepstudy)
 d <- lme4::sleepstudy
 ti_gpq_raw(d$Reaction, d$Days, d$Subject, t0 = 5,
-           control = lmm_interval_control(seed = 1, M = 2000))
+           control = lmm_interval_control(seed = 1))
 }
 \references{
 Oliva-Aviles C, Hauser P (2025). Tolerance intervals under a class of unbalanced linear mixed models.
 \emph{Technometrics} 67(2):193-202. \doi{10.1080/00401706.2024.2407324}
 }
 \seealso{
-\code{\link[=ti_lmm]{ti_lmm()}} (the dispatcher), \code{\link[=ti_anova_raw]{ti_anova_raw()}} (the ANOVA raw engine),
+\code{\link[=ti_lmm]{ti_lmm()}} (from a fitted model), \code{\link[=ti_anova_raw]{ti_anova_raw()}} (the ANOVA raw
+engine),
 \link{reintervals-models}.
 }

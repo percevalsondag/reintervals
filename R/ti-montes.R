@@ -169,15 +169,15 @@
 
 #' ANOVA/MLS tolerance interval from raw data (direct engine, advanced)
 #'
-#' Tier-2 direct engine: the published closed-form (ANOVA mean-square / modified
+#' The published closed-form (ANOVA mean-square / modified
 #' large-sample) tolerance interval from raw vectors, without a fitted `lmer`
 #' model. Two cases share one estimator (the *unweighted lot-mean* ANOVA):
 #'
 #' * **With a time covariate** (`time`, `t0` given): the Montes, Burdick &
 #'   Leblond (2019, Section 2.1.2 and Table II; data in their Appendix A)
 #'   interval for the random-intercept + fixed-slope
-#'   stability model. [ti_lmm()] routes single-observation / staggered
-#'   fixed-slope designs here automatically.
+#'   stability model. [ti_lmm()] uses it by default for fixed-slope designs with
+#'   single-observation lots or staggered entry.
 #' * **Without one** (`time = NULL`, `t0 = NULL`): the Hoffman & Kringle (2005)
 #'   two-sided interval for the one-way random-effects model, balanced or
 #'   unbalanced (restated in Hoffman & Kringle 2007, Eqs. 1-2). It is the same
@@ -235,7 +235,7 @@
 #'   Hoffman D, Kringle R (2007). A total error approach for the validation of
 #'   quantitative analytical methods. *Pharmaceutical Research*
 #'   24(6):1157-1164. \doi{10.1007/s11095-007-9242-3}
-#' @seealso [ti_lmm()] (the dispatcher), [ti_gpq_raw()] (the GPQ raw engine),
+#' @seealso [ti_lmm()] (from a fitted model), [ti_gpq_raw()] (the GPQ raw engine),
 #'   [hk_assay], [reintervals-models].
 #' @examples
 #' lot <- rep(c("A", "B", "C", "D", "E", "F"), c(6, 5, 2, 5, 2, 1))

@@ -44,11 +44,11 @@
 #'     `ems-mls` \tab `ems-mls` \tab `anova-mls` (Hoffman & Kringle) \tab
 #'     `anova-mls` \cr
 #'   random intercept, one-way with covariates \tab `ems-mls` \tab `ems-mls`
-#'     \tab `ems-mls` \tab `ems-mls` (Gm) \cr
+#'     \tab `ems-mls` \tab `ems-mls` \cr
 #'   random intercept, nested \tab `ems-mls` \tab `ems-mls` \tab `ems-mls`
-#'     \tab `ems-mls` (Gm) \cr
+#'     \tab `ems-mls` \cr
 #'   random intercept, crossed with interaction \tab `ems-mls` \tab `ems-mls`
-#'     \tab `ems-mls` \tab `ems-mls` (Gv) \cr
+#'     \tab `ems-mls` \tab `ems-mls` \cr
 #'   crossed random intercepts without their interaction, three grouping factors
 #'     other than crossed with interaction, or 4+ grouping factors \tab
 #'     `ems-mls` \tab `ems-mls` \tab error \tab error \cr
@@ -62,10 +62,7 @@
 #'     `gpq` (both `over` targets, all sides) \tab `fv-anova` \cr
 #' }
 #' Every random-slope tolerance interval is GPQ (Monte Carlo; default
-#' `M = 20000`, the size of the validation studies). The REML closed-form
-#' tolerance interval (`method = "reml-mls"`) was removed in 1.0.0 in favor
-#' of GPQ.
-#' The random-intercept confidence
+#' `M = 20000`, the size of the validation studies). The random-intercept confidence
 #' interval uses the Kenward-Roger standard error (\pkg{pbkrtest}) with the
 #' Kenward-Roger df capped at the containment df (`A - 1` one-way or
 #' nested, `min(A, B) - 1` crossed, `K - 1` fixed slope); the prediction
@@ -75,7 +72,7 @@
 #'
 #' **One-sided intervals** (`sides = "lower"` / `"upper"`) are available from
 #' every verb. CI, PI, and new-group mean keep the two-sided center, variance,
-#' and df with `t_{1 - alpha}` (except the GPQ new-group-mean arm, whose
+#' and df with `t_{1 - alpha}` (except the GPQ new-group mean, whose
 #' limits are GPQ quantiles). One-sided tolerance limits: `anova-mls` uses
 #' Hoffman's (2010) one-sided limit; `ems-mls` uses the package's extension of
 #' Hoffman's limit to the Francq bound
@@ -84,13 +81,13 @@
 #'
 #' **Scope.** General fixed effects are supported for random-intercept
 #' models; random-slope models are supported for a single continuous covariate (the
-#' stability design). The two tier-2 direct engines [ti_anova_raw()] and
-#' [ti_gpq_raw()] compute from raw `(y, time, group)` vectors without a fit.
+#' stability design). The functions [ti_anova_raw()] and [ti_gpq_raw()] compute
+#' tolerance intervals from raw `(y, time, group)` vectors without a fit.
 #'
 #' @section Validation:
-#' Every selectable option value is verified on continuous integration
-#' against a published example, an independent implementation, an analytic
-#' result, or an exact composition of verified values. The published examples
+#' Every selectable option value is verified against a published example, an
+#' independent implementation, an analytic
+#' result, or an exact combination of verified values. The published examples
 #' reproduced include the Francq, Lin & Hoyer (2019) worked numbers, the
 #' Montes-Burdick-Leblond (2019) Appendix A tolerance interval `(57.25, 75.41)`
 #' and the GPQ content variance of the Oliva-Aviles & Hauser (2025) closed form

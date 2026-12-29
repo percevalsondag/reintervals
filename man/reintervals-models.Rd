@@ -9,9 +9,9 @@
 a fixed slope, and a random intercept with a correlated or independent random
 slope (single grouping factor, fixed part \code{~ 1 + time}). The interval verbs
 (\code{\link[=ci_lmm]{ci_lmm()}}, \code{\link[=pi_lmm]{pi_lmm()}}, \code{\link[=ti_lmm]{ti_lmm()}}, \code{\link[=new_group_mean_lmm]{new_group_mean_lmm()}}) detect the class
-from the fitted model and route to the engine selected for it
+from the fitted model and use the engine selected for it
 (engine map: \link{reintervals}, \code{vignette("choosing-an-interval")}); the class is
-reported back, route-independently, in the \code{design} column of the result.
+reported back, whatever the method, in the \code{design} column of the result.
 This page records the mapping from each model definition to its \code{design} tag.
 }
 \section{Model classes}{
@@ -59,11 +59,11 @@ random-slope PI (the default \code{slope_pi_method = "reml"}), and the random-sl
 CI and new-group mean with \code{slope_ci_df = "hessian-satterthwaite"} /
 \code{slope_ngm_method = "reml"}. Each such call signals one warning of class
 \code{reintervals_warning_df_fallback} (a child of \code{reintervals_warning_fallback})
-naming the verb, the df used, and the reason when known. The 1.0.0 defaults
+naming the verb, the df used, and the reason when known. The defaults
 \code{ci_df = "capped-kr"}, \code{pi_df = "capped"}, \code{slope_ci_df = "k-minus-1"} and
 \code{slope_ngm_method = "fv-anova"} do not fall back (the capped PI uses the
-containment df whenever it is the smaller, a fallback included), and the
-other arms never fall back.
+containment df whenever it is the smaller, a fallback included), and the other
+options never fall back.
 }
 
 \section{Optimizer convergence}{
@@ -89,7 +89,7 @@ Every verb accepts \code{sides = "lower"} or \code{"upper"}.
 \itemize{
 \item Confidence, prediction, and new-group-mean intervals: the same center,
 variance, and df as the two-sided interval, with \verb{t_\{1 - alpha\}} in place
-of \verb{t_\{1 - alpha/2\}} (every engine except the GPQ new-group-mean arm,
+of \verb{t_\{1 - alpha/2\}} (every engine except the GPQ new-group mean,
 \code{slope_ngm_method = "gpq"}, whose limits are GPQ quantiles).
 \item Tolerance intervals, \code{anova-mls} (Hoffman-Kringle one-way and Montes
 fixed slope): Hoffman's (2010) one-sided limit

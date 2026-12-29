@@ -3,8 +3,9 @@
 Development version, not yet on CRAN; preview builds report version 0.2.0.9000.
 
 The 1.0.0 defaults and validation classes follow the pre-registered validation
-studies: study 1 (the methods as published) and its post hoc addendum, study 2
-(the 1.0.0 defaults on fresh data).
+studies: study 1 (the methods as published), study 2 (the 1.0.0 defaults on fresh
+data) and study 3 (confidence levels). Studies 2 and 3 were planned after the
+results of study 1 were known.
 `vignette("validation-summary")` gives the designs, the decision rule, the
 class of every option and the measured coverage of every limitation; its
 numbers, the numbers below and those in the validation notes are computed from the
@@ -34,24 +35,26 @@ study decision files by `data-raw/validation/make_evidence.R`.
   ratio to the Francq df 1.099, range 1.001-1.753, two-sided; 1.076, range
   1.001-1.551, one-sided) and identical elsewhere.
 * **`slope_ci_df = "k-minus-1"` is the default** for the random-slope
-  confidence interval (was `"hessian-satterthwaite"`; validation study 1: all three arms
-  pass, and `"k-minus-1"` is the arm selected in 24 of 29 strata one-sided and
+  confidence interval (was `"hessian-satterthwaite"`; validation study 1: all three
+  options pass, and `"k-minus-1"` is the one selected in 24 of 29 groups of designs
+  one-sided and
   23 of 29 two-sided). **What changes:** df = `K - 1`; the interval is
   usually slightly narrower (median width ratio 0.977, range 0.357-1.059,
   two-sided), much narrower where the Hessian-Satterthwaite df fell back to
   `K - 2` with few lots.
 * **`slope_ngm_method = "fv-anova"` is the default** for the random-slope
-  new-group-mean interval (was `"reml"`; validation study 1: the only arm that passes).
+  new-group-mean interval (was `"reml"`; validation study 1: the only option that
+  passes).
   **What changes:** median width ratio to `"reml"` 1.009, range
   0.391-3.273, two-sided, and **a lot with fewer than two distinct time
   points is now an error** of class `reintervals_error_time_points` (the
   0.2.0 default accepted it; use `slope_ngm_method = "reml"` there, validated
   with limitations).
-* Unchanged defaults: `slope_pi_method = "reml"` (validation study 2: no arm
-  passes), `ngm_method = "package"`, `gpq_two_sided = "approx"`, the
-  tolerance-interval routing (`method = "auto"`), `reroute = FALSE`.
-* The tolerance intervals, the GPQ intervals and every call with an explicit
-  arm are unchanged (bit-identical to the development version before the
+* Unchanged defaults: `slope_pi_method = "reml"` (validation study 2: no option
+  passes), `ngm_method = "package"`, `gpq_two_sided = "approx"`, the choice of the
+  tolerance interval (`method = "auto"`), `reroute = FALSE`.
+* The tolerance intervals, the GPQ intervals and every call with an explicit option
+  are unchanged (bit-identical to the development version before the
   switch, apart from the new `construction` column and the warnings).
 * The `reintervals_warning_df_fallback` message now names the rule without
   calling it the default ("the Satterthwaite df could not be used").
@@ -97,12 +100,12 @@ study decision files by `data-raw/validation/make_evidence.R`.
   printing a result adds a footer line when some row is class b or c. The
   classes come from the same evidence as the warnings of the development
   versions. A default is never signaled, whatever its class. A confidence
-  level outside the tested set, or a non-default arm at a level other than
+  level outside the tested set, or a non-default option at a level other than
   0.95, gives one message of class `reintervals_validation_message` per
   session for each verb, option and level;
   `options(reintervals.validation_messages = FALSE)` silences these messages
-  and nothing else. A non-default value of class b or c chosen by the user
-  (in `control` or by `method`) gives one warning of class
+  and nothing else. A requested non-default option of class b or c (in `control` or
+  by `method`) gives one warning of class
   `reintervals_validation_warning` per session for each option and value. A
   design outside the simulated set gives a warning of class
   `reintervals_design_warning` (also a `reintervals_validation_warning`) on
@@ -112,42 +115,43 @@ study decision files by `data-raw/validation/make_evidence.R`.
   `reintervals_warning_unvalidated` (removed) of the development versions
   no longer carry the validation classes. The section "Validation classes"
   of `?lmm_interval_control` has the table.
-* **No failing cell of a default is reported as class a** (preview 2).
-  Some failing cells of a default route are identified by no observable sign
-  of the call or fit (the variance components decide): the two-sided
-  tolerance interval of `method = "auto"` on the anova-mls route of
-  fixed-slope designs and on the ems-mls route of nested designs with a
-  within-group covariate, and the two-sided random-slope GPQ group-mean
+* **No design in which a default had low coverage is reported as class a.** In some
+  designs nothing in the call or the fit shows that a default can have low coverage,
+  because this depends on the true variances: the two-sided tolerance interval of
+  `method = "auto"` with `anova-mls` on fixed-slope designs and with `ems-mls` on
+  nested designs with a within-group covariate, and the two-sided random-slope GPQ
+  group-mean
   interval at confidence 0.95 and above (also `ti_gpq_raw()` with
-  `c_resid = 0`). Every row of such a route in the design block, side, target
-  and confidence group of those cells is now class b, silently, with a note
-  saying why; the notes of the observable signs are kept. The rows of the
-  same routes elsewhere keep the observable rule. The vignette section
-  *Failing regions without a warning* is now *Where low coverage
+  `c_resid = 0`). Every row of these defaults in these designs is now class b, for
+  the side, target and confidence concerned, silently, with a note saying why; the
+  notes of the observable signs are kept. In other designs the same defaults are
+  class b only where a sign shows it. The vignette section
+  that describes them is *Where low coverage
   cannot be detected from the data*. The interval values are unchanged.
-* Every non-default option value is now in one of three classes, computed
-  from the study units: **validated** (class a), **validated with
-  limitations** (class b where the value is applied in its failing region,
-  with a note naming the region in observable terms and its worst measured
-  coverage, only for the sides and confidence groups where the study found a
-  stratum below nominal) and **not validated** (class c: `reroute = TRUE`,
+* Every non-default option value is now in one of three classes, computed from the
+  study results: **validated** (class a), **validated with limitations** (class b on
+  every row, whatever the design, for the sides, targets and confidence groups where
+  the studies found low coverage, with a note naming the designs and the lowest
+  coverage) and **not validated** (class c: `reroute = TRUE`,
   `pi_df = "ratio-guard"` with `pi_df_ratio` outside [1.25, 1.5], `M` below
   20000 (a larger `M` only reduces the Monte-Carlo error and is not
-  reported), one-sided limits of a forced MLS engine). For example
-  `ci_df = "kenward-roger"` is class b in its region; `slope_ci_df =
+  reported), one-sided limits of a forced MLS engine). Defaults are classed by
+  region: class b only where the studies found low coverage, and on every row of a
+  design where that region cannot be detected from the data. For example
+  `ci_df = "kenward-roger"` is class b; `slope_ci_df =
   "hessian-satterthwaite"`, `pi_df = "containment"` and `ngm_method =
   "classical"` are class a. The warning field `limitation` is
   `"<option>:<value>"`.
-* New class-b regions of defaults (silent): the random-slope prediction interval
+* Class b defaults (silent): the random-slope prediction interval
   on every random-slope fit (`limitation = "slope_pi_method:reml"`, with
-  `slope_pi_method = "hybrid"` and its own region as the alternative); the
+  `slope_pi_method = "hybrid"` as the alternative); the
   random-intercept new-group mean on fixed-slope designs with few lots
   (`"ngm_method:package"`); the two-sided MLS tolerance interval at an
   evaluation point beyond the observed range of a covariate
   (`"ti_mls_extrapolation"`, which names `method = "gpq"` with
   `gpq_two_sided = "content"` as validated there and `reroute = TRUE` as not
-  validated). A forced MLS engine that the auto route would not use is the
-  user's choice: class b two-sided, class c one-sided, with one validation
+  validated). A forced MLS engine that `"auto"` would not use is class b two-sided,
+  class c one-sided, with one validation
   warning per session.
 * `method = "gpq"` on random-intercept models and `gpq_two_sided =
   "content"` are validated with limitations (validation study 2); the GPQ limitation
@@ -163,10 +167,10 @@ study decision files by `data-raw/validation/make_evidence.R`.
   diagnostics field `ti_warn_fired`. `ti_R` and `ti_df_T` stay as
   diagnostics. The 0.2.0 warnings on the single-observation fixed-slope CI /
   PI and on the Francq PI with five or fewer top-level groups are removed:
-  the new defaults pass there, and the regions are part of the class-b notes
+  the new defaults pass there, and these designs are part of the class-b notes
   of `ci_df = "satterthwaite"` and `pi_df = "francq-satterthwaite"`.
-* **New design warning on three design routes** that no
-  validation-study cell covers: `ci_lmm()` and `pi_lmm()` (and
+* **New design warning on three designs** that the validation studies did not
+  simulate: `ci_lmm()` and `pi_lmm()` (and
   `lmm_predict()` through them) on a random-intercept model that is crossed
   without its interaction term, has three grouping factors other than two
   crossed factors with their interaction (e.g. three-level nesting,
@@ -177,19 +181,19 @@ study decision files by `data-raw/validation/make_evidence.R`.
   class `reintervals_error_design` on these designs.
 * **New design warning on nested and
   crossed-with-interaction random intercepts with a fixed slope** (one numeric
-  covariate varying within groups), which no validation-study cell covers
+  covariate varying within groups), which the validation studies did not simulate
   either: `ci_lmm()`, `pi_lmm()` and `new_group_mean_lmm()` (and
   `lmm_predict()` through them). Class c and one warning on every call,
   naming the design and pointing to `vignette("validation-summary")`; the
   interval values are
   unchanged. `ti_lmm()` refuses these designs (below).
 * **Designs outside the simulated set now warn.** The hard-coded design
-  checks above are replaced by a list of covered design classes: the 14
-  classes of the 305 grid cells of validation studies 1 and 2 (random-effect structure;
+  checks above are replaced by a list of covered design classes: the 14 classes of
+  the 305 designs of validation studies 1 and 2 (random-effect structure;
   intercept only, one between-group covariate, one within-group covariate or
   a fixed time slope, read from the column space of the fixed-effects model
   matrix, so that `y ~ 0 + f` with `f` a factor is the design `y ~ 1 + f`;
-  balance where the routing depends on it), computed by
+  balance where the choice of the method depends on it), computed by
   `data-raw/validation/make_evidence.R` and listed in
   `vignette("validation-summary")`. All four verbs report class c and signal
   `reintervals_design_warning` on every call, naming the design, on a
@@ -198,8 +202,8 @@ study decision files by `data-raw/validation/make_evidence.R`.
   with a between-group covariate, or a random slope with an added random
   intercept of another factor (six new class-c design rows). A verb that
   refuses a design keeps its error; the interval values are unchanged.
-* **Confidence levels outside the simulated set are class c.** Steps 13 and
-  13b ran every confidence, prediction and new-group-mean unit at confidence
+* **Confidence levels outside the simulated set are class c.** Validation studies 1
+  and 2 ran every confidence, prediction and new-group-mean interval at confidence
   0.95. `ci_lmm()`, `pi_lmm()` and `new_group_mean_lmm()` (and
   `lmm_predict()` through them) report class c for the rows of a requested
   `level` (or `1 - alpha`) that is not a tested level, including a level
@@ -211,7 +215,7 @@ study decision files by `data-raw/validation/make_evidence.R`.
   enters only through the t quantile. `ti_lmm()` keeps its classes by content
   and confidence.
 * **Validation at confidence 0.80, 0.90 and 0.99 (validation study 3).** A third,
-  pre-registered study decided the six default arms of `ci_lmm()`, `pi_lmm()`
+  pre-registered study tested the six defaults of `ci_lmm()`, `pi_lmm()`
   and `new_group_mean_lmm()` at these levels by recomputing the stored
   validation study 1 and validation study 2 replicates (with new reruns where the decision needed
   them). These levels are now tested and are not class c by level.
@@ -219,9 +223,9 @@ study decision files by `data-raw/validation/make_evidence.R`.
   (class a at 0.95) is validated with limitations at 0.80 (two-sided) and 0.90
   (lower side), and `slope_pi_method = "reml"` and `ngm_method = "package"`
   are validated with limitations at every tested level. The rows of a
-  class-b default are class b, with a note naming the level, the failing
-  region at that level and its worst coverage; the 0.95 classes are not
-  carried to the other levels. Non-default arms away from 0.95 are class c,
+  class-b default are class b, with a note naming the level, the designs with low
+  coverage at that level and the lowest coverage; the 0.95 classes are not
+  carried to the other levels. Non-default options away from 0.95 are class c,
   with one `reintervals_validation_message` per session. The classes are
   read from the evidence
   (`data-raw/validation/make_evidence.R`, tables `level_classes` and
@@ -229,24 +233,24 @@ study decision files by `data-raw/validation/make_evidence.R`.
 * **The random-slope prediction interval is class b on every random-slope fit
   at 0.95.** The limitation of `slope_pi_method = "reml"` (the default)
   at confidence 0.95 applied to singular fits only (`limitation =
-  "slope_pi_singular"` in the release candidates). Its failing cells at 0.95
-  include non-singular fits below nominal, so it now applies to every
-  random-slope fit, for all three sides, as at 0.80, 0.90 and 0.99, with
-  `limitation = "slope_pi_method:reml"`. The note names the failing
-  regions of validation studies 1 and 2 with their worst coverage and keeps the
+  "slope_pi_singular"` in the release candidates). Low coverage at 0.95 also occurred on
+  non-singular fits, so it now applies to every random-slope fit, for all three sides, as at 0.80, 0.90 and 0.99, with
+  `limitation = "slope_pi_method:reml"`. The note names the designs with low
+  coverage in validation studies 1 and 2 with the lowest coverage and keeps the
   validation study 1 coverage on singular fits and the `"hybrid"` alternative. These
-  cells are no longer listed under *Where low coverage cannot be
+  results are no longer listed under *Where low coverage cannot be
   detected from the data* in `vignette("validation-summary")`. The classes, regions and interval values
   are unchanged.
 
 ## New output column
 
 * **`construction`**, a universal column of every result (after `method`):
-  the arm or rule actually used on the row after defaults, caps, guards,
+  the option or rule actually used on the row after defaults, caps, guards,
   fallbacks and reroute, e.g. `"capped-kr"` / `"capped-kr:containment"`
   (cap binds), `"capped"` / `"capped:containment"`, `"k-minus-1"`,
   `"fv-anova"`, `"hybrid:fv-anova"`, `"package:anova-satterthwaite"`,
-  `"anova-mls"`, `"gpq-approx"`, `"gpq-content"` (also on rerouted rows).
+  `"anova-mls"`, `"gpq-approx"`, `"gpq-content"` (also on rows replaced by
+  `reroute = TRUE`).
 * **`method` names the engine that computed the row**: `"fv-anova"` on the
   random-slope rows computed from the per-lot OLS lines (the
   `slope_ngm_method = "fv-anova"` new-group-mean rows, the new default, and
@@ -261,18 +265,19 @@ study decision files by `data-raw/validation/make_evidence.R`.
   every option, the known limitations, three errata found in the literature,
   and the note that intervals are pointwise in `t0`.
 * The validation evidence has eleven class-c "design" rows (tested region
-  "not simulated"): the three off-catalog routes above (option
+  "not simulated"): the three designs above (option
   `design (ci_lmm, pi_lmm)`), the nested and crossed fixed-slope designs
   (option `design (ci_lmm, pi_lmm, new_group_mean_lmm)`) and the six other
   designs outside the simulated set (option `design (every verb)`).
-  `data-raw/validation/make_evidence.R` generates every grid cell of validation study 1
-  (the grid of validation study 2 is a subset) with the study harness's generators,
+  `data-raw/validation/make_evidence.R` generates every design of validation study 1
+  (the designs of validation study 2 are a subset) with the study harness's
+  generators,
   classifies its grouping factors with the package's design classifier, and
-  stops if any cell is one of the first five designs; 305 cells, 0 hits. It
-  also fits every cell and records its design class: the covered list
+  stops if any design is one of the first five; 305 designs, 0 hits. It also fits
+  every design and records its design class: the covered list
   (`data-raw/validation/out/covered_designs.csv`, 14 classes) that the
   design warning reads.
-* Citation corrections from a provenance audit of every method route (the
+* Citation corrections from a provenance audit of every method (the
   register, `data-raw/validation/provenance_map.csv`, is checked against the
   code by `data-raw/validation/make_provenance.R`; neither is in the
   package). The negative-coefficient MLS bound is that of Ting, Burdick,
@@ -285,7 +290,8 @@ study decision files by `data-raw/validation/make_evidence.R`.
   balanced models; was cited as the Krishnamoorthy & Mathew 2004 eq. 17
   pivot with `z_p` replaced by a normal draw). The two-sided
   `gpq_two_sided = "content"` limit is an adaptation of Algorithm 2 of Chen &
-  van der Vaart (2022) to GPQ draws (was described as package-original).
+  van der Vaart (2022) to GPQ draws (was described as a construction of the
+  package).
   No interval changes.
 * New oracle test: Krishnamoorthy & Mathew (2004), Example 2 (sulfur; the
   (0.99, 0.95) upper tolerance limit for the true value, printed 4.9058 from
@@ -297,11 +303,12 @@ study decision files by `data-raw/validation/make_evidence.R`.
   factors and a fixed slope (one numeric covariate varying within groups),
   for every method, with an error of class `reintervals_error_design` that
   names the design and points to `vignette("validation-summary")`. These
-  models used to reach the one-factor fixed-slope routing and stop with an
+  models used to reach the code for one factor with a fixed slope and stop with an
   unclassed base-R error. Confidence, prediction and new-group-mean interval
   values on them are unchanged (computed, bit for bit as before) and now
-  are class c with the design warning (*Validation classes and warnings* above). No cell of validation study 1 or 2 has this design: `make_evidence.R` checks the 305 grid cells
-  and stops if one does (0 hits).
+  are class c with the design warning (*Validation classes and warnings* above). No
+  design of validation study 1 or 2 is of this kind: `make_evidence.R` checks the
+  305 designs and stops if one is (0 hits).
 * Attributions corrected (no interval changes). `slope_ci_df = "k-minus-1"`:
   the `K - 1` df is the package's construction, exact on balanced designs and
   class a from the studies; Chow & Shao (1991) are cited for the random-batch
@@ -309,7 +316,7 @@ study decision files by `data-raw/validation/make_evidence.R`.
   only. The Chow & Shao test compares the package with exact `t_23` limits
   computed from the paper's Table 2 data, which the paper does not print: it
   is recorded as an analytic check, not an oracle. The broad-inference
-  new-group-mean arms cite McLean, Sanders & Stroup (1991) for the broad
+  new-group-mean options cite McLean, Sanders & Stroup (1991) for the broad
   inference space only; the variance `W` and its df are the package's
   construction (derivation in `R/ngm-arms.R`). `ngm_method = "classical"`
   cites Meeker, Hahn & Escobar (2017, Section 4.7, eq. 4.7) in place of Hahn &
@@ -319,11 +326,10 @@ study decision files by `data-raw/validation/make_evidence.R`.
   such in the code and kept with their direct unit tests: the Ting et al.
   branch of the MLS bound, the `V_G` floor of the random-slope path and the
   containment fallback of the crossed new-group-mean df.
-* `vignette("choosing-an-interval")` lists the routes chosen by hand
-  (random-intercept `method = "gpq"`, the forced MLS engines, `reroute`,
+* `vignette("choosing-an-interval")` lists the expert options (random-intercept
+  `method = "gpq"`, the forced MLS engines, `reroute`,
   `ti_anova_raw()`, `ti_gpq_raw()`) and the refused nested or crossed
-  fixed-slope design in its model by verb table, each with its validation
-  class.
+  fixed-slope designs, each with its validation class.
 
 ## Other changes since 0.2.0
 
@@ -347,8 +353,8 @@ classes and warnings of the options named here are those of *Validation classes 
   change**.
   `attr(., "diagnostics")$route_reason` now takes the values `"auto"` and
   `"method"` (the 0.2.0 values `"none"`, `"singular"`, `"df_unavailable"`
-  and `"group_mean_target"` described the closed-form routing, which no
-  longer exists).
+  and `"group_mean_target"` described the choice of the closed form, which no longer
+  exists).
 * **Tag rename:** the random-slope confidence and prediction intervals
   (`slope_pi_method = "reml"`) and the `slope_ngm_method = "reml"` /
   `"broad-inference"` new-group-mean rows report `method = "reml"` (was
@@ -386,19 +392,20 @@ classes and warnings of the options named here are those of *Validation classes 
   points, random intercept and random slope) for the examples. Its help page
   gives the generating model.
 * **`ti_lmm(method = "gpq")` on random-intercept models** (validation study 2; the
-  default `"auto"` route is unchanged). The GPQ engine of Oliva-Aviles &
+  default is unchanged). The GPQ engine of Oliva-Aviles &
   Hauser (2025, Technometrics 67(2):193-202, doi:10.1080/00401706.2024.2407324)
   now also runs on the random-intercept members of its model class (their
   sections 4.1 and 4.3): one grouping factor with a random intercept only, any
   fixed effects with `W = (X0, Z)` of full column rank, single-observation
   lots allowed, residual df `n - q - K` > 0. Two- and one-sided, for both
   targets; `over = "group_mean"` (the lot-mean distribution) is new for
-  random-intercept models and exists only on this route. On the one-way model
+  random-intercept models and exists only with `method = "gpq"`. On the one-way
+  model
   the pivots are those of Liao, Lin & Iyer (2005, Technometrics 47(3):323-335,
   doi:10.1198/004017005000000102), whose sulfur example is reproduced within
   Monte-Carlo error. Random-slope GPQ results are unchanged (bit-identical).
   Two or more random factors (nested, crossed) still signal
-  `reintervals_error_method`. The diagnostics carry `M` on this route.
+  `reintervals_error_method`. The diagnostics carry `M`.
 * **`lmm_interval_control(gpq_two_sided = "content")`** (validation study 2). A
   two-sided GPQ tolerance interval that
   solves the content criterion of Liao, Lin & Iyer (2005, eq. 1) draw by draw
@@ -406,11 +413,12 @@ classes and warnings of the options named here are those of *Validation classes 
   in place of posterior draws and the GPQ median as center),
   in place of their Wald & Wolfowitz (1946) / Howe (1969) approximation
   `T +/- z_{(1+P)/2} R_zeta` (Oliva-Aviles & Hauser 2025, eq. 1), which stays
-  the default (`"approx"`, bit-identical). Every GPQ tolerance-interval route
-  (random slope, random intercept, `ti_gpq_raw()`), two-sided only; the option
+  the default (`"approx"`, bit-identical). Every GPQ tolerance interval (random
+  slope, random intercept, `ti_gpq_raw()`), two-sided only; the option
   is recorded per row in `attr(., "diagnostics")$gpq_two_sided`.
 * **Guarded prediction and confidence intervals for random-intercept models**
-  (package-original; `pi_df = "capped"` and `ci_df = "capped-kr"` are now the
+  (constructions of this package; `pi_df = "capped"` and `ci_df = "capped-kr"` are
+  now the
   defaults, see above).
   `lmm_interval_control(pi_df = "capped")` keeps the Francq center and
   variance with `df = min(df_F, df_C)` (`df_F` the Francq df after its
@@ -418,21 +426,22 @@ classes and warnings of the options named here are those of *Validation classes 
   only when `df_F / df_C >= pi_df_ratio` (new control, default 1.5, must be
   > 1). `ci_df = "capped-kr"` uses the Kenward-Roger standard error with
   `df = min(df_KR, df_C)`. The diagnostics of every random-intercept PI row
-  gain `df_F`, `df_C`, `pi_guard_fired` (the arm's predicate: `TRUE` on every
+  gain `df_F`, `df_C`, `pi_guard_fired` (whether its condition holds: `TRUE` on
+  every
   `"capped"` row, `df_F / df_C >= pi_df_ratio` on `"ratio-guard"` rows) and
-  `pi_cap_binds` (`df_C < df_F` on both arms), and of every random-intercept CI
+  `pi_cap_binds` (`df_C < df_F` with both options), and of every random-intercept CI
   row `df_KR`, `df_C` and `ci_cap_binds` (`NA` on random-slope rows). The
   constructions come from a post hoc training analysis of the data of validation study 1
   and were tested on fresh seeds in validation study 2.
-* **`lmm_interval_control(reroute = TRUE)`** (package-original; default
-  `FALSE`). Two-sided `ems-mls` /
+* **`lmm_interval_control(reroute = TRUE)`** (a construction of this package;
+  default `FALSE`). Two-sided `ems-mls` /
   `anova-mls` tolerance-interval rows of a random-intercept model with
   `R > ti_reroute_R` (default 0.25) and `df_T_hat >= ti_reroute_dfT` (default
   20) are computed with `method = "gpq"` and `gpq_two_sided = "content"` when
   the fit is eligible for the random-intercept GPQ, with the same seed / `M`
   contract as an explicit call; the rows carry `method = "gpq"`,
-  `rerouted = TRUE` and `reroute_reason`. On an ineligible fit nothing is
-  rerouted (`reroute_reason = "the Monte-Carlo interval is not available for this
+  `rerouted = TRUE` and `reroute_reason`. On an ineligible fit no row is replaced
+  (`reroute_reason = "the Monte-Carlo interval is not available for this
   model"`). `reroute` applies to this
   tolerance interval only; the guarded PI and CI are the `pi_df` / `ci_df`
   values above.
@@ -449,8 +458,8 @@ classes and warnings of the options named here are those of *Validation classes 
   `match.arg()` choice vector, which meant the same); a vector of sides gives one
   block of rows per side.
 * **One GPQ draw set per call.** A vectorised GPQ call (the random-slope
-  tolerance interval, both targets, and the `slope_ngm_method = "gpq"` arm)
-  draws the pivots once and solves for the between-lot variance once per time
+  tolerance interval, both targets, and the `slope_ngm_method = "gpq"` option) draws
+  the pivots once and solves for the between-lot variance once per time
   point, then evaluates every content, confidence and side on those same
   draws; each row keeps its own Monte-Carlo SE. With an explicit `seed`, every
   row is identical to the corresponding scalar call. With `seed = NULL` a
@@ -458,7 +467,7 @@ classes and warnings of the options named here are those of *Validation classes 
   each draw their own, so the equality then holds only with an explicit seed.
   `gpq_seed`, `rng_kind` and `mc_sections` stay per call. The other engines
   compute each combination with their scalar code. Warnings (extrapolation,
-  df fallback, unvalidated arm, limitation, singular fit) are signaled once
+  df fallback, option not validated, limitation, singular fit) are signaled once
   per call. Per-call diagnostics of the scalar anova-mls engine that depend on
   the combination or the time point (`n_E`, `U`, `C1`, `C2`) are row-aligned
   vectors in a vectorised call.
@@ -479,14 +488,14 @@ classes and warnings of the options named here are those of *Validation classes 
   Each option applies to one model structure and verb and is otherwise a
   no-op, so one control object can be reused across models. The diagnostics of
   every CI, PI and new-group mean record `ci_df_rule`, `slope_ci_df_rule` and
-  `pi_df_rule`: the arm applied, or `"not_applicable"`. Consequently
+  `pi_df_rule`: the option applied, or `"not_applicable"`. Consequently
   `ci_df = "kenward-roger"` on a random-slope model is now ignored (it was an
-  error); the random-slope Kenward-Roger arm is `slope_ci_df = "kenward-roger"`.
+  error); the random-slope Kenward-Roger option is `slope_ci_df = "kenward-roger"`.
   A failed Kenward-Roger df or variance under `slope_ci_df = "kenward-roger"`
-  is an error naming the arm (`reintervals_error_numerical`); a validation arm
-  never falls back to another df.
+  is an error naming the option (`reintervals_error_numerical`); this option never
+  falls back to another df.
 * **New-group-mean options** in `lmm_interval_control()` (recorded as
-  `ngm_arm` / `slope_ngm_arm` in the diagnostics; an arm not defined for the
+  `ngm_arm` / `slope_ngm_arm` in the diagnostics; an option not defined for the
   model or design is a no-op).
   - `ngm_method` (random intercept): `"package"` (default, the 0.2.0
     constructions); `"broad-inference"` (a prediction of a new group's mean
@@ -513,11 +522,11 @@ classes and warnings of the options named here are those of *Validation classes 
     generalized prediction interval on the GPQ tolerance-interval pivots, with
     the GPQ seed contract, common random numbers across `t0` and Monte-Carlo
     SE; the tolerance-interval draws are unchanged); `"fv-anova"`
-    (package-original lot-line interval on the per-lot OLS fitted values,
+    (a construction of this package on the per-lot OLS fitted values,
     `Ybar_fit +/- t_{K-1} S_L sqrt(1 + 1/K)`; now the default).
 * **`slope_pi_method`** in `lmm_interval_control()`: the random-slope
   prediction interval. `"reml"` (default) is the 0.2.0 interval, unchanged
-  bit for bit. `"fv-anova"` (package-original) is the
+  bit for bit. `"fv-anova"` (a construction of this package) is the
   `slope_ngm_method = "fv-anova"` construction plus the pooled within-lot
   residual variance, `Ybar_fit +/- t_df sqrt(S_L^2 (1 + 1/K) + S2_E)`, with
   the Satterthwaite df of the two mean squares (`K - 1` and `n - 2K` df).
@@ -529,16 +538,17 @@ classes and warnings of the options named here are those of *Validation classes 
   `tr(AV)^2 / tr((AV)^2)` with the per-lot variances
   `v_k = max(VG_hat, 0) + a_k S2_E` (`a_k` the lot's leverage at `t0`),
   reported as `fv_df_lots`: `K - 1` in balanced designs (identical results),
-  smaller when the lots' leverages differ. The `slope_ngm_method = "fv-anova"`
-  arm keeps `K - 1`. `"hybrid"` never errors where `"reml"` computes: when the
+  smaller when the lots' leverages differ. The option
+  `slope_ngm_method = "fv-anova"` keeps `K - 1`. `"hybrid"` never errors where
+  `"reml"` computes: when the
   fv-anova interval is infeasible on a singular fit it uses `"reml"` with a
   warning of class `reintervals_warning_hybrid_fallback` (a
   `reintervals_warning_fallback`), and records why in `slope_pi_route_reason`.
 * Random-slope prediction-interval rows now report `df_fallback_reason` in the
   diagnostics, per row, with the random-intercept semantics: why the default
   df fell back to containment (e.g. a singular fit), `NA` where it did not.
-* **GPQ reproducibility contract.** Every GPQ interval (`ti_lmm()` random-slope
-  route and `ti_gpq_raw()`) records `gpq_seed`, the integer seed actually used,
+* **GPQ reproducibility contract.** Every GPQ interval (`ti_lmm()` on random-slope
+  models and `ti_gpq_raw()`) records `gpq_seed`, the integer seed actually used,
   and `rng_kind`, the `RNGkind()` value in effect, in
   `attr(., "diagnostics")`. `lmm_interval_control(seed = <gpq_seed>)` with the
   same `M` under the same `rng_kind` returns an identical interval. With the
@@ -604,7 +614,7 @@ classes and warnings of the options named here are those of *Validation classes 
   `vc_cov_route = "unavailable"`), the default dfs fall back to containment
   with the reason "the uncertainty of the variance components could not be
   computed reliably" in the df-fallback warning, and
-  the `"broad-inference"` arms report `NA` limits. A failure of the
+  the `"broad-inference"` options report `NA` limits. A failure of the
   numerical gradient of the mean-line variance now gives the containment df
   with the reason "a numerical derivative failed" (and the df-fallback warning)
   instead of an error.
@@ -614,11 +624,11 @@ classes and warnings of the options named here are those of *Validation classes 
   of 0.90-0.98), because the numerical Hessian's first step (10% of each
   parameter) left the valid region, where the REML objective returns a
   sentinel value. The default random-slope CI / PI / new-group-mean dfs then
-  fell back to containment and the `"broad-inference"` new-group-mean arm
+  fell back to containment and the `"broad-inference"` new-group-mean option
   returned `NA` limits. When the default Hessian gives no valid covariance, it
   is now recomputed with a 0.1% first step, and the retry is accepted only when
   every evaluation stays in the valid region and the inverse is positive
-  definite. The route is reported as `vc_cov_route` (`"default"`,
+  definite. The way it was obtained is reported as `vc_cov_route` (`"default"`,
   `"retry-d1e-3"` or `"unavailable"`) in `attr(., "diagnostics")` of the
   random-slope `ci_lmm()`, `pi_lmm()`, `new_group_mean_lmm()` and
   `lmm_predict()`. Fits whose default Hessian was valid are unchanged.
@@ -626,9 +636,9 @@ classes and warnings of the options named here are those of *Validation classes 
   when `lme4::isSingular()` is `TRUE` (or the check fails) the random-slope
   path, like the random-intercept path, computes no Hessian (the REML optimum
   is on the boundary, where the inverse observed information is not a
-  covariance of the estimates). The route is `"unavailable"`, the default dfs
-  fall back to containment, and the `"broad-inference"` arm returns `NA`
-  limits; before, a singular random-slope fit got a covariance whenever the
+  covariance of the estimates). The field is `"unavailable"`, the default dfs fall
+  back to containment, and the `"broad-inference"` option returns `NA` limits;
+  before, a singular random-slope fit got a covariance whenever the
   numerical Hessian happened to be positive definite. Why a covariance or a
   df is unavailable is now reported per row in `attr(., "diagnostics")`:
   `vc_cov_reason` on the random-slope rows (a singular fit, a failed
@@ -650,10 +660,10 @@ classes and warnings of the options named here are those of *Validation classes 
   random-intercept confidence interval; it is now also the rule for the
   random-slope CI / PI / new-group-mean dfs (which fell back only on a
   non-finite or non-positive df), the random-intercept prediction interval's
-  Francq generalized-Satterthwaite df (which fell back only when the Hessian
-  route was unusable) and the crossed new-group-mean Satterthwaite df (which
+  Francq generalized-Satterthwaite df (which fell back only when the Hessian was
+  unusable) and the crossed new-group-mean Satterthwaite df (which
   fell back only on a non-finite or non-positive df).
-* The `"broad-inference"` new-group-mean arms (`ngm_method`,
+* The `"broad-inference"` new-group-mean options (`ngm_method`,
   `slope_ngm_method`) returned `NA` limits whenever the df was below 1. They
   now return `NA` (with `ngm_df_failed = TRUE`) only when the df cannot be
   computed or is non-finite or not positive, and otherwise use the fractional
@@ -661,8 +671,8 @@ classes and warnings of the options named here are those of *Validation classes 
 
 * `ti_gpq_raw(sides = "lower")` / `"upper"` reported `sides = "two.sided"` in
   its output (the limits themselves were one-sided and correct). It now uses
-  the same row schema as the `ti_lmm()` GPQ route and so reports the side, and
-  its diagnostics now match that route's fields (adding `df` and
+  the same row schema as the GPQ rows of `ti_lmm()` and so reports the side, and
+  its diagnostics now match their fields (adding `df` and
   `route_reason = "method"`).
 
 * `ci_lmm(control = lmm_interval_control(ci_df = "kenward-roger"))` paired the
@@ -702,21 +712,21 @@ classes and warnings of the options named here are those of *Validation classes 
   reports `ti_R` (variance of the predicted mean over the estimated total
   variance), `ti_df_T` (the Satterthwaite df of the estimated total
   variance), `rerouted` and `reroute_reason` in `attr(., "diagnostics")`
-  (`NA` / `"not_applicable"` on one-sided rows and on the GPQ routes).
+  (`NA` / `"not_applicable"` on one-sided rows and on GPQ rows).
 * Each GPQ tolerance row records `attr(., "diagnostics")$limitation_flag`, the
   limitation region of *Validation classes and warnings* above that the row
   falls in, or `NA`; the flagged rows are class b.
 * **`df_fallback_reason` on every random-slope coverage row.** The random-slope
-  confidence-interval rows (every `slope_ci_df` arm) and new-group-mean rows
-  (every `slope_ngm_method` arm) now carry `df_fallback_reason` in the
+  confidence-interval rows (every `slope_ci_df` option) and new-group-mean rows
+  (every `slope_ngm_method` option) now carry `df_fallback_reason` in the
   diagnostics, as the random-slope prediction rows already did: why the
   default df fell back to containment (a singular fit, a failed singularity check, a computed
-  value below 1 or not finite, or the `vc_cov_reason`), `NA` where it did not, and `NA` on the arms with no
-  fallback.
+  value below 1 or not finite, or the `vc_cov_reason`), `NA` where it did not, and
+  `NA` with the options that have no fallback.
 * **`M` on every GPQ row.** The number of Monte-Carlo draws `M` is now in the
-  diagnostics of the random-slope GPQ tolerance interval, the GPQ
-  new-group-mean arm (`slope_ngm_method = "gpq"`) and `ti_gpq_raw()`, as on
-  the random-intercept GPQ route. Every other output is unchanged.
+  diagnostics of the random-slope GPQ tolerance interval, the GPQ new-group mean
+  (`slope_ngm_method = "gpq"`) and `ti_gpq_raw()`, as on the random-intercept GPQ
+  rows. Every other output is unchanged.
 * **Classed errors for invalid `lmm_interval_control()` choices.** An invalid
   value of `ci_df`, `slope_ci_df`, `pi_df`, `ngm_method`, `slope_ngm_method`,
   `slope_pi_method` or `gpq_two_sided` now signals a
@@ -769,7 +779,7 @@ classes and warnings of the options named here are those of *Validation classes 
   Satterthwaite, random-intercept PI Francq df, crossed new-group-mean
   Satterthwaite, random-slope Hessian-Satterthwaite df of the CI, PI or
   new-group mean). It names the verb, the df used and the reason when known
-  (e.g. singular fit). Validation arms and user-chosen containment arms do not
+  (e.g. singular fit). The other options, and a requested containment df, do not
   emit it. The interval is unchanged.
 * For fixed-slope and random-slope models, `newdata` must contain the time
   variable as a numeric, finite, non-missing column; otherwise every verb

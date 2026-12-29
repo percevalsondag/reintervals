@@ -330,11 +330,9 @@
 
 #' Tolerance interval for a linear mixed model
 #'
-#' One of the four interval verbs, and the dispatched tolerance interval. It
-#' classifies the fitted model and routes by random/fixed structure and the
-#' tolerance target (`over`) to the engine selected for that case (the
-#' validation class of each route is in `vignette("validation-summary")`) ---
-#' all transparently:
+#' One of the four interval verbs. The method depends on the random and fixed
+#' effects of the fitted model and on the tolerance target (`over`). The validation
+#' class of each method is in `vignette("validation-summary")`. The methods are:
 #'
 #' * **Random slope.** The generalized-pivotal-quantity (GPQ) interval of
 #'   Oliva-Aviles & Hauser (2025), for both targets (`over = "observation"` and
@@ -345,9 +343,8 @@
 #'   It is a Monte-Carlo interval: set `lmm_interval_control(seed = )` for
 #'   reproducibility (see Details); the default `M = 20000` is the size used
 #'   in the validation studies. `attr(., "diagnostics")$route_reason` is `"auto"`, or
-#'   `"method"` when `method = "gpq"` was passed. The REML closed-form interval
-#'   (`method = "reml-mls"`) was removed in 1.0.0 in favor of GPQ; it
-#'   now signals an error of class `reintervals_error_defunct`.
+#'   `"method"` when `method = "gpq"` was passed. `method = "reml-mls"` is defunct
+#'   and signals an error of class `reintervals_error_defunct`.
 #' * **Random intercept + fixed slope.** Clean balanced -> EMS engine; single-
 #'   observation / staggered / unbalanced -> the Montes ANOVA/MLS closed form.
 #' * **Intercept-only one-way** (`y ~ 1 + (1 | g)`, one grouping factor, no
@@ -359,11 +356,10 @@
 #'   covariates, nested, crossed) -> EMS engine.
 #' * **`method = "gpq"` on a random-intercept model** (never chosen by
 #'   `"auto"`; `r .class_word("method (ti_lmm)", "gpq (random intercept)")`,
-#'   validation study 2: the observation
-#'   target passes every unit with `gpq_two_sided = "content"`, and with the
-#'   default `"approx"` one-sided; the two-sided `"approx"` interval and the
-#'   group-mean target under-cover in parts of the grid, see the known
-#'   limitations below). The same GPQ
+#'   validation study 2: for single observations it met the validation criteria with
+#'   `gpq_two_sided = "content"`, and one-sided with the default `"approx"`; the
+#'   coverage of the two-sided `"approx"` interval and of the group-mean target was
+#'   too low in some designs, see the known limitations below). The same GPQ
 #'   engine, on the random-intercept members of the Oliva-Aviles & Hauser
 #'   (2025) class (their sections 4.1 and 4.3; the two-sided
 #'   `gpq_two_sided = "content"` limit adapts Algorithm 2 of Chen & van der
@@ -422,7 +418,7 @@
 #'
 #' **Vectorised calls.** `P`, `level` (or `alpha`) and `sides` accept vectors;
 #' the result is their full cross product with the time points (see Value).
-#' On the GPQ route one call draws the pivots once and solves for the
+#' With the GPQ one call draws the pivots once and solves for the
 #' between-lot variance once per time point, then evaluates every content,
 #' confidence and side on those same draws, each row with its own Monte-Carlo
 #' SE. With an explicit `seed`, each row is identical to the scalar call with
@@ -432,11 +428,11 @@
 #' closed-form engines compute each combination with their scalar code.
 #' Warnings are signaled once per call (validation notices at most once per
 #' session; see section "Validation classes" in [lmm_interval_control()]).
-#' Every GPQ row (both routes, the
-#' GPQ new-group-mean arm and [ti_gpq_raw()]) reports the number of draws `M`
+#' Every GPQ row (random slope and random intercept, the GPQ new-group mean and
+#' [ti_gpq_raw()]) reports the number of draws `M`
 #' in the diagnostics.
 #'
-#' On a random-slope model the GPQ route requires
+#' On a random-slope model the GPQ requires
 #' every lot to have at least two distinct time points and otherwise signals
 #' an error of class `reintervals_error_time_points` (the random-intercept GPQ
 #' has no such requirement). The GPQ interval works
@@ -447,27 +443,27 @@
 #' @section Known limitation (GPQ limits):
 #' GPQ tolerance-interval rows record `attr(., "diagnostics")$limitation_flag`;
 #' the flagged rows are class b in `validation_class`, and
-#' `attr(., "validation_notes")` names the failing region of each flag and
-#' its worst coverage (the interval is unchanged). On the default route the
-#' class is not signaled; `method = "gpq"` on a random-intercept model, the
-#' user's choice, signals one `reintervals_validation_warning` per session.
+#' `attr(., "validation_notes")` names the designs with low coverage for each flag
+#' and the lowest coverage (the interval is unchanged). The class of a default is
+#' not signaled; `method = "gpq"` on a random-intercept model, which is not a
+#' default, signals one `reintervals_validation_warning` per session.
 #' The flags are set only for the side, target and confidence
-#' group (below 0.95, or 0.95 and above) where the validation found a
-#' stratum below nominal:
-#' * random-slope route and [ti_gpq_raw()], one-sided rows (validation study 1):
+#' group (below 0.95, or 0.95 and above) where the validation studies found low
+#' coverage:
+#' * random-slope models and [ti_gpq_raw()], one-sided rows (validation study 1):
 #'   `"gpq_one_sided_lowconf"` (confidence below 0.95, either target),
 #'   `"gpq_one_sided_group_mean"` (confidence 0.95 or above,
 #'   `over = "group_mean"`, `c_resid = 0` in [ti_gpq_raw()]) and
 #'   `"gpq_one_sided_observation"` (confidence 0.95 or above, observation
-#'   target: the upper limit only); worst coverage
+#'   target: the upper limit only); lowest coverage
 #'   `r .warn_text_example("gpq_rs")`. `r .gpq_rs_two_sided_text(end = "")`;
-#' * random-intercept route (`method = "gpq"`, validation study 2):
+#' * random-intercept models (`method = "gpq"`, validation study 2):
 #'   `"gpq_ri_group_mean"` (`over = "group_mean"`, every side, both
 #'   `gpq_two_sided` values; the one-way design was tested with two
 #'   observations per group) and `"gpq_ri_observation"` (two-sided
 #'   `gpq_two_sided = "approx"`, observation target, on fixed-slope designs;
-#'   `"content"` passes there). The one-sided observation-target limits have
-#'   no failing stratum in validation study 2 and carry no flag.
+#'   `"content"` passes there). The one-sided observation-target limits had no low
+#'   coverage in validation study 2 and carry no flag.
 #'
 #' Rows outside these cases have `limitation_flag = NA`.
 #'
@@ -491,23 +487,24 @@
 #'
 #' @section Known limitation (two-sided MLS tolerance interval under extrapolation):
 #' On random-intercept models the two-sided `ems-mls` and `anova-mls`
-#' intervals (auto or forced) can under-cover at an evaluation point beyond
+#' intervals (auto or forced) can have low coverage at an evaluation point beyond
 #' the observed range of the time covariate (or of another numeric
 #' covariate), typically with a small between-lot variance. When some
 #' evaluation point lies beyond the observed range of a numeric covariate,
 #' the two-sided rows there are class b, and the note (`limitation =
-#' "ti_mls_extrapolation"`, not signaled on the default route) gives the
-#' coverage of the auto route in its failing validation-study-2 cells
-#' (`r .warn_text_example("ti_auto")`) and names `method = "gpq"` with
+#' "ti_mls_extrapolation"`, not signaled for the default) gives
+#' the coverage of the default in the designs of validation study 2 with low
+#' coverage (`r .warn_text_example("ti_auto")`) and names `method = "gpq"` with
 #' `lmm_interval_control(gpq_two_sided = "content")` as validated for this
-#' case, and `reroute = TRUE` as available but not validated. A forced engine that the auto route would not use
+#' case, and `reroute = TRUE` as available but not validated. A forced engine that
+#' `"auto"` would not use
 #' (`method = "ems-mls"` on a one-way or non-clean-balanced fixed-slope
-#' model, `method = "anova-mls"` on a clean balanced one) is the user's
-#' choice: its two-sided rows are class b
+#' model, `method = "anova-mls"` on a clean balanced one) is not a default: its
+#' two-sided rows are class b
 #' (`r .units_text("method (ti_lmm)", "forced ems-mls")` for each forced
 #' engine) and its one-sided rows class c (never simulated), each with one
 #' `reintervals_validation_warning` per session.
-#' Every two-sided row of these routes reports in `attr(., "diagnostics")`:
+#' Every two-sided row of these intervals reports in `attr(., "diagnostics")`:
 #' * `ti_R`, the variance of the predicted mean at the evaluation point over
 #'   the estimated total variance: on `ems-mls` rows
 #'   `var_mean / sigma2_t` (`var_mean = x0' V x0`, the fixed-effect variance of
@@ -515,16 +512,14 @@
 #'   `1 / n_E = VhatYh / Vhat_Y` (the Montes / Hoffman-Kringle variance of the
 #'   center over the content variance);
 #' * `ti_df_T`, the Satterthwaite df of `sigma2_t` from the expected-mean-square
-#'   decomposition, `(sum_j k_j EMS_j)^2 / sum_j (k_j EMS_j)^2 / df_j`, on
-#'   either route (`NA` when the decomposition is unavailable);
+#'   decomposition, `(sum_j k_j EMS_j)^2 / sum_j (k_j EMS_j)^2 / df_j`, for both
+#'   engines (`NA` when the decomposition is unavailable);
 #' * `rerouted` and `reroute_reason` (see `reroute` in
 #'   [lmm_interval_control()]): `FALSE` / `NA` unless `reroute = TRUE`.
 #'
-#' One-sided rows carry `NA` (`reroute_reason = "not_applicable"`), as do the
-#' GPQ routes (random slope, `method = "gpq"`). `ti_R` and `ti_df_T` are
-#' diagnostics only: validation study 2 validated no warning threshold on
-#' them, and the provisional predicate warning of the development versions
-#' (`ti_warn_R`, `ti_warn_dfT`, `ti_warn_fired`) was removed.
+#' One-sided rows carry `NA` (`reroute_reason = "not_applicable"`), as do the GPQ
+#' rows (random slope, `method = "gpq"`). `ti_R` and `ti_df_T` are
+#' diagnostics only: validation study 2 validated no warning threshold on them.
 #'
 #' @section Availability:
 #' Tolerance intervals require a closed-form variance decomposition. They are
@@ -535,21 +530,21 @@
 #' interaction, or four or more grouping factors), [ti_lmm()] and
 #' [new_group_mean_lmm()] signal an error; [ci_lmm()] and [pi_lmm()] remain
 #' available for those models; their rows are class c, with a
-#' `reintervals_design_warning` on every call, because no validation-study
-#' cell covers these designs.
+#' `reintervals_design_warning` on every call, because the validation studies did
+#' not simulate these designs.
 #'
 #' The fixed-slope design has one grouping factor. A random intercept with
 #' nested or crossed grouping factors and a fixed slope (one numeric covariate
 #' varying within groups) is refused by [ti_lmm()] for every method, with an
 #' error of class `reintervals_error_design`; [ci_lmm()] and [pi_lmm()] are
 #' computed for it, and [new_group_mean_lmm()] on nested and
-#' crossed-with-interaction designs. No validation-study cell covers these
+#' crossed-with-interaction designs. The validation studies did not simulate these
 #' designs: on nested and crossed-with-interaction designs the rows of the
 #' three verbs are class c, with a `reintervals_design_warning` on every call
 #' (class
 #' `r .option_class("design (ci_lmm, pi_lmm, new_group_mean_lmm)", "nested random intercepts with a fixed time slope")`),
-#' and on crossed designs without interaction [ci_lmm()] and [pi_lmm()] signal
-#' the off-catalog warning above.
+#' and on crossed designs without interaction [ci_lmm()] and [pi_lmm()] signal the
+#' design warning above.
 #'
 #' On any other design outside the simulated set (see [ci_lmm()]), for
 #' example a random intercept with a within-group covariate and another
@@ -580,8 +575,8 @@
 #'   with the model. `"anova-mls"` is available for fixed-slope models and for
 #'   intercept-only one-way models (Hoffman-Kringle); `"gpq"` for random-slope
 #'   models and, validated with limitations (validation study 2), for random-intercept
-#'   models with a single random factor (see the eligibility rule above). `"reml-mls"` is
-#'   defunct (removed in 1.0.0) and errors.
+#'   models with a single random factor (see the eligibility rule above).
+#'   `"reml-mls"` is defunct and errors.
 #' @param control [lmm_interval_control()] tuning: the GPQ `seed` / `M`, the
 #'   two-sided GPQ construction `gpq_two_sided`, and `reroute` with its
 #'   thresholds (not validated, validation study 2).
@@ -611,13 +606,12 @@
 #' # random intercept + fixed slope (clean balanced) -> EMS engine
 #' fi <- lme4::lmer(Reaction ~ Days + (1 | Subject), data = lme4::sleepstudy)
 #' ti_lmm(fi, newdata = data.frame(Days = 0))
-#' # random slope -> GPQ (both targets). M = 2000 keeps the example fast; the
-#' # default M = 20000 is the validated size.
+#' # random slope -> GPQ (both targets), with the default M = 20000 draws
 #' fs <- lme4::lmer(Reaction ~ Days + (1 + Days | Subject), data = lme4::sleepstudy)
 #' ti_lmm(fs, newdata = data.frame(Days = 5),
-#'        control = lmm_interval_control(seed = 1, M = 2000))
+#'        control = lmm_interval_control(seed = 1))
 #' ti_lmm(fs, newdata = data.frame(Days = 5), over = "group_mean",
-#'        control = lmm_interval_control(seed = 1, M = 2000))
+#'        control = lmm_interval_control(seed = 1))
 #' @export
 ti_lmm <- function(model, newdata = NULL, P = 0.95,
                    over = c("observation", "group_mean"),

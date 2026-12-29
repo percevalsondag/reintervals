@@ -829,14 +829,22 @@
   paste(sprintf("%d at %.2f", as.integer(mx), as.numeric(names(mx))), collapse = ", ")
 }
 
-## The tested region of an option value (the evidence's `tested` field), and
-## the step-13 H2 selection counts of slope_ci_df = "k-minus-1", for the help
+## Where an option value was tested, in words (from the evidence's `tested`
+## field: "<blocks> (<n> strata); sides: <sides>; level <levels>"), and the
+## step-13 H2 selection counts of slope_ci_df = "k-minus-1", for the help
 ## pages (inline R code in roxygen).
 .tested_text <- function(option, value) {
   cl <- .validation_evidence$classes
   x <- cl$tested[cl$option == option & cl$value == value]
   if (length(x) != 1L) .abort_internal("no unique evidence row for ", option, " = ", value)
-  chartr("[]", "()", x)
+  m <- regmatches(x, regexec("^(.*) \\(([0-9]+) strata\\); sides: (.*); level (.*)$", x))[[1L]]
+  if (length(m) != 5L) .abort_internal("unexpected tested field: ", x)
+  slope <- grepl("^G5", strsplit(m[2L], ", ", fixed = TRUE)[[1L]])
+  if (any(slope) && !all(slope)) .abort_internal("a tested field with both kinds of model: ", x)
+  sides <- sub("two.sided", "two-sided", strsplit(m[4L], ", ", fixed = TRUE)[[1L]], fixed = TRUE)
+  paste0("the ", if (all(slope)) "random-slope" else "random-intercept",
+         " designs of the validation studies, ", paste(sides, collapse = ", "),
+         ", at confidence ", m[5L])
 }
 .units_text <- function(option, value) {
   cl <- .validation_evidence$classes

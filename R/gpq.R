@@ -679,8 +679,8 @@
 #'
 #' The Oliva-Aviles & Hauser (2025) generalized-pivotal-
 #' quantity tolerance interval for the random-intercept + random-slope stability
-#' model, from raw `(y, time, batch)` vectors without a fitted `lmer` model. The
-#' fit-based dispatcher [ti_lmm()] uses it for every random-slope tolerance
+#' model, from raw `(y, time, batch)` vectors without a fitted `lmer` model.
+#' [ti_lmm()] uses it for every random-slope tolerance
 #' interval (both targets, all sides); use `ti_gpq_raw()` directly when you have
 #' data but no model object.
 #'
@@ -711,24 +711,26 @@
 #'   `estimate`, `lower`, `upper`, `level`, `P`, `sides`, `method = "gpq"`,
 #'   `construction` (`"gpq-approx"` or `"gpq-content"`),
 #'   `design = "random_slope_correlated"`, plus the flag columns. The
-#'   diagnostics attribute carries the same fields as the [ti_lmm()] GPQ route
+#'   diagnostics attribute carries the same fields as the GPQ rows of [ti_lmm()]
 #'   (`df`, `tau2_med`, `s2e_med`, `frac_boundary`, `K`, `df_resid`, `phi1`,
 #'   `c_resid`, `route_reason = "method"`, `n_na_draws`, `mc_se_lower`,
 #'   `mc_se_upper`, `gpq_seed`, `rng_kind`, `mc_sections`, `M`,
 #'   `limitation_flag`), and the `validation_class` column and
-#'   `attr(., "validation_notes")` of [ci_lmm()] (Value). One-sided rows in
-#'   the failing regions are class b, as documented in [ti_lmm()] (section
+#'   `attr(., "validation_notes")` of [ci_lmm()] (Value). One-sided rows are class b
+#'   where the validation studies found low coverage, as documented in [ti_lmm()]
+#'   (section
 #'   "Known limitation (GPQ limits)"; `c_resid = 0` is the batch-mean target);
 #'   `M` below 20000 makes every row class c.
 #' @references Oliva-Aviles C, Hauser P (2025). Tolerance intervals under a class of unbalanced linear mixed models.
 #'   *Technometrics* 67(2):193-202. \doi{10.1080/00401706.2024.2407324}
-#' @seealso [ti_lmm()] (the dispatcher), [ti_anova_raw()] (the ANOVA raw engine),
+#' @seealso [ti_lmm()] (from a fitted model), [ti_anova_raw()] (the ANOVA raw
+#' engine),
 #'   [reintervals-models].
 #' @examples
 #' fm <- lme4::lmer(Reaction ~ Days + (1 + Days | Subject), data = lme4::sleepstudy)
 #' d <- lme4::sleepstudy
 #' ti_gpq_raw(d$Reaction, d$Days, d$Subject, t0 = 5,
-#'            control = lmm_interval_control(seed = 1, M = 2000))
+#'            control = lmm_interval_control(seed = 1))
 #' @export
 ti_gpq_raw <- function(y, time, batch, t0, P = 0.95, alpha = NULL, level = NULL,
                        sides = c("two.sided", "lower", "upper"),

@@ -23,7 +23,7 @@ new_group_mean_lmm(
 \item{alpha, level}{The interval confidence, as a mutually-exclusive pair: give
 at most one. \code{level} is \code{1 - alpha}; the default is \code{alpha = 0.05} (95\%).
 A vector of unique values (no \code{NA}) gives one block of rows per value (see
-Value). The validation studies decided the default arms of \code{\link[=ci_lmm]{ci_lmm()}},
+Value). The validation studies tested the defaults of \code{\link[=ci_lmm]{ci_lmm()}},
 \code{\link[=pi_lmm]{pi_lmm()}} and \code{\link[=new_group_mean_lmm]{new_group_mean_lmm()}} at confidence
 0.80, 0.90, 0.95 and 0.99 (0.95 in validation studies 1 and 2, the others in validation study
 3); at each tested level a default takes its class at that level
@@ -37,19 +37,19 @@ untested level.}
 of them (unique; one block of rows per side, see Value). A
 one-sided interval keeps the two-sided interval's center, variance, and df
 and uses \verb{t_\{1 - alpha\}} in place of \verb{t_\{1 - alpha/2\}} (except the GPQ
-new-group-mean arm, whose limits are GPQ quantiles).}
+new-group mean, whose limits are GPQ quantiles).}
 
 \item{method}{\code{"auto"} (default) chooses the algorithm by structure; one of
 \code{"ems-mls"}, \code{"anova-mls"} (new-group mean only), \code{"reml"} (random-slope
-models) forces that route and errors if it is incompatible with the model.
-On the \code{"reml"} route the \code{lmm_interval_control()} arms choose the
-construction; the \code{method} column names the engine that computed each row
+models) forces that method and errors if it is incompatible with the model.
+With \code{"reml"} the options of \code{lmm_interval_control()} choose the construction;
+the \code{method} column names the engine that computed each row
 (\code{"fv-anova"} for the default random-slope new-group mean).}
 
 \item{control}{An \code{\link[=lmm_interval_control]{lmm_interval_control()}} object (the GPQ \code{seed} and \code{M},
 the df rules \code{ci_df}, \code{slope_ci_df} and \code{pi_df}, the random-slope
-prediction construction \code{slope_pi_method}, and the new-group-mean
-arms \code{ngm_method} and \code{slope_ngm_method}; an option that does not apply to
+prediction construction \code{slope_pi_method}, and the new-group-mean options
+\code{ngm_method} and \code{slope_ngm_method}; an option that does not apply to
 the model or verb is ignored and recorded as \code{"not_applicable"} in the
 diagnostics).}
 }
@@ -77,7 +77,7 @@ random-slope fit: the \code{"fv-anova"} new-group-mean rows, the
 default, and the \code{"fv-anova"} prediction rows, also when chosen by
 \code{slope_pi_method = "hybrid"}), or \code{"gpq"} (every GPQ row, including
 \code{slope_ngm_method = "gpq"});
-\item \code{construction}, the arm or rule actually used on the row after
+\item \code{construction}, the option or rule actually used on the row after
 defaults, caps, guards, fallbacks and reroute: on random-intercept
 confidence rows \code{"capped-kr"}, \code{"satterthwaite"}, \code{"kenward-roger"} or
 \code{"containment"}, and on prediction rows \code{"capped"},
@@ -85,26 +85,26 @@ confidence rows \code{"capped-kr"}, \code{"satterthwaite"}, \code{"kenward-roger
 the suffix \code{":containment"} where a cap, guard or fallback replaced its
 df by the containment df (e.g. \code{"capped-kr:containment"} where
 \code{df_C < df_KR}); on random-intercept new-group-mean rows
-\code{"package:<df_rule>"} (the 0.2.0 constructions, e.g.
-\code{"package:anova-satterthwaite"}) or the arm (\code{"broad-inference"},
+\code{"package:<df_rule>"} (e.g. \code{"package:anova-satterthwaite"}) or the option
+(\code{"broad-inference"},
 \code{"hts"}, \code{"classical"}); on random-slope rows \code{"k-minus-1"},
 \code{"hessian-satterthwaite"}, \code{"kenward-roger"} (confidence), \code{"reml"},
 \code{"fv-anova"}, \code{"hybrid:fv-anova"}, \code{"hybrid:reml"} (prediction),
 \code{"fv-anova"}, \code{"reml"}, \code{"broad-inference"}, \code{"gpq"} (new-group
 mean), with \code{":containment"} where the Hessian-Satterthwaite df fell
 back; on tolerance rows \code{"ems-mls"}, \code{"anova-mls"}, \code{"gpq-approx"},
-\code{"gpq-content"} (two-sided GPQ) or \code{"gpq"} (one-sided GPQ); a
-rerouted row (\code{reroute = TRUE}) is \code{"gpq-content"};
+\code{"gpq-content"} (two-sided GPQ) or \code{"gpq"} (one-sided GPQ); a row replaced
+by \code{reroute = TRUE} is \code{"gpq-content"};
 \item \code{validation_class}, the validation class of the row: \code{"a"}
 (validated), \code{"b"} (validated with limitations) or \code{"c"} (not
 validated), the worst class of every source that applies to the row
 (see section "Validation classes" in \code{\link[=lmm_interval_control]{lmm_interval_control()}});
-\item \code{design} (the route-independent model class, see
+\item \code{design} (the model class, whatever the method; see
 \link{reintervals-models});
 \item the per-row flags \code{singular}, \code{boundary}, \code{vg_floored}.
 \code{boundary} is advisory (the interval does not depend on it): on the random-slope
 confidence, prediction and new-group-mean rows computed from the
-fitted variance components (every arm but \code{"gpq"} and \code{"fv-anova"})
+fitted variance components (every option but \code{"gpq"} and \code{"fv-anova"})
 it is \code{TRUE} when some random-effect variance is below
 \code{1e-4} times the total variance, every term on the response scale
 (the intercept variance, the slope variance times the population
@@ -132,8 +132,8 @@ or, on a fit with a variance parameter below about 1.8e-5 of the residual
 variance, a covariance whose dfs changed by more than 1e-3 relative when
 the Hessian step was halved, or no valid covariance at all; the default
 dfs fall back to containment and
-the \code{"broad-inference"} arm reports \code{NA} limits); the Hessian is taken on
-the variance parameters divided by the residual variance, so the route and
+\code{"broad-inference"} reports \code{NA} limits); the Hessian is taken on
+the variance parameters divided by the residual variance, so this field and
 every df are unchanged by the units of the response or of time; next to it
 \code{vc_cov_reason}, why that covariance is unavailable --- \code{NA} when it was
 obtained, else a phrase: \code{"singular fit: a variance component is estimated as zero"}, \code{"lme4::isSingular() failed, so the fit is treated as singular"}, \code{"the likelihood could not be evaluated near the estimates"}
@@ -145,10 +145,9 @@ definite or cannot be inverted); for the confidence, prediction
 and new-group-mean intervals (random intercept and random slope)
 \code{df_fallback_reason},
 per row, why the default Satterthwaite df fell back to containment (e.g.
-a singular fit, \code{"the computed value is below 1"}, \code{"the computed value is not a finite number"}, or the \code{vc_cov_reason}; for the
-\code{ngm_method = "broad-inference"} arm, why its df could not be formed, the
-rows with \code{NA} limits), \code{NA} where it did not, and \code{NA} on the arms with
-no fallback (\code{slope_ci_df = "kenward-roger"} / \code{"k-minus-1"},
+a singular fit, \code{"the computed value is below 1"}, \code{"the computed value is not a finite number"}, or the \code{vc_cov_reason}; for \code{ngm_method = "broad-inference"}, why its df could not be formed, the
+rows with \code{NA} limits), \code{NA} where it did not, and \code{NA} with the options that
+have no fallback (\code{slope_ci_df = "kenward-roger"} / \code{"k-minus-1"},
 \code{slope_ngm_method = "fv-anova"} / \code{"broad-inference"} / \code{"gpq"} and the
 \code{"fv-anova"} prediction rows; the \code{"reml"} new-group-mean and prediction
 rows carry the reason); on GPQ rows
@@ -157,8 +156,8 @@ error \code{se}; and any GPQ / ANOVA intermediates);
 \code{attr(., "grouping")} is the random-intercept topology (\code{"oneway"},
 \code{"nested"}, \code{"crossed"}, or \code{NA} for slope models);
 \code{attr(., "validation_notes")} is a character vector with the text of each
-distinct reason for a class b or c row (the failing region and its worst
-coverage), empty when every row is class a.
+distinct reason for a class b or c row (the designs with low coverage and the
+lowest coverage), empty when every row is class a.
 }
 \description{
 One of the four interval verbs: an interval for the mean of one new,
@@ -195,14 +194,14 @@ factor's df \code{A - 1} (\code{"top-factor"}, \code{"ems-mls"});
 which \code{V_F} is attached to the two main-effect terms
 (\code{"satterthwaite-vf"}, \code{"ems-mls"}), falling back to the containment df
 \code{min(A, B) - 1} (\code{"containment"}) when that df is undefined or below 1;
-\item random slope, \code{slope_ngm_method = "reml"} (the 0.2.0 default; the
-1.0.0 default \code{"fv-anova"} is under \emph{Arms and validation}): the
+\item random slope, \code{slope_ngm_method = "reml"} (the default \code{"fv-anova"} is
+under \emph{Options and validation}): the
 REML-based t-interval
 \eqn{\mu(t_0) \pm t_{\nu_G}\sqrt{V_F + V_G}} (\code{"reml"}), with
 \eqn{\nu_G} the Satterthwaite df of \eqn{V_G} alone, falling back to
 the containment df \code{K - 2} (\code{"containment"}) when it is unavailable or
 below 1 (the Satterthwaite df of \eqn{V_F + V_G}, usually larger,
-is the validation arm \code{slope_ngm_method = "broad-inference"}).
+is the option \code{slope_ngm_method = "broad-inference"}).
 }
 A design without a closed-form variance decomposition (two crossed factors
 without their interaction term, three grouping factors other than two
@@ -212,24 +211,24 @@ One-sided intervals (\code{sides = "lower"} / \code{"upper"}) use the same cente
 and df with \verb{t_\{1 - alpha\}}.
 }
 
-\section{Arms and validation}{
+\section{Options and validation}{
 
 \code{\link[=lmm_interval_control]{lmm_interval_control()}} selects the construction: \code{ngm_method}
 (\code{"package"}, the default, \code{"broad-inference"}, \code{"hts"}, \code{"classical"}) on
-random-intercept models and \code{slope_ngm_method} (\code{"fv-anova"}, the default
-since 1.0.0, \code{"reml"}, the 0.2.0 default, \code{"broad-inference"}, \code{"gpq"}) on
+random-intercept models and \code{slope_ngm_method} (\code{"fv-anova"}, the default,
+\code{"reml"}, \code{"broad-inference"}, \code{"gpq"}) on
 random-slope models (see there for the formulas and the class of each
-value). The arm used is recorded as \code{attr(., "diagnostics")$ngm_arm} /
-\verb{$slope_ngm_arm} and in the \code{construction} column. The \code{"gpq"} arm reports
+value). The option used is recorded as \code{attr(., "diagnostics")$ngm_arm} /
+\verb{$slope_ngm_arm} and in the \code{construction} column. The option \code{"gpq"} reports
 \code{df = NA}, the Monte-Carlo SE of each limit (\code{mc_se_lower}, \code{mc_se_upper})
 and \code{gpq_seed}; \code{"broad-inference"} (both models) reports \code{ngm_df_failed}.
 The random-slope default \code{"fv-anova"} needs two distinct time points per
-lot (an error of class \code{reintervals_error_time_points} otherwise; the
-0.2.0 default \code{"reml"} accepts such lots).
+lot (an error of class \code{reintervals_error_time_points} otherwise; \code{"reml"}
+accepts such lots).
 
 On a random intercept with nested or crossed-with-interaction grouping
 factors and a fixed slope (one numeric covariate varying within groups),
-which no validation-study cell covers, the interval is computed, its rows
+which the validation studies did not simulate, the interval is computed, its rows
 are class c, and it signals a \code{reintervals_design_warning} on every call,
 naming the design (see \code{\link[=ci_lmm]{ci_lmm()}}), as on every other design outside the
 simulated set.
@@ -244,13 +243,13 @@ and side, \code{ngm_method = "package"} is validated with limitations at 0.80 (t
 The random-intercept default \code{ngm_method = "package"} is
 validated with limitations at confidence 0.95: on a fixed-slope model (random intercept, one time covariate)
 with at most 6 lots its rows are class b
-(note \code{"ngm_method:package"}) for the sides where validation study 1 found the
-shortfall; the note names the region and the worst coverage
-(validation study 1: lowest coverage 0.929 at nominal 0.95). At 0.80, 0.90 and 0.99 the lot
-count and the region are those of the failing strata of that level (validation study
-3; the largest failing lot count is 3 at 0.80, 3 at 0.90, 6 at 0.99), for the
+(note \code{"ngm_method:package"}) for the sides where validation study 1 found low
+coverage; the note names the designs and the lowest coverage
+(validation study 1: lowest coverage 0.929 at nominal 0.95). At 0.80, 0.90 and 0.99 the lot count and
+the designs are those with low coverage at that level (validation study 3; the
+largest lot count with low coverage is 3 at 0.80, 3 at 0.90, 6 at 0.99), for the
 sides where \code{"package"} is class b at that level. The classes of the other
-arms are listed in \code{\link[=lmm_interval_control]{lmm_interval_control()}}.
+options are listed in \code{\link[=lmm_interval_control]{lmm_interval_control()}}.
 }
 
 \examples{

@@ -53,11 +53,11 @@ random intercept, one-way, intercept only (\code{y ~ 1 + (1 | g)}) \tab
 \code{ems-mls} \tab \code{ems-mls} \tab \code{anova-mls} (Hoffman & Kringle) \tab
 \code{anova-mls} \cr
 random intercept, one-way with covariates \tab \code{ems-mls} \tab \code{ems-mls}
-\tab \code{ems-mls} \tab \code{ems-mls} (Gm) \cr
+\tab \code{ems-mls} \tab \code{ems-mls} \cr
 random intercept, nested \tab \code{ems-mls} \tab \code{ems-mls} \tab \code{ems-mls}
-\tab \code{ems-mls} (Gm) \cr
+\tab \code{ems-mls} \cr
 random intercept, crossed with interaction \tab \code{ems-mls} \tab \code{ems-mls}
-\tab \code{ems-mls} \tab \code{ems-mls} (Gv) \cr
+\tab \code{ems-mls} \tab \code{ems-mls} \cr
 crossed random intercepts without their interaction, three grouping factors
 other than crossed with interaction, or 4+ grouping factors \tab
 \code{ems-mls} \tab \code{ems-mls} \tab error \tab error \cr
@@ -71,10 +71,7 @@ random slope (any fit, singular included) \tab \code{reml} \tab \code{reml} \tab
 \code{gpq} (both \code{over} targets, all sides) \tab \code{fv-anova} \cr
 }
 Every random-slope tolerance interval is GPQ (Monte Carlo; default
-\code{M = 20000}, the size of the validation studies). The REML closed-form
-tolerance interval (\code{method = "reml-mls"}) was removed in 1.0.0 in favor
-of GPQ.
-The random-intercept confidence
+\code{M = 20000}, the size of the validation studies). The random-intercept confidence
 interval uses the Kenward-Roger standard error (\pkg{pbkrtest}) with the
 Kenward-Roger df capped at the containment df (\code{A - 1} one-way or
 nested, \code{min(A, B) - 1} crossed, \code{K - 1} fixed slope); the prediction
@@ -84,7 +81,7 @@ random-slope confidence interval uses \code{K - 1} df.
 
 \strong{One-sided intervals} (\code{sides = "lower"} / \code{"upper"}) are available from
 every verb. CI, PI, and new-group mean keep the two-sided center, variance,
-and df with \verb{t_\{1 - alpha\}} (except the GPQ new-group-mean arm, whose
+and df with \verb{t_\{1 - alpha\}} (except the GPQ new-group mean, whose
 limits are GPQ quantiles). One-sided tolerance limits: \code{anova-mls} uses
 Hoffman's (2010) one-sided limit; \code{ems-mls} uses the package's extension of
 Hoffman's limit to the Francq bound
@@ -93,15 +90,15 @@ models use the one-sided GPQ limit. See \link{reintervals-models}.
 
 \strong{Scope.} General fixed effects are supported for random-intercept
 models; random-slope models are supported for a single continuous covariate (the
-stability design). The two tier-2 direct engines \code{\link[=ti_anova_raw]{ti_anova_raw()}} and
-\code{\link[=ti_gpq_raw]{ti_gpq_raw()}} compute from raw \verb{(y, time, group)} vectors without a fit.
+stability design). The functions \code{\link[=ti_anova_raw]{ti_anova_raw()}} and \code{\link[=ti_gpq_raw]{ti_gpq_raw()}} compute
+tolerance intervals from raw \verb{(y, time, group)} vectors without a fit.
 }
 
 \section{Validation}{
 
-Every selectable option value is verified on continuous integration
-against a published example, an independent implementation, an analytic
-result, or an exact composition of verified values. The published examples
+Every selectable option value is verified against a published example, an
+independent implementation, an analytic
+result, or an exact combination of verified values. The published examples
 reproduced include the Francq, Lin & Hoyer (2019) worked numbers, the
 Montes-Burdick-Leblond (2019) Appendix A tolerance interval \verb{(57.25, 75.41)}
 and the GPQ content variance of the Oliva-Aviles & Hauser (2025) closed form

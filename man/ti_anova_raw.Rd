@@ -50,7 +50,7 @@ the notes are those of the \code{\link[=ti_lmm]{ti_lmm()}} call that computes th
 (\code{method = "anova-mls"} on the random-intercept model of these data).
 }
 \description{
-Tier-2 direct engine: the published closed-form (ANOVA mean-square / modified
+The published closed-form (ANOVA mean-square / modified
 large-sample) tolerance interval from raw vectors, without a fitted \code{lmer}
 model. Two cases share one estimator (the \emph{unweighted lot-mean} ANOVA):
 }
@@ -59,8 +59,8 @@ model. Two cases share one estimator (the \emph{unweighted lot-mean} ANOVA):
 \item \strong{With a time covariate} (\code{time}, \code{t0} given): the Montes, Burdick &
 Leblond (2019, Section 2.1.2 and Table II; data in their Appendix A)
 interval for the random-intercept + fixed-slope
-stability model. \code{\link[=ti_lmm]{ti_lmm()}} routes single-observation / staggered
-fixed-slope designs here automatically.
+stability model. \code{\link[=ti_lmm]{ti_lmm()}} uses it by default for fixed-slope designs with
+single-observation lots or staggered entry.
 \item \strong{Without one} (\code{time = NULL}, \code{t0 = NULL}): the Hoffman & Kringle (2005)
 two-sided interval for the one-way random-effects model, balanced or
 unbalanced (restated in Hoffman & Kringle 2007, Eqs. 1-2). It is the same
@@ -109,6 +109,6 @@ quantitative analytical methods. \emph{Pharmaceutical Research}
 24(6):1157-1164. \doi{10.1007/s11095-007-9242-3}
 }
 \seealso{
-\code{\link[=ti_lmm]{ti_lmm()}} (the dispatcher), \code{\link[=ti_gpq_raw]{ti_gpq_raw()}} (the GPQ raw engine),
+\code{\link[=ti_lmm]{ti_lmm()}} (from a fitted model), \code{\link[=ti_gpq_raw]{ti_gpq_raw()}} (the GPQ raw engine),
 \link{hk_assay}, \link{reintervals-models}.
 }
