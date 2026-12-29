@@ -25,6 +25,40 @@
 #' ti_lmm(fm, newdata = data.frame(Month = 12), P = 0.99)
 "mbl_appendix_a"
 
+#' Simulated stability data: random intercept and random slope
+#'
+#' A simulated stability data set used in the examples: an assay in percent of
+#' label claim, measured on 6 lots at months 0, 3, 6, 9, 12, 18 and 24
+#' (balanced). The data are not real measurements.
+#'
+#' The generating model is a random intercept and a random slope for each lot:
+#' `assay = 100 + b0 + (-0.3 + b1) * month + e`. The lot effects `b0` and `b1`
+#' are normal with variances 1.5 and 0.01 and correlation 0.6, and the residual
+#' `e` is normal with variance 1. The values are rounded to one decimal. The
+#' true mean is 100 at month 0 and 96.4 at month 12. The design and the
+#' parameter values are those of one of the designs simulated in the validation
+#' studies (`vignette("validation-summary")`).
+#'
+#' At month 12 and confidence 0.95, the two-sided default confidence,
+#' new-group-mean and tolerance intervals for this data set are class a
+#' (validated). The default prediction interval is class b (validated with
+#' limitations), as on every random-slope model.
+#'
+#' @format A data frame with 42 rows and 3 columns:
+#' \describe{
+#'   \item{lot}{lot identifier (factor, 6 levels `L1`-`L6`).}
+#'   \item{month}{time since release (numeric, months).}
+#'   \item{assay}{simulated assay result, percent of label claim.}
+#' }
+#' @source Simulated with a fixed seed by the script `data-raw/stability_rs.R`
+#'   of the source repository.
+#' @seealso [ci_lmm()], [pi_lmm()], [ti_lmm()], [new_group_mean_lmm()],
+#'   [mbl_appendix_a] (published data, random intercept and fixed slope).
+#' @examples
+#' fm <- lme4::lmer(assay ~ month + (month | lot), data = stability_rs)
+#' ci_lmm(fm, newdata = data.frame(month = 12))
+"stability_rs"
+
 #' Oliva-Aviles & Hauser (2025) Section 5 DGP specification (GPQ reference)
 #'
 #' The published data-generating specification for the random-intercept +

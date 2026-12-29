@@ -382,6 +382,9 @@ classes and warnings of the options named here are those of *Validation classes 
 
 ### New features
 
+* **New data set `stability_rs`**: simulated stability data (6 lots, 7 time
+  points, random intercept and random slope) for the examples. Its help page
+  gives the generating model.
 * **`ti_lmm(method = "gpq")` on random-intercept models** (validation study 2; the
   default `"auto"` route is unchanged). The GPQ engine of Oliva-Aviles &
   Hauser (2025, Technometrics 67(2):193-202, doi:10.1080/00401706.2024.2407324)
