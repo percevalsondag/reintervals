@@ -50,7 +50,7 @@
 #   * a column is missing, an id is duplicated or malformed, or a type or
 #     action is unknown;
 #   * an anchor is longer than 25 words, or does not occur exactly once in its
-#     file (for action = "removed": occurs at all);
+#     file (for action = "removed": occurs at all; the file may be gone);
 #   * a row anchored in README.Rmd has no copy in README.md (outside inline r
 #     code), i.e. README.md is stale;
 #   * a row other than removed / discrepancy / maintained has no gate, or has
@@ -158,6 +158,8 @@ for (i in seq_len(nrow(map))) {
   id <- r$claim_id
   txt <- file_text(r$file)
   a <- norm(r$anchor)
+  ## a removed claim may belong to a file that was itself removed
+  if (is.na(txt) && r$action == "removed") next
   if (is.na(txt)) { fail(id, ": file not found: ", r$file); next }
   if (n_words(a) > 25) fail(id, ": anchor has ", n_words(a), " words (max 25)")
   k <- count_fixed(txt, a)
