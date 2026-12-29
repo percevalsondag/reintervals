@@ -143,7 +143,7 @@ test_that("designs outside the covered list warn exactly once per call, naming t
         expect_null(r$error, info = paste(nm, v))
         expect_length(r$design_warnings, 1L)
         w <- r$design_warnings[[1]]
-        expect_true(grepl(paste0("This design (", dc$label, ") is not validated"),
+        expect_true(grepl(paste0("This design was not part of the validation studies: ", dc$label, ". "),
                           conditionMessage(w), fixed = TRUE), info = paste(nm, v))
         expect_identical(w$value, row, info = paste(nm, v))
         expect_identical(w$design, dc$key, info = paste(nm, v))
@@ -160,7 +160,7 @@ test_that("designs outside the covered list warn exactly once per call, naming t
   ## the case named in the stage-D inventory: a random intercept with a
   ## within-group covariate and another covariate
   expect_warning(ci_lmm(dfx$uncovered$oneway_within_plus$fit, data.frame(t = 6, z = 5)),
-                 "2 fixed-effect terms (`t` within-group, `z` between-group)", fixed = TRUE,
+                 "2 fixed-effect terms (`t` varies within groups, `z` is constant within groups)", fixed = TRUE,
                  class = "reintervals_design_warning")
   ## lmm_predict carries the warning of its verb
   expect_warning(lmm_predict(dfx$uncovered$nested_between$fit, newdata = data.frame(z = 1),
@@ -191,7 +191,7 @@ test_that("a covariate constant within the levels of one crossed factor is a fix
   f <- suppressWarnings(suppressMessages(lme4::lmer(y ~ z + (1 | fa) + (1 | fb) + (1 | fa:fb), d)))
   dc <- .design_class_of(f)
   expect_identical(dc$fixed, "fixed time slope")
-  expect_identical(.uncovered_design_row(dc), "random intercept, crossed with interaction, with a fixed slope")
+  expect_identical(.uncovered_design_row(dc), "crossed random intercepts with their interaction and a fixed time slope")
 })
 
 test_that("the intercept is read from the column space of X: y ~ 0 + f (f a factor) is y ~ 1 + f", {

@@ -137,7 +137,7 @@ test_that("A2 (f): a lot with < 2 distinct time points aborts (raw engine and ti
                   error = identity)
   expect_s3_class(err, "reintervals_error_time_points")
   expect_s3_class(err, "reintervals_error_data")
-  expect_match(conditionMessage(err), "at least two distinct time points per lot")
+  expect_match(conditionMessage(err), "at least two distinct time points in every lot")
   expect_match(conditionMessage(err), "308, 309, 310, 330, 331 and 2 more", fixed = TRUE)
   expect_identical(err$lots, one_time)
   expect_match(conditionMessage(err), "y ~ time + (1 | lot)", fixed = TRUE)

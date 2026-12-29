@@ -28,7 +28,7 @@ test_that("two or more negative coefficients are unsupported (no validated bound
                class = "reintervals_error_unsupported")
   expect_error(.mls_upper(ms = c(a = 10, b = 4, e = 2), k = c(a = 1.4, b = -0.2, e = -0.2),
                           df = c(a = 5, b = 20, e = 30), conf = 0.95),
-               "more than one negative EMS coefficient is not implemented or validated")
+               "2 mean squares \\(b, e\\) enter the variance estimate with a negative sign")
   ## through ti_francq as well
   comp <- re_components(
     components = c(a = 1, b = 1, ab = 0.5, Residual = 1),

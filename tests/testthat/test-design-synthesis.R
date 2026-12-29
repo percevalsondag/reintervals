@@ -28,7 +28,7 @@ test_that("Sum(k)=1 is a hard runtime invariant that errors on a malformed E", {
   # craft an E whose residual column is not all-ones -> sum(k) != 1 -> must error
   bad <- matrix(c(2, 0, 0,  0.5, 1.3, 0,  2, 1, 1), nrow = 3,
                 dimnames = list(c("A", "B", "Residual"), c("A", "B", "Residual")))
-  expect_error(.solve_k_observable(bad), "invariant violated")
+  expect_error(.solve_k_observable(bad), "sum to [0-9.]+ instead of 1")
 })
 
 test_that("balanced-limit crossed: synthesis == M1 closed form == n0-approx", {
@@ -93,6 +93,6 @@ test_that("n0-approx cross-check: agrees at the balanced limit, diverges under i
 })
 
 test_that("ems_synthesis validates its input", {
-  expect_error(ems_synthesis(matrix(c(1, 0, 2, 3), 2, 2), "crossed"), "cell filled")
-  expect_error(ems_synthesis(list(c(2, 1)), "nested"), ">= 2 coarse")
+  expect_error(ems_synthesis(matrix(c(1, 0, 2, 3), 2, 2), "crossed"), "at least one observation for every combination")
+  expect_error(ems_synthesis(list(c(2, 1)), "nested"), "at least 2 top-level groups")
 })

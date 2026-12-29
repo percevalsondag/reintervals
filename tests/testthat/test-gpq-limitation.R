@@ -39,8 +39,7 @@ collect <- function(expr) {
        warnings = Filter(function(w) inherits(w, "reintervals_validation_warning"), ws))
 }
 ## the evidence regions a warning must quote
-regions_of <- function(id, side, lg, target)
-  ev_w$region[ev_w$id == id & ev_w$side == side & ev_w$level_group == lg & ev_w$target == target]
+regions_of <- function(id, side, lg, target) quoted_regions(id, side, lg, target)
 
 rs_fit <- function() lmer_q(Reaction ~ Days + (Days | Subject), lme4::sleepstudy)
 nd <- data.frame(Days = c(0, 5))
@@ -54,11 +53,11 @@ test_that("random slope, one-sided, confidence below 0.95: class b, one note per
     expect_identical(r$class, rep("b", 2), info = info)
     expect_length(r$notes, 1L)
     msg <- r$notes[[1]]
-    expect_match(msg, "One-sided GPQ tolerance limits (random-slope route)", fixed = TRUE, info = info)
+    expect_match(msg, "The one-sided random-slope tolerance limit", fixed = TRUE, info = info)
     reg <- regions_of("gpq_rs:one_sided", sd, "lt95", ov)
     expect_gt(length(reg), 0L)
     for (x in reg) expect_match(msg, x, fixed = TRUE, info = info)
-    expect_match(msg, "step 13", fixed = TRUE, info = info)   # old: fixed text msg_low
+    expect_match(msg, "validation study 1", fixed = TRUE, info = info)
     expect_identical(dg(r$value)$limitation_flag, rep("gpq_one_sided_lowconf", 2), info = info)
     expect_length(r$warnings, 0L)                             # the default route: silent
   }
@@ -130,9 +129,9 @@ test_that("vectorised call: the flag and the class are per row, with one note pe
   unfl <- v$sides == "two.sided" & v$level >= 0.95
   expect_identical(v$validation_class, ifelse(is.na(dg(v)$limitation_flag) & !unfl, "a", "b"))
   expect_length(r$notes, 3L)
-  expect_true(any(grepl("at confidence below 0.95", r$notes, fixed = TRUE)))
-  expect_true(any(grepl("at confidence 0.95 or above", r$notes, fixed = TRUE)))
-  expect_true(any(grepl("class b on every row", r$notes, fixed = TRUE)))
+  expect_true(any(grepl("at nominal 0.90", r$notes, fixed = TRUE)))
+  expect_true(any(grepl("one-sided", r$notes) & grepl("at nominal 0.95", r$notes, fixed = TRUE)))
+  expect_true(any(grepl("class b (validated with limitations) on every row", r$notes, fixed = TRUE)))
   ## the observation target: the low-confidence rows, and the upper rows at 0.95
   ## (1.0.0: old flags c(lowconf, lowconf, NA x 6), one warning)
   o <- collect(ti_lmm(fm, nd, sides = c("upper", "two.sided"), level = c(0.90, 0.95), control = ctl))
@@ -161,10 +160,14 @@ test_that("random-intercept GPQ route: validated with limitations, flags from st
   expect_identical(dg(g$value)$limitation_flag, "gpq_ri_group_mean")   # old "gpq_one_sided_group_mean"
   expect_identical(g$class, "b")
   expect_length(g$notes, 1L)
-  expect_match(g$notes[[1]], "n = 2 per group", fixed = TRUE)
+  expect_match(g$notes[[1]], "2 observations per group", fixed = TRUE)
   expect_length(g$warnings, 1L)
   expect_identical(g$warnings[[1]]$limitation, "gpq_ri_group_mean")
-  expect_identical(conditionMessage(g$warnings[[1]]), g$notes[[1]])
+  w1 <- conditionMessage(g$warnings[[1]])
+  expect_match(w1, "over = \"group_mean\") is class b (validated with limitations): lowest coverage", fixed = TRUE)
+  r1 <- .validation_evidence$regions
+  r1 <- r1[r1$id == "gpq_ri:group_mean:approx" & r1$side == "upper" & r1$level_group == "ge95", ]
+  expect_match(w1, sprintf("%.3f at nominal 0.95", min(r1$lo)), fixed = TRUE)
   ## two-sided observation target, "approx": flagged; "content": validated
   t <- collect(ti_lmm(fi, data.frame(Days = 0), method = "gpq", control = ctl))
   expect_identical(dg(t$value)$limitation_flag, "gpq_ri_observation") # old NA
@@ -224,7 +227,7 @@ test_that("M: below 20000 is class c with one validation warning per session; 20
     expect_length(r$warnings, 1L)
     expect_identical(r$warnings[[1]]$option, "M")
     expect_identical(r$class, "c")
-    expect_match(r$notes, sprintf("M = %d GPQ draws is not validated", M), fixed = TRUE)
+    expect_match(r$notes, sprintf("M = %d Monte-Carlo draws and is class c (not validated)", M), fixed = TRUE)
   }
   for (M in c(20000, 40000)) {
     r <- run(M)

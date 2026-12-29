@@ -194,7 +194,7 @@ test_that("HK route: method choices; one-sided is Hoffman's (2010) limit", {
   expect_identical(g$validation_class, "b")
   expect_match(attr(g, "validation_notes"), "gpq_two_sided = \"approx\"", fixed = TRUE)
   expect_error(ti_anova_raw(hk_assay$conc, time = NULL, lot = hk_assay$run, t0 = 1),
-               "only with a `time` covariate")
+               "applies only when `time` is supplied")
   # a one-way model WITH a covariate is not HK: here a clean-balanced fixed-slope
   # design, which stays on the EMS engine
   d <- hk_assay; d$x <- rep(c(-1, 0, 1), 6)

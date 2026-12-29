@@ -21,9 +21,9 @@ mffs_fits <- function() {
 
 test_that("ti_lmm refuses nested and crossed random intercepts with a fixed slope (reintervals_error_design, every method and target, pointer to the validation summary)", {
   fits <- mffs_fits()
-  words <- c(nested = "random intercept, nested, with a fixed slope in `t`",
-             crossed = "random intercept, crossed with interaction, with a fixed slope in `t`",
-             crossed_noint = "random intercept, crossed without interaction, with a fixed slope in `t`")
+  words <- c(nested = "nested random intercepts with a fixed time slope in `t`",
+             crossed = "crossed random intercepts with their interaction and a fixed time slope in `t`",
+             crossed_noint = "crossed random intercepts without their interaction, with a fixed time slope in `t`")
   for (nm in names(fits)) for (m in c("auto", "ems-mls", "anova-mls", "gpq"))
     for (ov in c("observation", "group_mean")) for (s in c("two.sided", "upper")) {
       err <- tryCatch(ti_lmm(fits[[nm]], newdata = data.frame(t = 3), method = m, over = ov,
@@ -34,8 +34,8 @@ test_that("ti_lmm refuses nested and crossed random intercepts with a fixed slop
       expect_match(msg, "Tolerance intervals are not available for this design", fixed = TRUE)
       expect_match(msg, words[[nm]], fixed = TRUE)
       expect_match(msg, "vignette(\"validation-summary\")", fixed = TRUE)
-      expect_match(msg, if (nm == "crossed_noint") "Confidence and prediction intervals are available"
-                        else "Confidence, prediction and new-group-mean intervals are available",
+      expect_match(msg, if (nm == "crossed_noint") "ci_lmm() and pi_lmm() accept this model"
+                        else "ci_lmm(), pi_lmm() and new_group_mean_lmm() accept this model",
                    fixed = TRUE)
     }
   ## one grouping factor with a fixed slope is not refused
@@ -50,8 +50,8 @@ test_that("CI, PI and the new-group-mean interval still compute on nested and cr
   fits <- mffs_fits()
   nd <- data.frame(t = 3)
   ## the design as the warning names it (.design_class_of(), R/design-detect.R)
-  words <- c(nested = "random intercept, nested; fixed time slope in `t`; balanced",
-             crossed = "random intercept, crossed with interaction; fixed time slope in `t`; balanced")
+  words <- c(nested = "nested random intercepts, balanced, with a fixed time slope in `t`",
+             crossed = "crossed random intercepts with their interaction, balanced, with a fixed time slope in `t`")
   ## every warning of the call is collected: exactly one, the class-c design warning
   q <- function(x) {
     ws <- list()
@@ -60,8 +60,7 @@ test_that("CI, PI and the new-group-mean interval still compute on nested and cr
     expect_length(ws, 1L)
     expect_s3_class(ws[[1L]], "reintervals_design_warning")
     msg <- conditionMessage(ws[[1L]])
-    expect_match(msg, sprintf("This design (%s) is not validated: no validation-study cell covers it.",
-                              words[[nm]]), fixed = TRUE)
+    expect_match(msg, sprintf("This design was not part of the validation studies: %s. ", words[[nm]]), fixed = TRUE)
     expect_match(msg, "vignette(\"validation-summary\")", fixed = TRUE)
     val
   }
@@ -87,15 +86,15 @@ test_that("CI, PI and the new-group-mean interval still compute on nested and cr
 test_that("the nested and crossed fixed-slope design rows are class c in the evidence", {
   cl <- .validation_evidence$classes
   r <- cl[cl$option == "design (ci_lmm, pi_lmm, new_group_mean_lmm)", ]
-  expect_setequal(r$value, c("random intercept, nested, with a fixed slope",
-                             "random intercept, crossed with interaction, with a fixed slope"))
+  expect_setequal(r$value, c("nested random intercepts with a fixed time slope",
+                             "crossed random intercepts with their interaction and a fixed time slope"))
   expect_true(all(r$class == "c"))
-  expect_identical(.mffs_design_label("nested"), "random intercept, nested, with a fixed slope")
+  expect_identical(.mffs_design_label("nested"), "nested random intercepts with a fixed time slope")
   expect_identical(.mffs_design_label("oneway"), NA_character_)
   ## crossed without interaction with a fixed slope keeps its off-catalog CI / PI warning
   f <- mffs_fits()$crossed_noint
   expect_warning(ci_lmm(f, newdata = data.frame(t = 3)),
-                 "random intercept, crossed without interaction", class = "reintervals_design_warning")
+                 "crossed random intercepts without their interaction", class = "reintervals_design_warning")
   ## ... and its new-group-mean interval errors, as without a slope
   expect_error(new_group_mean_lmm(f, newdata = data.frame(t = 3)), class = "reintervals_error_design")
   ## a one-factor fixed-slope fit does not get the design warning

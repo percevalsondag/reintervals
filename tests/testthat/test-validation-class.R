@@ -93,9 +93,9 @@ test_that("worst-of rule: a row takes the worst class of every source that appli
   ## arm b on a design outside the allowlist (c): c, both notes kept
   y <- vc_q(ci_lmm(vc_crossed(), control = kr))
   expect_identical(y$validation_class, "c")
-  expect_true(any(grepl("is not validated: no validation-study cell covers it",
+  expect_true(any(grepl("This design was not part of the validation studies",
                         attr(y, "validation_notes"), fixed = TRUE)))
-  expect_true(any(grepl("ci_df = \"kenward-roger\" is validated with limitations",
+  expect_true(any(grepl("ci_df = \"kenward-roger\" (Kenward-Roger standard error and df) is class b",
                         attr(y, "validation_notes"), fixed = TRUE)))
   ## default class b (random-slope PI) with an untested level: b at 0.95, c at 0.85
   z <- vc_q(pi_lmm(vc_rs(), nd, level = c(0.95, 0.85)))
@@ -109,7 +109,7 @@ test_that("options(reintervals.validation_messages = FALSE) silences the message
   ## the level message is silenced; the class and the note stay
   expect_no_message(x <- ci_lmm(ri, nd, level = 0.97))
   expect_identical(x$validation_class, "c")
-  expect_match(attr(x, "validation_notes"), "Confidence level 0.97 is not validated", fixed = TRUE)
+  expect_match(attr(x, "validation_notes"), "not checked by simulation at confidence 0.97", fixed = TRUE)
   ## the non-default arm away from 0.95: silenced as well
   expect_no_message(ci_lmm(ri, nd, level = 0.90, control = lmm_interval_control(ci_df = "containment")))
   ## the forced-arm warning still fires (once per session)
@@ -156,17 +156,18 @@ test_that("print: one validation footer line iff a row is class b or c", {
   local_validation_notices()
   ri <- vc_ri(); nd <- data.frame(Days = c(0, 5))
   a <- ci_lmm(ri, nd)
-  expect_false(any(grepl("Validation class", capture.output(print(a)), fixed = TRUE)))
+  expect_false(any(grepl("^Validation:", capture.output(print(a)))))
   b <- pi_lmm(vc_rs(), nd)
   out <- capture.output(print(b))
-  expect_identical(sum(grepl("^Validation class:", out)), 1L)
-  expect_true(any(out == paste0("Validation class: b for 2 row(s); see attr(x, \"validation_notes\") ",
-                                "and vignette(\"validation-summary\").")))
+  expect_identical(sum(grepl("^Validation:", out)), 1L)
+  expect_true(any(out == paste0("Validation: 2 row(s) validated with limitations (class b). Reasons: ",
+                                "attr(x, \"validation_notes\"). Details: vignette(\"validation-summary\").")))
   ## the column is printed
   expect_true(any(grepl("validation_class", out, fixed = TRUE)))
   cb <- vc_q(ci_lmm(ri, nd[2, , drop = FALSE], level = c(0.95, 0.97),
                     control = lmm_interval_control(ci_df = "kenward-roger")))
   out <- capture.output(print(cb))
-  expect_true(any(out == paste0("Validation class: c for 1 row(s), b for 1 row(s); see attr(x, ",
-                                "\"validation_notes\") and vignette(\"validation-summary\").")))
+  expect_true(any(out == paste0("Validation: 1 row(s) not validated (class c), 1 row(s) validated with ",
+                                "limitations (class b). Reasons: attr(x, \"validation_notes\"). ",
+                                "Details: vignette(\"validation-summary\").")))
 })

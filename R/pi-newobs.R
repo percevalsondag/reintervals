@@ -47,8 +47,8 @@ pi_newobs <- function(comp, level = 0.95) {
            class = "reintervals_error_input")
   }
   if (!"pi" %in% names(comp$dfs)) {
-    .abort("`comp$dfs` must contain a \"pi\" entry (the prediction-interval df). ",
-           "The extraction layer (vc_extract()) supplies it.",
+    .abort("`comp$dfs` has no \"pi\" entry, the degrees of freedom of the prediction ",
+           "interval. Build `comp` with vc_extract(), which supplies it.",
            class = "reintervals_error_input")
   }
 

@@ -42,15 +42,20 @@ test_that("every unflagged failing cell of a default: a representative call in i
     info <- paste(x$route, x$block, x$side, x$target, x$level_group)
     expect_false(is.null(f), info = info)
     expect_true(x$block %in% .design_blocks_of(f$fit), info = info)
+    ## the note quotes the lowest coverage over the studies of the same rows
+    same <- u$route == x$route & u$block == x$block & u$side == x$side &
+      u$target == x$target & u$level_group == x$level_group
+    lo <- min(u$lo[same])
     P <- uf_num(x$P); lv <- uf_num(x$levels)
     over <- if (x$target == "group_mean") "group_mean" else "observation"
     expect_no_warning(expect_no_message(
       r <- ti_lmm(f$fit, f$nd, P = P, level = lv, sides = x$side, over = over, control = uf_ctl)))
     expect_identical(unique(r$validation_class), "b", info = info)
-    expect_true(any(grepl(sprintf("(design block %s) at confidence", x$block),
+    expect_true(any(grepl(sprintf("%.3f at nominal %.2f (content P = ", lo, lv),
                           attr(r, "validation_notes"), fixed = TRUE)), info = info)
-    expect_true(any(grepl("class b on every row", attr(r, "validation_notes"), fixed = TRUE)),
-                info = info)
+    expect_true(any(grepl("class b (validated with limitations) on every row: their coverage depends on",
+                          attr(r, "validation_notes"), fixed = TRUE)), info = info)
+    expect_true(any(grepl(x$where, attr(r, "validation_notes"), fixed = TRUE)), info = info)
   }
 })
 
@@ -95,7 +100,7 @@ test_that("the same routes elsewhere keep the observable rule: class a without a
   expect_identical(r$validation_class, "a")
   ## a forced engine is not the auto route: its own class (b two-sided)
   r <- uf_q(ti_lmm(uf_fx$G4$fit, uf_fx$G4$nd, method = "ems-mls"))
-  expect_false(any(grepl("class b on every row", attr(r, "validation_notes"), fixed = TRUE)))
+  expect_false(any(grepl("on every row: their coverage depends on", attr(r, "validation_notes"), fixed = TRUE)))
   ## ti_gpq_raw (the random-slope route, block G5): the group-mean target
   ## (c_resid = 0) two-sided at 0.95 is class b
   ss <- lme4::sleepstudy

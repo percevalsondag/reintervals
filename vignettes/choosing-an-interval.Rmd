@@ -179,7 +179,7 @@ tolerance interval is defined for one grouping factor. The confidence and
 prediction intervals are computed, and the new-group-mean interval on nested
 and crossed-with-interaction designs (crossed without interaction: an error,
 as without a slope). They are
-`r cw("design (ci_lmm, pi_lmm, new_group_mean_lmm)", "random intercept, nested, with a fixed slope")`:
+`r cw("design (ci_lmm, pi_lmm, new_group_mean_lmm)", "nested random intercepts with a fixed time slope")`:
 no cell of the validation studies has these designs, so their rows are class c
 and each call signals `reintervals_design_warning`, naming the design; see
 `vignette("validation-summary")`.

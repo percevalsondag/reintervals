@@ -68,7 +68,7 @@ test_that("anova-mls cannot be forced on a factor-covariate model", {
   skip_if_not_installed("lme4")
   fm <- lme4::lmer(y ~ grp + (1 | lot), data = covar_data(single_obs = TRUE),
                    control = lc)
-  expect_error(ti_lmm(fm, method = "anova-mls"), "needs a fixed-slope")
+  expect_error(ti_lmm(fm, method = "anova-mls"), "needs a single grouping factor, with either no covariate or one fixed time slope")
 })
 
 test_that("numeric covariate with single-observation lots still routes to anova-mls (unchanged)", {
@@ -88,7 +88,9 @@ test_that("numeric covariate with single-observation lots still routes to anova-
   expect_warning(x <- ci_lmm(fm, newdata = nd), NA)
   expect_identical(x$validation_class, "a")
   expect_warning(x <- ci_lmm(fm, newdata = nd, control = lmm_interval_control(ci_df = "satterthwaite")),
-                 "single-obs", class = "reintervals_validation_warning")
+                 quoted_worst("ci_df:satterthwaite", "two.sided"), fixed = TRUE,
+                 class = "reintervals_validation_warning")
+  expect_match(attr(x, "validation_notes"), "some lots with a single observation", fixed = TRUE)
   expect_identical(x$validation_class, "b")
 })
 
@@ -136,9 +138,13 @@ test_that("MBL (single-observation lots): the 0.2.0 CI / PI arms are class b wit
   expect_warning(y <- pi_lmm(fm, newdata = nd), NA)
   expect_identical(c(x$validation_class, y$validation_class), c("a", "a"))
   expect_warning(x <- ci_lmm(fm, newdata = nd, control = lmm_interval_control(ci_df = "satterthwaite")),
-                 "single-obs", class = "reintervals_validation_warning")
+                 quoted_worst("ci_df:satterthwaite", "two.sided"), fixed = TRUE,
+                 class = "reintervals_validation_warning")
+  expect_match(attr(x, "validation_notes"), "some lots with a single observation", fixed = TRUE)
   expect_warning(y <- pi_lmm(fm, newdata = nd, control = lmm_interval_control(pi_df = "francq-satterthwaite")),
-                 "single-obs", class = "reintervals_validation_warning")
+                 quoted_worst("pi_df:francq-satterthwaite", "two.sided"), fixed = TRUE,
+                 class = "reintervals_validation_warning")
+  expect_match(attr(y, "validation_notes"), "some lots with a single observation", fixed = TRUE)
   expect_identical(c(x$validation_class, y$validation_class), c("b", "b"))
   expect_identical(ti_lmm(fm, newdata = nd)$method, "anova-mls")
 })

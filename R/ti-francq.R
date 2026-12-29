@@ -70,24 +70,23 @@ ti_francq <- function(comp, content = 0.95, conf = 0.95,
     }
   }
   if (identical(comp$target, "true_value")) {
-    .abort("The true_value (between-level only) tolerance interval is not ",
-           "supported for any design; only `target = \"observable\"` is implemented. ",
-           "(`pi_newobs()` does support true_value.) The true_value TI requires ",
-           "the difference-of-EMS / sign-unrestricted MLS variant.",
+    .abort("A tolerance interval for group means (target = \"true_value\") is not available ",
+           "from this function. Use target = \"observable\" for single observations, or ",
+           "pi_newobs() for a prediction interval.",
            class = "reintervals_error_unsupported")
   }
   if (is.null(comp$ems)) {
-    .abort("`comp$ems` is NULL: no expected-mean-square decomposition is ",
-           "available for this design/target, so the Francq tolerance interval ",
-           "(Eq. 26) cannot be computed. CI and PI remain available.",
+    .abort("The tolerance interval of Francq, Lin & Hoyer (2019, eq. 26) cannot be ",
+           "computed: the variance components of this design cannot be separated in closed ",
+           "form (`comp$ems` is NULL). Confidence and prediction intervals are available.",
            class = "reintervals_error_design")
   }
 
   ems <- comp$ems
   sigma2_t <- sum(ems$k * ems$ms)
   if (sigma2_t <= 0) {
-    .abort("Total variance `sum(k * EMS)` is not positive; the tolerance ",
-           "interval is undefined (all variance components at zero).",
+    .abort("The estimated total variance is zero, so a tolerance interval cannot be ",
+           "computed. Check that the response varies.",
            class = "reintervals_error_numerical")
   }
 

@@ -41,7 +41,7 @@ test_that("singular fit: all four verbs report singular = TRUE (CI included)", {
   # between-group mean square is 0 and the anova-mls W is 0 -> a clear error,
   # not a zero-width interval. On an ordinary singular fit (MSA < MSE) it
   # returns an interval flagged singular.
-  expect_error(new_group_mean_lmm(m), "not positive")
+  expect_error(new_group_mean_lmm(m), "estimated variance of a new group mean is zero")
   set.seed(4); g <- factor(rep(1:5, each = 3))
   m2 <- suppressMessages(lme4::lmer(y ~ 1 + (1 | g), data = data.frame(g = g, y = 10 + rnorm(15))))
   expect_true(lme4::isSingular(m2))

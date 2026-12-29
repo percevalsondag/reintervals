@@ -127,11 +127,16 @@ test_that("validation classes: the 0.2.0 limitations are now class b of the 0.2.
   expect_s3_class(w, "reintervals_validation_warning")
   expect_identical(class(w), c("reintervals_validation_warning", "warning", "condition"))
   expect_identical(w$limitation, "pi_df:francq-satterthwaite")
-  expect_match(conditionMessage(w), "one-way random-intercept models", fixed = TRUE)
+  expect_match(conditionMessage(w), quoted_worst("pi_df:francq-satterthwaite", "two.sided"), fixed = TRUE)
+  expect_match(conditionMessage(w), "attr(x, \"validation_notes\")", fixed = TRUE)
   for (i in 1:2) {                                                   # once per session, class b every call
     expect_no_warning(x <- pi_lmm(f5, control = fq))
     expect_identical(x$validation_class, "b")
-    expect_identical(attr(x, "validation_notes"), conditionMessage(w))
+    note <- attr(x, "validation_notes")                              # the full list
+    expect_length(note, 1L)
+    for (q in quoted_regions("pi_df:francq-satterthwaite", "two.sided"))
+      expect_match(note, q, fixed = TRUE)
+    expect_match(note, "one grouping factor, no covariate", fixed = TRUE)
   }
   ## fixed-slope single-observation lots (MBL): the default CI is class a
   fm <- lmer_q(Y ~ Month + (1 | Lot), mbl_appendix_a)

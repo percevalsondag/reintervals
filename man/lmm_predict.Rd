@@ -45,13 +45,13 @@ random-slope models use the one-sided GPQ limit. See \link{reintervals-models}.}
 \code{"ems-mls"}, \code{"anova-mls"}, \code{"gpq"} forces it and errors if incompatible
 with the model. \code{"anova-mls"} is available for fixed-slope models and for
 intercept-only one-way models (Hoffman-Kringle); \code{"gpq"} for random-slope
-models and, validated with limitations (step 13b), for random-intercept
+models and, validated with limitations (validation study 2), for random-intercept
 models with a single random factor (see the eligibility rule above). \code{"reml-mls"} is
 defunct (removed in 1.0.0) and errors.}
 
 \item{control}{\code{\link[=lmm_interval_control]{lmm_interval_control()}} tuning: the GPQ \code{seed} / \code{M}, the
 two-sided GPQ construction \code{gpq_two_sided}, and \code{reroute} with its
-thresholds (not validated, step 13b).}
+thresholds (not validated, validation study 2).}
 }
 \value{
 An \code{lmm_interval} object (a data frame), one row per evaluation point
@@ -132,17 +132,16 @@ the \code{"broad-inference"} arm reports \code{NA} limits); the Hessian is taken
 the variance parameters divided by the residual variance, so the route and
 every df are unchanged by the units of the response or of time; next to it
 \code{vc_cov_reason}, why that covariance is unavailable --- \code{NA} when it was
-obtained, else \code{"singular fit"}, \code{"singularity check failed; treated as singular"}, \code{"sentinel"} (the default and the retried Hessian both left the
-valid region of the variance parameters), \code{"unstable numerical Hessian"},
-or \code{"Hessian not PD or not invertible"} (on a fit with a variance
-parameter below about 1.8e-5 of the residual variance, a Hessian that gives
-no valid covariance is reported as \code{"unstable numerical Hessian"}, the
-same reason as a failed half-step check); for the confidence, prediction
+obtained, else a phrase: \code{"singular fit: a variance component is estimated as zero"}, \code{"lme4::isSingular() failed, so the fit is treated as singular"}, \code{"the likelihood could not be evaluated near the estimates"}
+(the default and the retried Hessian both left the
+valid region of the variance parameters), \code{"the uncertainty of the variance components could not be computed reliably"} (the half-step check failed or,
+on a fit with a variance parameter below about 1.8e-5 of the residual
+variance, the Hessian gave no valid covariance), or \code{"the uncertainty of the variance components could not be computed"} (the Hessian is not positive
+definite or cannot be inverted); for the confidence, prediction
 and new-group-mean intervals (random intercept and random slope)
 \code{df_fallback_reason},
 per row, why the default Satterthwaite df fell back to containment (e.g.
-\code{"singular fit"}, \code{"singularity check failed; treated as singular"},
-\code{"df below 1"}, \code{"non-finite df"}, or the \code{vc_cov_reason}; for the
+a singular fit, \code{"the computed value is below 1"}, \code{"the computed value is not a finite number"}, or the \code{vc_cov_reason}; for the
 \code{ngm_method = "broad-inference"} arm, why its df could not be formed, the
 rows with \code{NA} limits), \code{NA} where it did not, and \code{NA} on the arms with
 no fallback (\code{slope_ci_df = "kenward-roger"} / \code{"k-minus-1"},

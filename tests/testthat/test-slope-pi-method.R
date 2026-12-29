@@ -97,24 +97,24 @@ test_that("random-slope PI rows carry df_fallback_reason (singular: 'singular fi
   skip_if_not(isTRUE(lme4::isSingular(fs)), "fixture fit is not singular here")
   p <- quiet_pi(pi_lmm(fs, sing_nd))
   expect_identical(dg(p)$df_rule, rep("containment", 4))
-  expect_identical(dg(p)$df_fallback_reason, rep("singular fit", 4))
+  expect_identical(dg(p)$df_fallback_reason, rep("singular fit: a variance component is estimated as zero", 4))
   ## the reason is also the one the df-fallback warning reports
   w <- tryCatch(pi_lmm(fs, sing_nd), reintervals_warning_df_fallback = function(w) w)
-  expect_identical(w$reason, "singular fit")
+  expect_identical(w$reason, "singular fit: a variance component is estimated as zero")
   q <- quiet_pi(pi_lmm(ss_fit(), ss_nd))
   expect_identical(dg(q)$df_fallback_reason, rep(NA_character_, 3))
   ## vectorised: row-aligned
   v <- quiet_pi(pi_lmm(fs, sing_nd, level = c(0.9, 0.95), sides = c("two.sided", "lower")))
-  expect_identical(dg(v)$df_fallback_reason, rep("singular fit", 16))
+  expect_identical(dg(v)$df_fallback_reason, rep("singular fit: a variance component is estimated as zero", 16))
   ## the random-slope CI rows carry it too (since 1.0.0; test-rs-diagnostics.R)
   ## (the Hessian-Satterthwaite CI arm explicitly; old: the default call, the
   ## 1.0.0 default k-minus-1 has no fallback)
   expect_identical(dg(quiet_pi(ci_lmm(fs, sing_nd, control = lmm_interval_control(
-    slope_ci_df = "hessian-satterthwaite"))))$df_fallback_reason, rep("singular fit", 4))
+    slope_ci_df = "hessian-satterthwaite"))))$df_fallback_reason, rep("singular fit: a variance component is estimated as zero", 4))
   ## a non-singular fit without a covariance: the covariance reason
   local_mocked_bindings(.is_pd_cov = function(M, tol = 1e-8) FALSE)
   r <- quiet_pi(pi_lmm(ss_fit(), ss_nd))
-  expect_identical(dg(r)$df_fallback_reason, rep("Hessian not PD or not invertible", 3))
+  expect_identical(dg(r)$df_fallback_reason, rep("the uncertainty of the variance components could not be computed", 3))
 })
 
 test_that("singular fit: 'hybrid' equals 'fv-anova', tagged 'fv-anova', finite, wider than the fv-anova NGM", {
@@ -263,12 +263,12 @@ test_that("'fv-anova' refusals: lots with one time point; no residual df (n = 2K
   one <- ss[!(ss$Subject == "308" & ss$Days > 0), ]
   fm <- lmer_q(Reaction ~ Days + (Days | Subject), one)
   expect_error(quiet_pi(pi_lmm(fm, ss_nd, control = ctl("fv-anova"))),
-               "slope_pi_method = \"fv-anova\" fits a line per lot",
+               "slope_pi_method = \"fv-anova\" fits one regression line per lot",
                class = "reintervals_error_time_points")
   two <- ss[ss$Days %in% c(0, 9), ]
   f2 <- lmer_q(Reaction ~ Days + (Days || Subject), two)
   expect_error(quiet_pi(pi_lmm(f2, ss_nd, control = ctl("fv-anova"))),
-               "no residual df", class = "reintervals_error_time_points")
+               "every lot has exactly two observations", class = "reintervals_error_time_points")
   ## the default "reml" still computes on the first fit
   expect_true(all(is.finite(quiet_pi(pi_lmm(fm, ss_nd))$lower)))
 })
@@ -387,7 +387,7 @@ test_that("hybrid: the other two infeasibility reasons (fewer than two lots, a z
     withCallingHandlers(quiet_pi(pi_lmm(fm, sing_nd, control = ctl("hybrid"))),
       reintervals_warning_hybrid_fallback = function(cnd) { w <<- cnd; invokeRestart("muffleWarning") }),
     .pi_rs_fv_anova = function(...) reintervals:::.abort("zero", class = "reintervals_error_numerical"))
-  expect_identical(w$reason, "fv-anova infeasible: zero prediction variance")
+  expect_identical(w$reason, "per-lot ANOVA interval not computable: the prediction variance is zero")
   expect_identical(hy$method, rep("reml", 4))
   expect_identical(hy$lower, re$lower); expect_identical(hy$upper, re$upper)
 })
@@ -407,7 +407,7 @@ test_that("hybrid: an infeasible fv-anova PI on a singular fit falls back to 're
   expect_s3_class(w, c("reintervals_warning_hybrid_fallback", "reintervals_warning_fallback",
                        "reintervals_warning"))
   expect_match(conditionMessage(w), "1 lot(s) with fewer than two distinct time points", fixed = TRUE)
-  reason <- "fv-anova infeasible: 1 lot(s) with fewer than two distinct time points"
+  reason <- "per-lot ANOVA interval not computable: 1 lot(s) with fewer than two distinct time points"
   expect_identical(w$reason, reason)
   expect_identical(hy$method, rep("reml", 4))
   expect_true(all(is.finite(c(hy$lower, hy$upper))))
@@ -423,11 +423,12 @@ test_that("hybrid: an infeasible fv-anova PI on a singular fit falls back to 're
   ## the n = 2K fit is singular (asserted, so the fallback below always runs)
   expect_true(isTRUE(lme4::isSingular(f2)))
   expect_warning(quiet_pi(pi_lmm(f2, sing_nd, control = ctl("hybrid"))),
-                 "no residual df", class = "reintervals_warning_hybrid_fallback")
+                 "every lot has exactly two observations", class = "reintervals_warning_hybrid_fallback")
   h2 <- suppressWarnings(pi_lmm(f2, sing_nd, control = ctl("hybrid")))
   expect_identical(h2$method, rep("reml", 4))
   expect_identical(dg(h2)$slope_pi_route_reason,
-                   rep("fv-anova infeasible: no residual df (n = 2K)", 4))
+                   rep(paste("per-lot ANOVA interval not computable: every lot has exactly two",
+                             "observations, so no residual degrees of freedom are left"), 4))
   ## a feasible singular hybrid call: NA route reason
   ok <- quiet_pi(pi_lmm(sing_rs(), sing_nd, control = ctl("hybrid")))
   expect_identical(dg(ok)$slope_pi_route_reason, rep(NA_character_, 4))

@@ -37,7 +37,8 @@ for (nm in names(control_choices)) {
                       error = identity)
         expect_s3_class(e, "reintervals_error_input")
         expect_s3_class(e, "reintervals_error")
-        expect_identical(conditionMessage(e), sprintf("`%s` must be one of %s.", arg, allowed))
+        expect_identical(conditionMessage(e), sprintf("`%s` must be %s.", arg,
+          if (length(ch) == 2L) paste0("\"", ch, "\"", collapse = " or ") else paste("one of", allowed)))
         expect_identical(e$argument, arg)
         expect_identical(e$choices, ch)
       }

@@ -80,9 +80,9 @@
   if (!is.finite(nu) || nu <= 0) {
     parts <- attr(comp, "containment")
     if (is.null(parts)) {
-      .abort("The ", kind, " df is not finite and the container carries no ",
-             "design sizes to form the containment df; build it with ",
-             "vfun_extract().", class = "reintervals_error_numerical")
+      .abort("The degrees of freedom of the ", kind, " could not be computed, and the object ",
+             "lacks the design sizes needed for a replacement. Build it with vfun_extract().",
+             class = "reintervals_error_numerical")
     }
     w_between <- switch(kind, CI = 1, new_group_mean = 1,
                         PI = if (V_T > 0) V_G / V_T else 0)
@@ -148,9 +148,9 @@
                         else stats::qt(level, df)
   value_rows <- function(est, W, df, rule, method, reason = NA_character_) {
     if (any(.zero_variance(W, lme4::getME(model, "y")))) {
-      .abort("The new-group-mean variance W is not positive for this fit (e.g. ",
-             "all group means are identical, so the between-group mean square is ",
-             "zero); the interval is not available.", class = "reintervals_error_numerical")
+      .abort("The estimated variance of a new group mean is zero for this fit, so the interval ",
+             "cannot be computed. This happens, for example, when all group means are identical.",
+             class = "reintervals_error_numerical")
     }
     hw <- tcrit(df) * sqrt(W)
     data.frame(type = "new_group_mean", estimate = est,
@@ -179,12 +179,11 @@
     return(out)
   }
   if (!desc$type %in% c("oneway", "nested", "crossed")) {
-    .abort(sprintf(paste0("The new-group-mean interval is not available for this ",
-                          "design (%s): it has no closed-form variance decomposition. ",
-                          "Supported: one-way, two-fold nested, and two crossed ",
-                          "factors with their interaction. No validation-study ",
-                          "cell covers this design; see ",
-                          "vignette(\"validation-summary\")."), .design_label(desc$type)),
+    .abort(sprintf(paste0("The new-group-mean interval is not available for this design (%s). ",
+                          "It is defined for one grouping factor, two nested factors, or two ",
+                          "crossed factors with their interaction. ci_lmm() and pi_lmm() ",
+                          "accept this model, but the validation studies did not include it. ",
+                          "Details: vignette(\"validation-summary\")."), .design_label(desc$type)),
            class = "reintervals_error_design")
   }
   ## 2c / 2d / 2e: EMS route. Covariates beyond the intercept enter through V_F
@@ -194,8 +193,9 @@
   ## checked by simulation separately.
   dc <- .design_components_fit(model, desc, .var_components(model), "observable")
   if (is.null(dc$ems)) {
-    .abort("The new-group-mean interval is not available: no closed-form ",
-           "variance decomposition for this design.", class = "reintervals_error_design")
+    .abort("The new-group-mean interval is not available for this design, because its ",
+           "variance components cannot be separated in closed form.",
+           class = "reintervals_error_design")
   }
   ms <- dc$ems$ms; k <- dc$ems$k; dfj <- dc$ems$df
   j <- seq_len(length(ms) - 1L)            # every term but the residual (last)
@@ -228,8 +228,9 @@
     bad  <- !is.finite(df) | df < 1
     rule <- ifelse(bad, "containment", "satterthwaite-vf")
     row_reason <- ifelse(!bad, NA_character_,
-                         if (!is.finite(pA)) "k_A EMS_A + k_B EMS_B is not positive"
-                         else ifelse(is.finite(df), "df below 1", "non-finite df"))
+                         if (!is.finite(pA)) "the between-group mean squares give no positive variance"
+                         else ifelse(is.finite(df), "the computed value is below 1",
+                                     "the computed value is not a finite number"))
     fb_reason <- if (!any(bad)) NULL else unique(row_reason[bad])
     if (any(bad)) df[bad] <- .ddf_containment(model)
   } else {
@@ -256,7 +257,7 @@
                           control = lmm_interval_control(),
                           applied = .applied_arms(model, kind, control)) {
   if (!inherits(model, "lmerMod")) {
-    .abort("`model` must be a fitted `lmerMod` (an lmer fit).",
+    .abort("`model` must be a linear mixed model fitted with lme4::lmer().",
            class = "reintervals_error_input")
   }
   kind  <- match.arg(kind)
@@ -273,8 +274,9 @@
     fe <- lme4::fixef(model)
     time_var <- setdiff(names(fe), "(Intercept)")
     if (length(time_var) != 1L) {
-      .abort("random-slope intervals require a single continuous covariate (e.g. ~ 1 + time); ",
-             "multiple fixed effects with a random slope are not currently supported.",
+      .abort("Intervals for a random-slope model need exactly one fixed covariate, a continuous ",
+             "one (for example ~ 1 + time). This model has a different fixed part, so no ",
+             "interval is returned.",
              class = "reintervals_error_unsupported")
     }
     t0s <- if (is.null(newdata)) stats::model.frame(model)[[time_var]][1] else
@@ -308,19 +310,21 @@
         if (is.null(why)) {
           out <- tryCatch(
             .pi_rs_fv_anova(model, t0s, time_var, level = level, sides = sides,
-                            opt = "slope_pi_method = \"hybrid\" (fv-anova on this singular fit)"),
+                            opt = paste0("slope_pi_method = \"hybrid\" (the per-lot ANOVA ",
+                                         "interval on this singular fit)")),
             reintervals_error_numerical = function(e) e)
           if (!inherits(out, "error")) {
             out$slope_pi_route_reason <- NA_character_
             return(out)
           }
-          why <- "zero prediction variance"
+          why <- "the prediction variance is zero"
         }
         ## never an error where "reml" computes: fall back, with a warning
-        route_reason <- paste0("fv-anova infeasible: ", why)
-        .warn("slope_pi_method = \"hybrid\": the fit is singular but the fv-anova ",
-              "prediction interval is infeasible (", why, "); the \"reml\" ",
-              "interval is used instead.",
+        route_reason <- paste0("per-lot ANOVA interval not computable: ", why)
+        .warn("slope_pi_method = \"hybrid\": the fit is singular, but the per-lot ANOVA ",
+              "interval meant for singular fits cannot be computed (", why, "). The REML ",
+              "interval was used instead. On singular fits its coverage can be well below the ",
+              "confidence level.",
               class = "reintervals_warning_hybrid_fallback",
               data = list(reason = route_reason))
         slope_pi <- "reml"
@@ -346,9 +350,9 @@
           if (is.null(comp$cov)) {
             r <- attr(comp, "vc_cov_reason")
             if (!is.null(r) && !is.na(r)) r
-            else "non-PD or unavailable covariance of the variance parameters"
+            else "the uncertainty of the variance components could not be computed"
           }
-          else if (!is.null(why) && !is.na(why)) why else "non-finite df"
+          else if (!is.null(why) && !is.na(why)) why else "the computed value is not a finite number"
         reasons <<- c(reasons, row_reason)
       }
       ## every row (CI, PI, new-group mean) carries the reason per row (NA
@@ -427,14 +431,15 @@
 
 .pi_fv_anova <- function(y, time, batch, t0s, level = 0.95,
                          sides = c("two.sided", "lower", "upper"),
-                         opt = "slope_pi_method = \"fv-anova\"") {
+                         opt = "slope_pi_method = \"fv-anova\"",
+                         alt = .reml_alternative("slope_pi_method")) {
   sides <- match.arg(sides)
   rows <- lapply(t0s, function(t0) {
-    L <- .lotline(y, time, batch, t0, what = "prediction", opt = opt)
+    L <- .lotline(y, time, batch, t0, what = "prediction", opt = opt, alt = alt)
     if (L$df_E < 1L) {
-      .abort(sprintf(paste0("%s needs a within-lot residual variance: every lot has ",
-                            "exactly two observations (n = 2K), so it has no ",
-                            "residual df."), opt),
+      .abort(opt, " cannot be used: every lot has exactly two observations, so a line per lot ",
+             "leaves nothing to estimate the residual variance. Use the default, ",
+             "slope_pi_method = \"reml\".",
              class = "reintervals_error_time_points")
     }
     W_L <- L$S2L * (1 + 1 / L$K)           # the fv-anova NGM variance
@@ -442,8 +447,9 @@
     df_L <- .fv_df_lots(L)
     df <- W^2 / (W_L^2 / df_L + L$S2E^2 / L$df_E)
     if (.zero_variance(W, y) || !is.finite(df) || df <= 0) {
-      .abort("The fv-anova prediction variance at t0 = ", t0, " is zero (equal per-lot ",
-             "fitted values and no residual variation); the interval is not available.",
+      .abort("All lots have the same fitted value at time ", t0, " and the data show no residual ",
+             "variation, so the prediction variance is zero and no interval can be computed. ",
+             "Check the data.",
              class = "reintervals_error_numerical")
     }
     tq <- if (sides == "two.sided") stats::qt(1 - (1 - level) / 2, df) else
@@ -470,7 +476,8 @@
   n_t <- tapply(tt, b, function(v) length(unique(v)))
   if (any(n_t < 2L))
     return(sprintf("%d lot(s) with fewer than two distinct time points", sum(n_t < 2L)))
-  if (sum(ok) - 2L * K < 1L) return("no residual df (n = 2K)")
+  if (sum(ok) - 2L * K < 1L) return(paste("every lot has exactly two observations, so no residual degrees of freedom",
+                 "are left"))
   NULL
 }
 
@@ -494,8 +501,7 @@
 ## Internal guard (B3): a scalar engine route received a vector level / sides.
 .assert_scalar_combo <- function(level, sides) {
   if (length(level) != 1L || length(sides) != 1L) {
-    .abort("Internal: this interval route takes one level and one side per call.",
-           class = "reintervals_error_internal")
+    .abort_internal("this computation takes one level and one side at a time")
   }
   invisible(TRUE)
 }
@@ -527,18 +533,16 @@
     var_kr <- as.numeric(l %*% kr$Vadj_mat %*% t(l))
     if (!isTRUE(length(ddf) == 1L && is.finite(ddf) && ddf > 0) ||
           !isTRUE(is.finite(var_kr) && var_kr > 0)) {
-      .abort(sprintf(paste0("slope_ci_df = \"kenward-roger\": the Kenward-Roger df ",
-                            "or variance could not be computed at t0 = %g for this ",
-                            "model (no fallback is applied to this arm); ",
-                            "use the default slope_ci_df = \"k-minus-1\"."),
-                     comp$t0),
+      .abort(sprintf(paste0("The Kenward-Roger degrees of freedom or variance could not be ",
+                            "computed at time %g for this model, so slope_ci_df = ",
+                            "\"kenward-roger\" returns no interval. Use the default, ",
+                            "slope_ci_df = \"k-minus-1\" (number of lots minus 1)."), comp$t0),
              class = "reintervals_error_numerical")
     }
     comp$dfs[["F"]] <- ddf
     comp$var_mean   <- var_kr
   } else {
-    .abort("Internal: unknown slope_ci_df arm '", arm, "'.",
-           class = "reintervals_error_internal")
+    .abort_internal("unknown slope_ci_df '", arm, "'")
   }
   attr(comp, "ci_arm") <- arm
   comp

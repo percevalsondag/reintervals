@@ -43,10 +43,10 @@ test_that("random-slope CI rows carry df_fallback_reason on every slope_ci_df ar
   ## hessian-satterthwaite: the singular fit's df falls back, with its reason
   r <- quiet_rs(ci_lmm(fs, sing_nd, control = hs))
   expect_identical(dg(r)$df_rule, rep("containment", 4))
-  expect_identical(dg(r)$df_fallback_reason, rep("singular fit", 4))
+  expect_identical(dg(r)$df_fallback_reason, rep("singular fit: a variance component is estimated as zero", 4))
   ## the reason is the one the df-fallback warning reports
   w <- tryCatch(ci_lmm(fs, sing_nd, control = hs), reintervals_warning_df_fallback = function(w) w)
-  expect_identical(w$reason, "singular fit")
+  expect_identical(w$reason, "singular fit: a variance component is estimated as zero")
   ## the arms have no fallback: NA
   expect_identical(dg(quiet_rs(ci_lmm(fs, sing_nd, control = ci_arm("k-minus-1"))))$df_fallback_reason,
                    rep(NA_character_, 4))
@@ -65,7 +65,7 @@ test_that("random-slope new-group-mean rows carry df_fallback_reason on every sl
   skip_if_not(isTRUE(lme4::isSingular(fs)), "fixture fit is not singular here")
   r <- quiet_rs(new_group_mean_lmm(fs, sing_nd, control = hs))
   expect_identical(dg(r)$df_rule, rep("containment", 4))
-  expect_identical(dg(r)$df_fallback_reason, rep("singular fit", 4))
+  expect_identical(dg(r)$df_fallback_reason, rep("singular fit: a variance component is estimated as zero", 4))
   for (a in c("broad-inference", "gpq", "fv-anova"))
     expect_identical(dg(quiet_rs(new_group_mean_lmm(fs, sing_nd, control = ngm_arm(a))))$df_fallback_reason,
                      rep(NA_character_, 4), info = a)
@@ -76,7 +76,7 @@ test_that("random-slope new-group-mean rows carry df_fallback_reason on every sl
   ## vectorised: row-aligned (4 t0 x 2 sides x 2 levels), GPQ arm included
   v <- quiet_rs(new_group_mean_lmm(fs, sing_nd, level = c(0.9, 0.95), sides = c("two.sided", "lower"),
                                    control = hs))
-  expect_identical(dg(v)$df_fallback_reason, rep("singular fit", 16))
+  expect_identical(dg(v)$df_fallback_reason, rep("singular fit: a variance component is estimated as zero", 16))
   g <- quiet_rs(new_group_mean_lmm(fs, sing_nd, level = c(0.9, 0.95), sides = c("two.sided", "lower"),
                                    control = ngm_arm("gpq")))
   expect_identical(dg(g)$df_fallback_reason, rep(NA_character_, 16))
@@ -89,26 +89,26 @@ test_that("random-slope CI and NGM df_fallback_reason: the other reasons", {
   ## a non-singular fit without a covariance: the covariance reason
   local({
     local_mocked_bindings(.is_pd_cov = function(M, tol = 1e-8) FALSE)
-    expect_identical(reason(ci_lmm), rep("Hessian not PD or not invertible", 3))
-    expect_identical(reason(new_group_mean_lmm), rep("Hessian not PD or not invertible", 3))
+    expect_identical(reason(ci_lmm), rep("the uncertainty of the variance components could not be computed", 3))
+    expect_identical(reason(new_group_mean_lmm), rep("the uncertainty of the variance components could not be computed", 3))
   })
   ## a failed singularity check, read as singular
   local({
     local_mocked_bindings(.is_singular = function(model) NA)
-    expect_identical(reason(ci_lmm), rep("singularity check failed; treated as singular", 3))
+    expect_identical(reason(ci_lmm), rep("lme4::isSingular() failed, so the fit is treated as singular", 3))
     expect_identical(reason(new_group_mean_lmm),
-                     rep("singularity check failed; treated as singular", 3))
+                     rep("lme4::isSingular() failed, so the fit is treated as singular", 3))
   })
   ## a Satterthwaite df below 1, and a non-finite one
   local({
     local_mocked_bindings(.vfun_df_satterthwaite = function(value, grad_vec, vc_cov) 0.5)
-    expect_identical(reason(ci_lmm), rep("df below 1", 3))
-    expect_identical(reason(new_group_mean_lmm), rep("df below 1", 3))
+    expect_identical(reason(ci_lmm), rep("the computed value is below 1", 3))
+    expect_identical(reason(new_group_mean_lmm), rep("the computed value is below 1", 3))
   })
   local({
     local_mocked_bindings(.vfun_df_satterthwaite = function(value, grad_vec, vc_cov) Inf)
-    expect_identical(reason(ci_lmm), rep("non-finite df", 3))
-    expect_identical(reason(new_group_mean_lmm), rep("non-finite df", 3))
+    expect_identical(reason(ci_lmm), rep("the computed value is not a finite number", 3))
+    expect_identical(reason(new_group_mean_lmm), rep("the computed value is not a finite number", 3))
   })
 })
 

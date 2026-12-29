@@ -200,16 +200,17 @@
   fe <- lme4::fixef(model)
   time_var <- setdiff(names(fe), "(Intercept)")
   if (length(time_var) != 1L) {
-    .abort("random-slope intervals require a single continuous covariate (e.g. ~ 1 + time); ",
-           "multiple fixed effects with a random slope are not currently supported.",
+    .abort("Intervals for a random-slope model need exactly one fixed covariate, a continuous ",
+           "one (for example ~ 1 + time). This model has a different fixed part, so no ",
+           "interval is returned.",
            class = "reintervals_error_unsupported")
   }
   t0s <- if (is.null(newdata)) stats::model.frame(model)[[time_var]][1] else
     newdata[[time_var]]
   if (is.null(t0s) || !length(t0s)) {
-    .abort("Could not determine the evaluation time point(s) for this interval; ",
-           "supply `newdata` with a numeric '", time_var,
-           "' column giving the time(s) to evaluate at.", class = "reintervals_error_input")
+    .abort("`newdata` has no column '", time_var, "', so the evaluation time is unknown. Add a ",
+           "numeric column '", time_var, "' with the time point(s) at which the interval is wanted.",
+           class = "reintervals_error_input")
   }
 
   singular <- .is_singular(model)   # NA when the check failed
@@ -238,16 +239,16 @@
 .gpq_ri_ineligible <- function(model) {
   cnms <- lme4::getME(model, "cnms")
   if (length(cnms) != 1L || !identical(unname(cnms[[1]]), "(Intercept)")) {
-    return(sprintf(paste0("method = \"gpq\" is not available for this model: the GPQ ",
-                          "class of Oliva-Aviles & Hauser (2025) needs a single random ",
-                          "factor (one random-intercept term, (1 | g)); this model has %d ",
-                          "random-effect terms (nested or crossed factors)."),
+    return(sprintf(paste0("method = \"gpq\" is not available for this model. The method of ",
+                          "Oliva-Aviles & Hauser (2025) needs a single random factor, and ",
+                          "this model has %d random-effect terms. Use method = \"auto\"."),
                    length(cnms)))
   }
   w <- stats::weights(model)
   if (!is.null(w) && any(abs(w - 1) > 0)) {
-    return(paste0("method = \"gpq\" is not available for a fit with prior weights: ",
-                  "the GPQ class assumes a common residual variance."))
+    return(paste0("method = \"gpq\" is not available for a model fitted with weights, ",
+                  "because the method assumes the same residual variance for every ",
+                  "observation. Refit without weights, or use method = \"auto\"."))
   }
   NULL
 }
@@ -287,10 +288,9 @@
 ## method = "reml-mls" (the random-slope REML closed-form MLS tolerance
 ## interval) was removed in 1.0.0.
 .reml_mls_defunct <- function() {
-  .abort("method = \"reml-mls\" was removed in reintervals 1.0.0: the GPQ engine ",
-         "replaces the REML closed-form MLS tolerance interval for random-slope ",
-         "models. Use method = \"auto\" (which uses \"gpq\" on random-slope fits) or ",
-         "method = \"gpq\" (Oliva-Aviles & Hauser 2025).",
+  .abort("method = \"reml-mls\" is not available. For random-slope models use ",
+         "method = \"auto\" or method = \"gpq\", the generalized pivotal quantity interval ",
+         "of Oliva-Aviles & Hauser (2025). For other models use method = \"auto\".",
          class = "reintervals_error_defunct")
 }
 
@@ -299,9 +299,9 @@
   yts <- .model_yts(model, time_name)
   t0s <- if (is.null(newdata)) yts$time[1] else newdata[[time_name]]
   if (is.null(t0s) || !length(t0s)) {
-    .abort("Could not determine the evaluation time point(s) for this interval; ",
-           "supply `newdata` with a numeric '", time_name,
-           "' column giving the time(s) to evaluate at.", class = "reintervals_error_input")
+    .abort("`newdata` has no column '", time_name, "', so the evaluation time is unknown. Add a ",
+           "numeric column '", time_name, "' with the time point(s) at which the interval is wanted.",
+           class = "reintervals_error_input")
   }
   .montes_core(yts$y, yts$time, yts$batch, t0 = t0s,
                content = content, conf = conf, sides = sides)
@@ -315,17 +315,16 @@
   tn <- .m1_time_name(model)
   if (!.multi_factor_fixed_slope(flist, tn)) return(invisible(NULL))
   type <- classify_design(flist, stats::nobs(model))$type
-  lab <- if (type %in% c("nested", "crossed"))
-    sub(", with a fixed slope$", "", .mffs_design_label(type)) else .design_label(type)
+  lab <- if (type %in% c("nested", "crossed")) .mffs_design_label(type)
+         else paste0(.design_label(type), ", with a fixed time slope")
   ## the new-group-mean interval needs the closed-form catalog (nested, crossed)
   avail <- if (type %in% c("nested", "crossed"))
-    "Confidence, prediction and new-group-mean intervals are"
-  else "Confidence and prediction intervals are"
-  .abort(sprintf(paste0("Tolerance intervals are not available for this design ",
-                        "(%s, with a fixed slope in `%s`): the fixed-slope tolerance ",
-                        "interval is defined for one grouping factor. %s available ",
-                        "for this model. No validation-study cell covers this design; ",
-                        "see vignette(\"validation-summary\")."), lab, tn, avail),
+    "ci_lmm(), pi_lmm() and new_group_mean_lmm()"
+  else "ci_lmm() and pi_lmm()"
+  .abort(sprintf(paste0("Tolerance intervals are not available for this design (%s in ",
+                        "`%s`): the method needs a single grouping factor. ",
+                        "%s accept this model, but the validation studies did not include ",
+                        "it. Details: vignette(\"validation-summary\")."), lab, tn, avail),
          class = "reintervals_error_design")
 }
 
@@ -360,7 +359,7 @@
 #'   covariates, nested, crossed) -> EMS engine.
 #' * **`method = "gpq"` on a random-intercept model** (never chosen by
 #'   `"auto"`; `r .class_word("method (ti_lmm)", "gpq (random intercept)")`,
-#'   step 13b: the observation
+#'   validation study 2: the observation
 #'   target passes every unit with `gpq_two_sided = "content"`, and with the
 #'   default `"approx"` one-sided; the two-sided `"approx"` interval and the
 #'   group-mean target under-cover in parts of the grid, see the known
@@ -455,20 +454,20 @@
 #' The flags are set only for the side, target and confidence
 #' group (below 0.95, or 0.95 and above) where the validation found a
 #' stratum below nominal:
-#' * random-slope route and [ti_gpq_raw()], one-sided rows (step 13):
+#' * random-slope route and [ti_gpq_raw()], one-sided rows (validation study 1):
 #'   `"gpq_one_sided_lowconf"` (confidence below 0.95, either target),
 #'   `"gpq_one_sided_group_mean"` (confidence 0.95 or above,
 #'   `over = "group_mean"`, `c_resid = 0` in [ti_gpq_raw()]) and
 #'   `"gpq_one_sided_observation"` (confidence 0.95 or above, observation
 #'   target: the upper limit only); worst coverage
 #'   `r .warn_text_example("gpq_rs")`. `r .gpq_rs_two_sided_text(end = "")`;
-#' * random-intercept route (`method = "gpq"`, step 13b):
+#' * random-intercept route (`method = "gpq"`, validation study 2):
 #'   `"gpq_ri_group_mean"` (`over = "group_mean"`, every side, both
 #'   `gpq_two_sided` values; the one-way design was tested with two
 #'   observations per group) and `"gpq_ri_observation"` (two-sided
 #'   `gpq_two_sided = "approx"`, observation target, on fixed-slope designs;
 #'   `"content"` passes there). The one-sided observation-target limits have
-#'   no failing stratum in step 13b and carry no flag.
+#'   no failing stratum in validation study 2 and carry no flag.
 #'
 #' Rows outside these cases have `limitation_flag = NA`.
 #'
@@ -494,7 +493,7 @@
 #' evaluation point lies beyond the observed range of a numeric covariate,
 #' the two-sided rows there are class b, and the note (`limitation =
 #' "ti_mls_extrapolation"`, not signaled on the default route) gives the
-#' coverage of the auto route in its failing step-13b cells
+#' coverage of the auto route in its failing validation-study-2 cells
 #' (`r .warn_text_example("ti_auto")`) and names `method = "gpq"` with
 #' `lmm_interval_control(gpq_two_sided = "content")` as validated for this
 #' case, and `reroute = TRUE` as available but not validated. A forced engine that the auto route would not use
@@ -519,7 +518,7 @@
 #'
 #' One-sided rows carry `NA` (`reroute_reason = "not_applicable"`), as do the
 #' GPQ routes (random slope, `method = "gpq"`). `ti_R` and `ti_df_T` are
-#' diagnostics only: step 13b (rule 5.5) validated no warning threshold on
+#' diagnostics only: validation study 2 validated no warning threshold on
 #' them, and the provisional predicate warning of the development versions
 #' (`ti_warn_R`, `ti_warn_dfT`, `ti_warn_fired`) was removed.
 #'
@@ -544,7 +543,7 @@
 #' designs: on nested and crossed-with-interaction designs the rows of the
 #' three verbs are class c, with a `reintervals_design_warning` on every call
 #' (class
-#' `r .option_class("design (ci_lmm, pi_lmm, new_group_mean_lmm)", "random intercept, nested, with a fixed slope")`),
+#' `r .option_class("design (ci_lmm, pi_lmm, new_group_mean_lmm)", "nested random intercepts with a fixed time slope")`),
 #' and on crossed designs without interaction [ci_lmm()] and [pi_lmm()] signal
 #' the off-catalog warning above.
 #'
@@ -576,12 +575,12 @@
 #'   `"ems-mls"`, `"anova-mls"`, `"gpq"` forces it and errors if incompatible
 #'   with the model. `"anova-mls"` is available for fixed-slope models and for
 #'   intercept-only one-way models (Hoffman-Kringle); `"gpq"` for random-slope
-#'   models and, validated with limitations (step 13b), for random-intercept
+#'   models and, validated with limitations (validation study 2), for random-intercept
 #'   models with a single random factor (see the eligibility rule above). `"reml-mls"` is
 #'   defunct (removed in 1.0.0) and errors.
 #' @param control [lmm_interval_control()] tuning: the GPQ `seed` / `M`, the
 #'   two-sided GPQ construction `gpq_two_sided`, and `reroute` with its
-#'   thresholds (not validated, step 13b).
+#'   thresholds (not validated, validation study 2).
 #'
 #' @inherit ci_lmm return
 #' @seealso [ci_lmm()], [pi_lmm()], [new_group_mean_lmm()], [lmm_predict()],
@@ -622,13 +621,13 @@ ti_lmm <- function(model, newdata = NULL, P = 0.95,
                    sides = "two.sided",
                    method = "auto", control = lmm_interval_control()) {
   .assert_lmm(model)
-  over   <- match.arg(over)
+  over   <- .match_choice(over, c("observation", "group_mean"), "over")
   ## the validation notes of this call (validation-notices.R)
   vn <- .vn_open()
   on.exit(.vn_close(vn), add = TRUE)
   ## "reml-mls" stays in the list only so the defunct error below can fire
-  method <- match.arg(method, c("auto", "ems-mls", "reml-mls", "anova-mls", "gpq"))
-  if (method == "reml-mls") .reml_mls_defunct()
+  if (identical(method, "reml-mls")) .reml_mls_defunct()
+  method <- .match_choice(method, c("auto", "ems-mls", "anova-mls", "gpq"), "method")
   ## B3: P, level / alpha and sides may be vectors; the output is their full
   ## cross product with t0 (t0 fastest, then sides, then P, then level).
   sides  <- .resolve_sides(sides)
@@ -638,8 +637,9 @@ ti_lmm <- function(model, newdata = NULL, P = 0.95,
   if (length(P) > 1L) {
     .check_unit_vector(P, "P")
   } else if (!is.numeric(P) || length(P) != 1L || is.na(P) || P <= 0 || P >= 1) {
-    .abort("`P` must be a single number strictly between 0 and 1, or a vector ",
-           "of unique such numbers.", class = "reintervals_error_input")
+    .abort("`P`, the content proportion, must be a number strictly between 0 and 1, or a ",
+           "vector of distinct such numbers.",
+           class = "reintervals_error_input")
   }
   seed <- control$seed
   M    <- control$M
@@ -654,9 +654,9 @@ ti_lmm <- function(model, newdata = NULL, P = 0.95,
   ## one GPQ call: one draw set and one tau2 solve per t0 for every combination
   if (.has_random_slope(model)) {
     if (!method %in% c("auto", "gpq")) {
-      .abort(sprintf("method = \"%s\" is not available for a %s model; use ",
-                     method, .model_class(model)),
-             "\"auto\" or \"gpq\".", class = "reintervals_error_method")
+      .abort(sprintf("method = \"%s\" is not available for tolerance intervals of a ", method),
+             "random-slope model. Use method = \"auto\" or method = \"gpq\".",
+             class = "reintervals_error_method")
     }
     .slope_newdata_guard(model, newdata)
     out <- .ti_slope_path(model, newdata = newdata, content = P, conf = conf,
@@ -688,17 +688,12 @@ ti_lmm <- function(model, newdata = NULL, P = 0.95,
   ## batch-mean tolerance on the auto / MLS routes: GPQ-only (random slope, or
   ## method = "gpq" on an eligible random-intercept model)
   if (over == "group_mean") {
-    avail <- if (is_m1) {
-      "ti_lmm(over = \"observation\") or new_group_mean_lmm() (the prediction interval)"
-    } else {
-      "ti_lmm(over = \"observation\")"
-    }
-    .abort(sprintf(paste0("The batch-mean tolerance interval (over = ",
-                          "\"group_mean\") is not implemented for a %s model on the ",
-                          "\"%s\" route; available here: %s, or method = \"gpq\" ",
-                          "(single random factor; %s)."),
-                   .model_class(model), method, avail,
-                   .class_word("method (ti_lmm)", "gpq (random intercept)")),
+    .abort(sprintf(paste0("A tolerance interval for group means (over = \"group_mean\") is not ",
+                          "available with method = \"%s\" for this random-intercept model. With a ",
+                          "single random factor, use method = \"gpq\", which is %s. Other options: ",
+                          "over = \"observation\"%s."),
+                   method, .class_word("method (ti_lmm)", "gpq (random intercept)"),
+                   if (is_m1) ", or new_group_mean_lmm() for the mean of one new group" else ""),
            class = "reintervals_error_unsupported")
   }
 
@@ -716,8 +711,8 @@ ti_lmm <- function(model, newdata = NULL, P = 0.95,
     use_montes <- .m1_not_clean_balanced(model)
     if (method == "anova-mls") {
       if (!is_m1) {
-        .abort("method = \"anova-mls\" needs a fixed-slope (random intercept + ",
-               "fixed slope) model or an intercept-only one-way model.",
+        .abort("method = \"anova-mls\" needs a single grouping factor, with either no covariate ",
+               "or one fixed time slope. This model has another structure. Use method = \"auto\".",
                class = "reintervals_error_method")
       }
       use_montes <- TRUE

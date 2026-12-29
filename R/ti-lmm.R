@@ -41,22 +41,26 @@
                     sides = c("two.sided", "lower", "upper")) {
   sides <- match.arg(sides)
   if (!inherits(model, "lmerMod")) {
-    .abort("`model` must be a fitted `lmerMod` (an lmer fit).",
+    .abort("`model` must be a linear mixed model fitted with lme4::lmer().",
            class = "reintervals_error_input")
   }
   target <- match.arg(target)
   if (target == "true_value") {
-    .abort("The true_value (between-level only) tolerance interval is not ",
-           "supported for any design; only `target = \"observable\"` is ",
-           "implemented. The prediction interval (intervals_lmm / pi_newobs) ",
-           "does support true_value.", class = "reintervals_error_unsupported")
+    .abort("A tolerance interval for group means (target = \"true_value\") is not available ",
+           "from this function. Use target = \"observable\" for single observations, or ",
+           "pi_newobs() for a prediction interval.",
+           class = "reintervals_error_unsupported")
   }
   .assert_random_intercepts(model)
   desc <- .design_of(model)
   comps <- .var_components(model)
   dc <- .design_components_fit(model, desc, comps, target)   # fixed-effect-adjusted stratum df
   if (is.null(dc$ems)) {
-    .abort(sprintf("Tolerance intervals are not available for this design (%s): no closed-form variance decomposition. Confidence and prediction intervals are available for this model. No validation-study cell covers this design; see vignette(\"validation-summary\").", .design_label(desc$type)),
+    .abort(sprintf(paste0("Tolerance intervals are not available for this design (%s). They ",
+                          "are defined for one grouping factor, two nested factors, or two ",
+                          "crossed factors with their interaction. ci_lmm() and pi_lmm() ",
+                          "accept this model, but the validation studies did not include it. ",
+                          "Details: vignette(\"validation-summary\")."), .design_label(desc$type)),
            class = "reintervals_error_design")
   }
   fx <- .fixed(model, newdata)
@@ -88,12 +92,14 @@
   attr(out, "singular") <- singular
 
   if (is.na(singular)) {
-    .warn("The singularity check (lme4::isSingular) failed for this fit; it is ",
-          "treated as singular: the tolerance interval may reflect a ",
-          "near-degenerate model.", class = "reintervals_warning_singular")
+    .warn("lme4::isSingular() failed for this fit, so it is unknown whether a variance ",
+          "component is zero. The fit is treated as singular, and the tolerance interval may ",
+          "not reflect all sources of variation.",
+          class = "reintervals_warning_singular")
   } else if (singular) {
-    .warn("Singular fit: a variance component is at the boundary (zero); the ",
-          "tolerance interval reflects a near-degenerate model.",
+    .warn("The fit is singular: at least one variance component is estimated as zero. The ",
+          "tolerance interval is computed with that value and may not reflect all sources ",
+          "of variation. Check whether the data support every random effect in the model.",
           class = "reintervals_warning_singular")
   }
   out

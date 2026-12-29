@@ -78,16 +78,21 @@
   ## extrapolation note (step 13b): two-sided rows evaluated beyond the
   ## observed range of a numeric covariate are class b
   ext <- if (any(two)) .ri_extrapolated_points(model, newdata) else NULL
-  if (length(ext)) .note_ti_mls_extrapolation(model, newdata, ext, rows = two & ev %in% ext)
+  if (length(ext)) {
+    tn <- .m1_time_name(model)
+    at <- if (is.na(tn)) paste("row(s)", .or_list(ext, "and"), "of `newdata`")
+          else .eval_text(newdata[[tn]][ext])
+    .note_ti_mls_extrapolation(at, ext, rows = two & ev %in% ext)
+  }
 
   rerouted <- ifelse(two, FALSE, NA)
   reason <- ifelse(two, NA_character_, "not_applicable")
   if (isTRUE(.ctl_value(control, "reroute")) && any(two)) {
     rR <- .ctl_value(control, "ti_reroute_R"); rD <- .ctl_value(control, "ti_reroute_dfT")
-    .vnote(paste0("reroute = TRUE is not validated (step 13b, rule 5.4: ", .rule54_text(), "): ",
-                  "two-sided ems-mls / anova-mls tolerance-interval rows with R > ", rR,
-                  " and df_T_hat >= ", rD, " are computed with method = \"gpq\" and ",
-                  "gpq_two_sided = \"content\" on fits eligible for the random-intercept GPQ. ",
+    .vnote(paste0("reroute = TRUE is ", .class_phrase[["c"]], ": in validation study 2 ",
+                  .rule54_text(), ". Two-sided tolerance intervals whose diagnostics have ",
+                  "ti_R > ", rR, " and ti_df_T >= ", rD, " are replaced by the interval of ",
+                  "method = \"gpq\" with gpq_two_sided = \"content\" when the model allows it. ",
                   "The default is reroute = FALSE."),
            class = "c", rows = function(o) o$sides == "two.sided",
            signal = "warning", key = c("reroute", "TRUE"),
@@ -95,12 +100,12 @@
     cand <- two & (R > rR & dfT >= rD) %in% TRUE
     if (any(cand)) {
       if (!is.null(.gpq_ri_ineligible(model))) {
-        reason[cand] <- "not GPQ-eligible"
+        reason[cand] <- "the Monte-Carlo interval is not available for this model"
       } else {
         out <- .ti_reroute_rows(out, model, which(cand), ev, P_row, control, target,
                                 meth, fx = if (is.null(pr)) .fixed(model, newdata) else pr$fx)
         rerouted[cand] <- TRUE
-        reason[cand] <- "R > ti_reroute_R and df_T_hat >= ti_reroute_dfT"
+        reason[cand] <- "both switching thresholds (ti_reroute_R and ti_reroute_dfT) were met"
       }
     }
   }
@@ -132,8 +137,7 @@
   gk <- key(rep_len(seq_along(pts), nrow(g)), g$content, g$conf)
   m <- match(key(match(ev[idx], pts), P_row[idx], out$conf[idx]), gk)
   if (anyNA(m)) {
-    .abort("Internal: a rerouted row has no GPQ counterpart.",
-           class = "reintervals_error_internal")
+    .abort_internal("a row replaced under reroute = TRUE has no recomputed interval")
   }
   out$method <- meth
   out$method[idx] <- "gpq"

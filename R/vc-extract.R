@@ -73,7 +73,7 @@
 .singular_status <- function(model) {
   tryCatch(list(singular = isTRUE(lme4::isSingular(model)), check = NA_character_),
            error = function(e) list(singular = NA,
-                                    check = paste0("failed: ", conditionMessage(e))))
+                                    check = paste0("lme4::isSingular() failed: ", conditionMessage(e))))
 }
 ## TRUE / FALSE, or NA when the check failed (see .singular_status)
 .is_singular <- function(model) .singular_status(model)$singular
@@ -116,8 +116,7 @@
 .nd_deriv <- function(type = c("grad", "hessian"), f, x, s, ...) {
   type <- match.arg(type)
   if (!(length(s) == 1L && is.finite(s) && s > 0)) {
-    .abort("Internal: the derivative scale s must be a positive finite number.",
-           class = "reintervals_error_internal")
+    .abort_internal("the residual variance used to scale the derivatives must be positive and finite")
   }
   dots <- list(...)
   ma <- if (is.null(dots$method.args)) list() else dots$method.args
@@ -233,16 +232,17 @@
   df_pi <- if (pi_ok) df_hess else .ddf_containment(model)
   ## why the Hessian route is unusable (read by the df-fallback warning)
   fallback_reason <- if (pi_ok) NA_character_
-    else if (use_hessian && is.finite(df_hess)) "df below 1"
-    else if (is.na(singular)) "singularity check failed; treated as singular"
-    else if (singular) "singular fit"
-    else if (is.null(hmat)) "the REML Hessian could not be computed"
-    else if (unstable) "unstable numerical Hessian"
+    else if (use_hessian && is.finite(df_hess)) "the computed value is below 1"
+    else if (is.na(singular)) "lme4::isSingular() failed, so the fit is treated as singular"
+    else if (singular) "singular fit: a variance component is estimated as zero"
+    else if (is.null(hmat)) "the second derivatives of the likelihood could not be computed"
+    else if (unstable) "the uncertainty of the variance components could not be computed reliably"
     ## a non-PD covariance on a near-boundary fit: the same label as the guard
     ## (the same rule as .vfun_vc_cov)
-    else if (is.null(cov_theta) && .nd_unstable_psi(th, s)) "unstable numerical Hessian"
-    else if (is.null(cov_theta)) "non-PD covariance of the variance components"
-    else "non-finite df"
+    else if (is.null(cov_theta) && .nd_unstable_psi(th, s))
+      "the uncertainty of the variance components could not be computed reliably"
+    else if (is.null(cov_theta)) "the uncertainty of the variance components could not be computed"
+    else "the computed value is not a finite number"
   list(sigmaT2 = sigmaT2,
        df_pi = df_pi,
        pi_df_fallback = !pi_ok,
@@ -287,19 +287,19 @@
 .check_newdata <- function(model, newdata) {
   if (is.null(newdata)) return(invisible(NULL))
   if (!is.data.frame(newdata) && !is.list(newdata)) {
-    .abort("`newdata` must be a data frame with one column per model predictor; ",
-           "got ", class(newdata)[1L], ". ",
-           "Supply e.g. data.frame(", paste(all.vars(stats::delete.response(
-           stats::terms(model, fixed.only = TRUE))), collapse = " = , "),
-           " = ).", class = "reintervals_error_input")
+    .abort("`newdata` must be a data frame with one column per predictor, not an object of ",
+           "class ", class(newdata)[1L], ". Example: data.frame(",
+           paste(all.vars(stats::delete.response(
+             stats::terms(model, fixed.only = TRUE))), "= 0", collapse = ", "), ").",
+           class = "reintervals_error_input")
   }
   need <- all.vars(stats::delete.response(stats::terms(model, fixed.only = TRUE)))
   miss <- setdiff(need, names(newdata))
   if (length(miss)) {
-    .abort("`newdata` is missing required predictor(s): ",
-           paste(miss, collapse = ", "),
-           ". `newdata` must supply a column for each model predictor (",
-           paste(need, collapse = ", "), ").", class = "reintervals_error_input")
+    .abort("`newdata` has no column for: ", paste(miss, collapse = ", "),
+           ". Every predictor of the model needs a column (here: ",
+           paste(need, collapse = ", "), ").",
+           class = "reintervals_error_input")
   }
   invisible(NULL)
 }
@@ -346,14 +346,7 @@
     ## vcovAdj(model)); called with the precomputed adjusted covariance.
     ddf <- tryCatch(pbkrtest::Lb_ddf(l, kr$V0, kr$Vadj), error = function(e) NA_real_)
     if (!isTRUE(is.finite(ddf) && ddf > 0)) {
-      ## the classes of the two alternatives, from the evidence
-      cw <- c(.class_word("ci_df", "satterthwaite"), .class_word("ci_df", "containment"))
-      .abort("The Kenward-Roger df could not be computed for this model (pbkrtest::Lb_ddf); ",
-             "use lmm_interval_control(ci_df = \"satterthwaite\") or ",
-             "ci_df = \"containment\" (",
-             if (identical(cw[1], cw[2])) paste("both", cw[1])
-             else paste(paste(cw, collapse = " and "), "respectively"),
-             ").",
+      .abort(.kr_failed_text("ci_df"),
              class = "reintervals_error_numerical")
     }
     var_kr <- as.numeric(l %*% kr$Vadj_mat %*% t(l))
@@ -369,7 +362,8 @@
     return(list(df = d, method = "satterthwaite", var_mean = NULL))
   }
   list(df = .ddf_containment(model), method = "containment", var_mean = NULL,
-       reason = if (isTRUE(is.finite(d))) "df below 1" else "non-finite df")
+       reason = if (isTRUE(is.finite(d))) "the computed value is below 1"
+                else "the computed value is not a finite number")
 }
 
 ## Kenward-Roger pieces, computed ONCE per call: the unadjusted REML covariance
@@ -377,19 +371,32 @@
 ## (kept with its "P"/"W" attributes, which Lb_ddf() needs), plus Vadj as a
 ## plain matrix for the contrast variance. Errors (never falls back) when
 ## pbkrtest is missing or vcovAdj() fails.
+.kr_alternatives <- function(option) {
+  if (option == "slope_ci_df")
+    return("the default, slope_ci_df = \"k-minus-1\" (number of lots minus 1)")
+  ## the classes of the two alternatives, from the evidence
+  cw <- c(.class_word("ci_df", "satterthwaite"), .class_word("ci_df", "containment"))
+  paste0("lmm_interval_control(ci_df = \"satterthwaite\") or ",
+         "lmm_interval_control(ci_df = \"containment\") (",
+         if (identical(cw[1], cw[2])) paste("both", cw[1])
+         else paste(paste(cw, collapse = " and "), "respectively"), ")")
+}
+.kr_failed_text <- function(option) {
+  paste0("The Kenward-Roger degrees of freedom could not be computed for this model, so ",
+         "no confidence interval is returned. Use ", .kr_alternatives(option), ".")
+}
 .kr_parts <- function(model, option = "ci_df") {
-  alt <- if (option == "slope_ci_df") "the default slope_ci_df = \"k-minus-1\""
-         else "ci_df = \"satterthwaite\" or \"containment\""
   if (!requireNamespace("pbkrtest", quietly = TRUE)) {
-    .abort(sprintf(paste0("The Kenward-Roger computation (%s) requires the 'pbkrtest' ",
-                          "package, which is not installed. Install it, or use %s."),
-                   option, alt),
+    .abort(sprintf(paste0("%s = \"kenward-roger\"%s uses the Kenward-Roger method, which needs ",
+                          "the package 'pbkrtest'. It is not installed. Run ",
+                          "install.packages(\"pbkrtest\"), or use %s."),
+                   option, if (option == "ci_df") " (and the default, \"capped-kr\")" else "",
+                   .kr_alternatives(option)),
            class = "reintervals_error_dependency")
   }
   vadj <- tryCatch(pbkrtest::vcovAdj(model), error = function(e) NULL)
   if (is.null(vadj)) {
-    .abort(sprintf(paste0("The Kenward-Roger df could not be computed for this ",
-                          "model (pbkrtest::vcovAdj failed); use %s."), alt),
+    .abort(.kr_failed_text(option),
            class = "reintervals_error_numerical")
   }
   list(V0 = stats::vcov(model), Vadj = vadj, Vadj_mat = as.matrix(vadj))
@@ -491,8 +498,7 @@ requireNamespace <- NULL
     crossed = c(desc$grp_A, desc$grp_B, desc$grp_AB))
   sd <- .stratum_df(model)[c(grp, "Residual")]
   if (anyNA(sd) || length(sd) != length(dc$ems$df)) {
-    .abort("Internal: stratum df could not be matched to the EMS terms.",
-           class = "reintervals_error_internal")
+    .abort_internal("the degrees of freedom could not be matched to the mean squares")
   }
   dc$ems$df[] <- unname(sd)
   dc
@@ -532,7 +538,7 @@ vc_extract <- function(model, design = NULL,
                        target = c("observable", "true_value"),
                        newdata = NULL) {
   if (!inherits(model, "lmerMod")) {
-    .abort("`model` must be a fitted `lmerMod` (from lme4::lmer).",
+    .abort("`model` must be a linear mixed model fitted with lme4::lmer().",
            class = "reintervals_error_input")
   }
   target <- match.arg(target)

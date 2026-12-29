@@ -40,7 +40,7 @@ test_that("negative ANOVA component estimates are truncated at 0 with a warning"
       dfs        = c(a = 3, Residual = 4, ci = 3, pi = 5),
       mean = 0, var_mean = 1
     ),
-    "truncated at 0"
+    "Negative variance estimates were set to zero: a"
   )
   expect_identical(unname(comp$components[["a"]]), 0)
 })
@@ -142,7 +142,7 @@ test_that("re_components rejects malformed ems and bad target", {
   )
   expect_error(
     call_ems(list(ms = c(A = -1), k = c(A = 1), df = c(A = 5))),
-    "non-negative"
+    "must be zero or greater"
   )
   expect_error(
     do.call(re_components, c(base, list(target = "future"))),

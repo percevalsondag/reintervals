@@ -20,12 +20,12 @@ test_that(".resolve_alpha implements the mutually-exclusive alpha/level pair", {
   expect_equal(.resolve_alpha(0.10, NULL), 0.10)        # alpha given
   expect_equal(.resolve_alpha(NULL, 0.90), 0.10)        # level -> 1 - level
   expect_error(.resolve_alpha(0.05, 0.95), "only one")  # both -> error
-  expect_error(.resolve_alpha(NULL, 1.2), "\\(0, 1\\)")
+  expect_error(.resolve_alpha(NULL, 1.2), "strictly between 0 and 1")
 })
 
 test_that("defensive class check fires at the front door of every verb", {
   for (f in list(ci_lmm, pi_lmm, new_group_mean_lmm, ti_lmm, lmm_predict)) {
-    expect_error(f(1L), "lme4 model|lmerMod")
+    expect_error(f(1L), "fitted with lme4::lmer")
   }
 })
 
@@ -94,7 +94,7 @@ test_that("the four verbs carry harmonised provenance (method/design/grouping)",
 
 # ---- V_G floor-and-flag (ratified): floor at 0 + warn(t0) + flag --------------
 test_that(".floor_vg floors a model-implied negative V_G, flags it, and warns naming t0", {
-  expect_warning(r <- .floor_vg(-0.5, t0 = 24), "V_G\\(t0 = 24\\)")
+  expect_warning(r <- .floor_vg(-0.5, t0 = 24), "at time 24 is negative \\(-0.5\\)")
   expect_equal(r$value, 0); expect_true(r$floored)
   # non-negative passes through silently, unflagged
   expect_silent(r2 <- .floor_vg(3.2, t0 = 5))
@@ -221,9 +221,9 @@ test_that("A4: new_group_mean_lmm handles multi-row newdata (each row correct, s
 test_that("B5: print.lmm_interval shows the flag note iff a row is flagged", {
   skip_if_not_installed("lme4")
   x <- ci_lmm(fit_52())
-  expect_false(any(grepl("^note:", capture.output(print(x)))))  # nothing flagged
+  expect_false(any(grepl("^Note:", capture.output(print(x)))))  # nothing flagged
   x$singular <- TRUE                                             # force a flag
-  expect_true(any(grepl("note:.*flag", capture.output(print(x)))))
+  expect_true(any(grepl("^Note:.*singular, boundary and vg_floored", capture.output(print(x)))))
 })
 
 # ---- B8: internal-class S3 methods dispatch (registered via S3method, not export)
@@ -260,13 +260,13 @@ test_that("C1: single-obs (MBL) fixed-slope data: the defaults are class a; the 
   expect_identical(pi$validation_class, "a")
   w <- tryCatch(ci_lmm(fm, newdata = nd, control = lmm_interval_control(ci_df = "satterthwaite")),
                 reintervals_validation_warning = function(w) w)
-  expect_match(conditionMessage(w), "single-obs", fixed = TRUE)
+  expect_match(conditionMessage(w), quoted_worst("ci_df:satterthwaite", "two.sided"), fixed = TRUE)
   x <- ci_lmm(fm, newdata = nd, control = lmm_interval_control(ci_df = "satterthwaite"))
   expect_identical(x$validation_class, "b")
-  expect_match(attr(x, "validation_notes"), "single-obs", fixed = TRUE)
+  expect_match(attr(x, "validation_notes"), "some lots with a single observation", fixed = TRUE)
   w <- tryCatch(pi_lmm(fm, newdata = nd, control = lmm_interval_control(pi_df = "francq-satterthwaite")),
                 reintervals_validation_warning = function(w) w)
-  expect_match(conditionMessage(w), "single-obs", fixed = TRUE)
+  expect_match(conditionMessage(w), quoted_worst("pi_df:francq-satterthwaite", "two.sided"), fixed = TRUE)
 })
 
 test_that("C1 DOES NOT FIRE: clean balanced M1, plain random-intercept, slope, or ti_lmm", {
@@ -313,7 +313,7 @@ test_that("S2 FIRES: missing-predictor newdata stops naming the column, all verb
   expect_error(pi_lmm(fm, newdata = bad),             "Days")
   expect_error(new_group_mean_lmm(fm, newdata = bad), "Days")
   expect_error(suppressWarnings(ti_lmm(fm, newdata = bad, P = 0.99)), "Days")
-  expect_error(ci_lmm(fm, newdata = bad), "missing required predictor")
+  expect_error(ci_lmm(fm, newdata = bad), "`newdata` has no column for: Days")
   # bare-vector newdata (N1) -> clear message, not a base-R data.frame error
   expect_error(ci_lmm(fm, newdata = 5), "must be a data frame")
   # multi-covariate: each missing predictor is named

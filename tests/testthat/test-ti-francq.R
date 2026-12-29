@@ -88,7 +88,7 @@ test_that("ti_francq rejects target = 'true_value' for the fixed-slope design (d
     design = "oneway"
   )
   expect_error(ti_francq(tv), "true_value")
-  expect_error(ti_francq(tv), "not supported")
+  expect_error(ti_francq(tv), "is not available from this function")
 })
 
 test_that("ti_francq errors when no EMS decomposition is available", {
@@ -97,7 +97,7 @@ test_that("ti_francq errors when no EMS decomposition is available", {
     dfs        = c(ci = 5, pi = 12.484),
     mean = 0.981, var_mean = 0.01353^2     # ems = NULL
   )
-  expect_error(ti_francq(comp), "no expected-mean-square decomposition")
+  expect_error(ti_francq(comp), "cannot be separated in closed form")
 })
 
 test_that("ti_francq one-sided (provisional) is Hoffman's (2010) limit on the Francq bound; bad levels rejected", {

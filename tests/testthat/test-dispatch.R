@@ -212,7 +212,7 @@ test_that("a boundary-adjacent non-singular random-slope fit: the half-step stab
   nd <- data.frame(time = c(6, 12))
   cp <- vfun_extract(fm, t0 = 12, guard_t0 = nd$time)
   expect_identical(attr(cp, "vc_cov_route"), "unavailable")
-  expect_identical(attr(cp, "vc_cov_reason"), "unstable numerical Hessian")
+  expect_identical(attr(cp, "vc_cov_reason"), "the uncertainty of the variance components could not be computed reliably")
   expect_null(cp$cov)
   expect_true(attr(cp, "df_fallback")[["G"]])
 
@@ -222,7 +222,7 @@ test_that("a boundary-adjacent non-singular random-slope fit: the half-step stab
   expect_identical(attr(x, "diagnostics")$route_reason, c("auto", "auto"))
   ## the "reml" NGM arm explicitly (old: the default; 1.0.0 default fv-anova)
   expect_warning(ngm <- quiet_limitation_only(new_group_mean_lmm(fm, nd, control = lmm_interval_control(slope_ngm_method = "reml"))),
-                 "unstable numerical Hessian", class = "reintervals_warning_df_fallback")
+                 "the uncertainty of the variance components could not be computed reliably", class = "reintervals_warning_df_fallback")
   expect_identical(ngm$method, c("reml", "reml"))
   expect_identical(attr(ngm, "diagnostics")$df_rule, c("containment", "containment"))
   expect_identical(attr(ngm, "diagnostics")$vc_cov_route, c("unavailable", "unavailable"))

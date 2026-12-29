@@ -107,7 +107,7 @@ test_that("with pbkrtest masked: the non-KR arms are unchanged; the KR arms erro
   }
   for (arm in c("kenward-roger", "capped-kr"))
     expect_error(quiet_limitation(ci_lmm(fits$oneway_ok, control = lmm_interval_control(ci_df = arm))),
-                 "requires the 'pbkrtest' package", class = "reintervals_error_dependency")
+                 "needs the package 'pbkrtest'", class = "reintervals_error_dependency")
 })
 
 ## B1 (Percy, 2026-11-08): an option on a model it does not apply to is a

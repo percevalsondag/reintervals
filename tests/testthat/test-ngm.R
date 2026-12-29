@@ -189,7 +189,7 @@ test_that("2f: designs without a closed-form decomposition error", {
   set.seed(1); g <- expand.grid(a = factor(1:3), b = factor(1:4), rep = 1:3)
   g$y <- rnorm(3, 0, 2)[g$a] + rnorm(4, 0, 2)[g$b] + rnorm(36)
   expect_error(new_group_mean_lmm(lmer_q(y ~ 1 + (1 | a) + (1 | b), g)),
-               "no closed-form variance decomposition")
+               "not available for this design")
 })
 
 test_that("method = is limited to the design's new-group-mean engine", {
@@ -216,7 +216,9 @@ test_that("MBL (single-observation fixed slope) at Month 12: anova-mls, no anti-
   ## warns (old: "anti-conservative"); the 0.2.0 Satterthwaite arm names the region
   local_validation_notices()
   expect_warning(ci_lmm(fm, newdata = data.frame(Month = 12)), NA)
-  expect_warning(ci_lmm(fm, newdata = data.frame(Month = 12),
-                        control = lmm_interval_control(ci_df = "satterthwaite")),
-                 "single-obs", class = "reintervals_validation_warning")
+  expect_warning(x <- ci_lmm(fm, newdata = data.frame(Month = 12),
+                             control = lmm_interval_control(ci_df = "satterthwaite")),
+                 quoted_worst("ci_df:satterthwaite", "two.sided"), fixed = TRUE,
+                 class = "reintervals_validation_warning")
+  expect_match(attr(x, "validation_notes"), "some lots with a single observation", fixed = TRUE)
 })

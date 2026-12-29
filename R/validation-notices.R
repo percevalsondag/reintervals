@@ -80,15 +80,18 @@
 ##   signal  "none" (reported in the column only), "message" (once per
 ##           session per key), "warning" (once per session per key) or
 ##           "design" (a warning on every call)
+##   brief   what a signaled warning or message says, when shorter than `text`
+##           (the note always carries `text`)
 ##   key     the once-per-session key (character, pasted with "|")
 ##   data    fields added to the signaled condition
 .vnote <- function(text, class, rows = NULL, signal = "none", key = NULL,
-                   data = list()) {
+                   data = list(), brief = NULL) {
   st <- .validation_state$stack
   if (!length(st)) return(invisible(NULL))
   col <- st[[1L]]
   col$notes[[length(col$notes) + 1L]] <- list(
-    text = text, class = class, rows = rows, signal = signal,
+    text = text, brief = if (is.null(brief)) text else brief,
+    class = class, rows = rows, signal = signal,
     key = if (is.null(key)) NULL else paste(key, collapse = "|"), data = data)
   invisible(NULL)
 }
@@ -99,6 +102,8 @@
   unname(ifelse(r[x] >= r[y], x, y))
 }
 
+## A note whose rows are not in the result is skipped: it signals nothing and
+## its once-per-session key stays unused.
 ## Resolve the notes of collector `col` against the finished result `out`: set
 ## validation_class and attr(, "validation_notes"), then signal.
 .vn_finalize <- function(out, col) {
@@ -111,8 +116,7 @@
          else if (is.function(nt$rows)) nt$rows(out) else nt$rows
     m <- as.logical(m) %in% TRUE
     if (length(m) != n) {
-      .abort("Internal: a validation note does not match the rows of the result.",
-             class = "reintervals_error_internal")
+      .abort_internal("a validation note does not match the rows of the result")
     }
     if (!any(m)) next
     cls[m] <- .worst_class(cls[m], nt$class)
@@ -126,14 +130,14 @@
     if (nt$text %in% done) next
     done <- c(done, nt$text)
     if (nt$signal == "design") {
-      .signal_validation_warning(nt$text, design = TRUE, data = nt$data)
+      .signal_validation_warning(nt$brief, design = TRUE, data = nt$data)
     } else if (nt$signal == "warning") {
       if (.notice_first(paste0("warning|", nt$key)))
-        .signal_validation_warning(nt$text, data = nt$data)
+        .signal_validation_warning(nt$brief, data = nt$data)
     } else if (nt$signal == "message") {
       if (!isFALSE(getOption("reintervals.validation_messages", TRUE)) &&
             .notice_first(paste0("message|", nt$key)))
-        .signal_validation_message(nt$text, data = nt$data)
+        .signal_validation_message(nt$brief, data = nt$data)
     }
   }
   out

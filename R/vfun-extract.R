@@ -72,14 +72,14 @@
 ## ---- model parse: classify + Sigma/V/REML-NLL closures  --
 .vfun_parse <- function(model) {
   if (!inherits(model, "merMod"))
-    .abort("vfun_extract(): `model` must be an lme4 merMod fit.",
+    .abort("`model` must be a linear mixed model fitted with lme4::lmer().",
            class = "reintervals_error_input")
 
   cnms <- lme4::getME(model, "cnms")
   gnames <- names(cnms)
   if (length(unique(gnames)) != 1L)
-    .abort("vfun_extract(): exactly one grouping factor is supported (got: ",
-           paste(unique(gnames), collapse = ", "), ").",
+    .abort("Intervals for a random-slope model need a single grouping factor. This model has ",
+           "several: ", paste(unique(gnames), collapse = ", "), ". No interval is returned.",
            class = "reintervals_error_unsupported")
   group_name <- unique(gnames)
 
@@ -89,8 +89,9 @@
 
   slope_name <- setdiff(re_terms, "(Intercept)")
   if (has_slope && length(slope_name) != 1L)
-    .abort("vfun_extract(): expected a single slope term; got: ",
-           paste(slope_name, collapse = ", "), class = "reintervals_error_unsupported")
+    .abort("Intervals for a random-slope model accept one random slope. This model has ",
+           "several: ", paste(slope_name, collapse = ", "), ". No interval is returned.",
+           class = "reintervals_error_unsupported")
 
   if (!has_slope) {
     type <- "M1"; time_name <- NA_character_
@@ -103,15 +104,18 @@
   fe <- lme4::fixef(model)
   fe_names <- names(fe)
   if (!("(Intercept)" %in% fe_names))
-    .abort("vfun_extract(): fixed part must contain an intercept.",
+    .abort("Intervals for a random-slope model need a fixed intercept. Refit the model with ",
+           "an intercept.",
            class = "reintervals_error_unsupported")
   if (has_slope && !(time_name %in% fe_names))
-    .abort("vfun_extract(): the random-slope variable '", time_name,
-           "' must also be a fixed effect.", class = "reintervals_error_unsupported")
+    .abort("The random-slope variable '", time_name, "' must also be a fixed effect. Refit ",
+           "with '", time_name, "' in the fixed part of the model.",
+           class = "reintervals_error_unsupported")
   fe_time <- setdiff(fe_names, "(Intercept)")
   if (length(fe_time) != 1L)
-    .abort("vfun_extract(): fixed part must be exactly ~ 1 + time (found: ",
-           paste(fe_names, collapse = ", "), ").", class = "reintervals_error_unsupported")
+    .abort("Intervals for a random-slope model need a fixed part with an intercept and one ",
+           "time covariate (~ 1 + time). This model has: ", paste(fe_names, collapse = ", "), ".",
+           class = "reintervals_error_unsupported")
   if (is.na(time_name)) time_name <- fe_time
 
   mf <- stats::model.frame(model)
@@ -263,7 +267,8 @@
     return(list(cov = NULL, phi = phi, boundary = boundary, ok = FALSE,
                 vc_cov_route = "unavailable",
                 reason = if (is.na(singular))
-                  "singularity check failed; treated as singular" else "singular fit"))
+                  "lme4::isSingular() failed, so the fit is treated as singular"
+                else "singular fit: a variance component is estimated as zero"))
   }
 
   cov_from <- function(H) {
@@ -298,9 +303,10 @@
     ## failures occurs depends on round-off-level differences in the optimum
     ## (the same rule as .theta_cov)
     if (is.null(cov))
-      reason <- if (h2$hit) "sentinel"
-                else if (.nd_unstable_psi(phi, s)) "unstable numerical Hessian"
-                else "Hessian not PD or not invertible"
+      reason <- if (h2$hit) "the likelihood could not be evaluated near the estimates"
+                else if (.nd_unstable_psi(phi, s))
+                  "the uncertainty of the variance components could not be computed reliably"
+                else "the uncertainty of the variance components could not be computed"
   }
   ## half-step stability guard (.nd_unstable_psi): the Satterthwaite F, T, G
   ## dfs at every guard_t0 from the step-d and step-d/2 Hessians must agree to
@@ -312,7 +318,8 @@
     t0s <- if (is.null(guard_t0)) numeric(0) else guard_t0
     dfs_of <- function(cv) unlist(lapply(t0s, function(t0) .vfun_sat_dfs(parsed, cv, t0)))
     if (is.null(cov2) || !.df_stable(dfs_of(cov), dfs_of(cov2))) {
-      cov <- NULL; route <- "unavailable"; reason <- "unstable numerical Hessian"
+      cov <- NULL; route <- "unavailable"
+      reason <- "the uncertainty of the variance components could not be computed reliably"
     }
   }
 
@@ -387,8 +394,8 @@ vfun_extract <- function(model, t0,
                          boundary_tol = 1e-4, guard_t0 = t0) {
   df_method <- match.arg(df_method)
   if (!is.numeric(t0) || length(t0) != 1L || !is.finite(t0))
-    .abort("`t0` must be a single finite numeric value (the container holds one ",
-           "time point).", class = "reintervals_error_input")
+    .abort("`t0` must be a single finite number.",
+           class = "reintervals_error_input")
 
   parsed <- .vfun_parse(model)
   sing   <- .is_singular(model)    # NA when the check failed (not "non-singular")
@@ -458,7 +465,8 @@ vfun_extract <- function(model, t0,
   attr(out, "vc_cov_reason") <- vc$reason         # why it is unavailable (NA if obtained)
   attr(out, "df_fallback") <- c(F = rF[2] == 1, T = rT[2] == 1, G = rG[2] == 1)
   ## why each fallen-back df fell back (NA where it did not)
-  why <- c("non-finite df", "df below 1", "numerical derivative failed")
+  why <- c("the computed value is not a finite number", "the computed value is below 1",
+           "a numerical derivative failed")
   attr(out, "df_fallback_why") <- c(F = why[rF[3]], T = why[rT[3]], G = why[rG[3]])
   ## design sizes for .vfun_df_containment(), so a container whose df is later
   ## found non-finite can reuse the same containment rule (.vfun_interval)
@@ -480,10 +488,8 @@ vfun_extract <- function(model, t0,
 ## covariance that is not positive semi-definite.
 .floor_vg <- function(raw_vg, t0, tol = 1e-8) {
   if (is.finite(raw_vg) && raw_vg < -tol) {
-    .warn(sprintf(
-      "V_G(t0 = %g) is model-implied negative (%.3g); floored to 0. The interval ",
-      t0, raw_vg),
-          "at this t0 is degenerate and may be anti-conservative.",
+    .warn(sprintf(paste0("The between-lot variance estimated at time %g is negative (%.3g) and was ",
+                         "set to zero. The interval at this time may be too narrow."), t0, raw_vg),
           class = "reintervals_warning_truncation")
     return(list(value = 0, floored = TRUE))
   }

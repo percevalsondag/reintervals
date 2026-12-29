@@ -138,7 +138,7 @@ test_that("input guards: one grouping factor, merMod, scalar finite t0", {
                                     REML = TRUE, control = lc))
   expect_error(vfun_extract(fm, t0 = c(0, 12)), "single finite")
   expect_error(vfun_extract(fm, t0 = Inf), "single finite")
-  expect_error(vfun_extract(lm(y ~ time, data = d), t0 = 12), "merMod")
+  expect_error(vfun_extract(lm(y ~ time, data = d), t0 = 12), "fitted with lme4::lmer")
 })
 
 oq_pin_check("test-vfun-extract.R")

@@ -236,7 +236,10 @@ test_that("B1 (d): a non-default arm is reported by its validation class, with o
   expect_identical(class(r$w[[1]]), c("reintervals_validation_warning", "warning", "condition"))
   expect_identical(r$w[[1]]$option, "ci_df"); expect_identical(r$w[[1]]$value, "containment")
   expect_identical(r$w[[1]]$limitation, "ci_df:containment")
-  expect_identical(r$notes, conditionMessage(r$w[[1]]))
+  ## the warning is the worst case in one line, the note the full list
+  expect_match(conditionMessage(r$w[[1]]), quoted_worst("ci_df:containment", "two.sided"), fixed = TRUE)
+  expect_length(r$notes, 1L)
+  for (q in quoted_regions("ci_df:containment", "two.sided")) expect_match(r$notes, q, fixed = TRUE)
   r2 <- run(ci_lmm(fx$fit, newdata = fx$nd, control = ctl))
   expect_identical(r2$class, "b"); expect_identical(r2$n, 0L)
   expect_identical(r2$notes, r$notes)
@@ -252,7 +255,7 @@ test_that("B1 (d): a non-default arm is reported by its validation class, with o
   rg <- lmm_interval_control(pi_df = "ratio-guard", pi_df_ratio = 2)
   r <- run(pi_lmm(fx$fit, newdata = fx$nd, control = rg))
   expect_identical(r$class, "c"); expect_identical(r$n, 1L)
-  expect_match(conditionMessage(r$w[[1]]), "is not validated: no passing validation result",
+  expect_match(conditionMessage(r$w[[1]]), "pi_df = \"ratio-guard\" with pi_df_ratio = 2 is class c (not validated)",
                fixed = TRUE)
   r <- run(pi_lmm(fx$fit, newdata = fx$nd, control = rg))
   expect_identical(r$class, "c"); expect_identical(r$n, 0L)

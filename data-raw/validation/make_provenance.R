@@ -272,7 +272,7 @@ sig_of <- function(verb, fit, sides, target, res, method = "auto", auto_constr =
         !identical(arm, auto_constr))
       flags <- c(flags, "forced")
     if (any(dg$rerouted %in% TRUE)) flags <- c(flags, "rerouted")
-    if (any(dg$reroute_reason %in% "not GPQ-eligible")) flags <- c(flags, "reroute-ineligible")
+    if (any(dg$reroute_reason %in% "the Monte-Carlo interval is not available for this model")) flags <- c(flags, "reroute-ineligible")
   }
   if (!is.null(dg$df_fallback_reason) && any(!is.na(dg$df_fallback_reason)))
     flags <- c(flags, "df-fallback")

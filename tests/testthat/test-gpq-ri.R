@@ -120,7 +120,7 @@ test_that("eligibility: one random factor, W of full column rank, positive resid
   fbw <- gri_q(lme4::lmer(y ~ time + grp + (1 | lot), data = d))
   expect_error(ti_lmm(fbw, data.frame(time = 3, grp = 1), method = "gpq"),
                class = "reintervals_error_method")
-  expect_error(ti_lmm(fbw, data.frame(time = 3, grp = 1), method = "gpq"), "full column rank")
+  expect_error(ti_lmm(fbw, data.frame(time = 3, grp = 1), method = "gpq"), "constant within every group")
   ## prior weights
   fw <- gri_q(lme4::lmer(y ~ time + (1 | lot), data = d, weights = rep(c(1, 2), length.out = nrow(d))))
   expect_error(ti_lmm(fw, data.frame(time = 3), method = "gpq"), class = "reintervals_error_method")

@@ -47,9 +47,8 @@ ci_mean <- function(comp, conf = 0.95) {
            class = "reintervals_error_input")
   }
   if (!"ci" %in% names(comp$dfs)) {
-    .abort("`comp$dfs` must contain a \"ci\" entry (the CI denominator df). ",
-           "The extraction layer (vc_extract()) supplies it: Satterthwaite with a ",
-           "containment-df fallback.",
+    .abort("`comp$dfs` has no \"ci\" entry, the degrees of freedom of the confidence ",
+           "interval. Build `comp` with vc_extract(), which supplies it.",
            class = "reintervals_error_input")
   }
 

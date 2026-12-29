@@ -306,7 +306,7 @@ test_that("a failed numerical gradient of V_F gives the containment df, reason r
   })
   cp <- vfun_extract(fm, t0 = 5)
   expect_true(attr(cp, "df_fallback")[["F"]])
-  expect_identical(attr(cp, "df_fallback_why")[["F"]], "numerical derivative failed")
+  expect_identical(attr(cp, "df_fallback_why")[["F"]], "a numerical derivative failed")
   expect_false(attr(cp, "df_fallback")[["G"]])          # V_G's gradient is analytic
   ws <- list()
   ## (the Hessian-Satterthwaite CI arm; old: the default call)
@@ -315,7 +315,7 @@ test_that("a failed numerical gradient of V_F gives the containment df, reason r
          warning = function(w) { ws[[length(ws) + 1L]] <<- w; invokeRestart("muffleWarning") })
   fb <- Filter(function(w) inherits(w, "reintervals_warning_df_fallback"), ws)
   expect_length(fb, 1L)
-  expect_match(conditionMessage(fb[[1]]), "numerical derivative failed", fixed = TRUE)
+  expect_match(conditionMessage(fb[[1]]), "a numerical derivative failed", fixed = TRUE)
   expect_identical(attr(x, "diagnostics")$df_rule, "containment")
   ## broad-inference: the df cannot be formed -> NA limits (its no-fallback rule)
   b <- suppressWarnings(new_group_mean_lmm(fm, data.frame(Days = 5),
@@ -356,9 +356,9 @@ test_that("the half-step stability guard: a disagreeing half-step Hessian makes 
   cp <- vfun_extract(fm, t0 = 0, guard_t0 = nd$Days)
   expect_null(cp$cov)
   expect_identical(attr(cp, "vc_cov_route"), "unavailable")
-  expect_identical(attr(cp, "vc_cov_reason"), "unstable numerical Hessian")
+  expect_identical(attr(cp, "vc_cov_reason"), "the uncertainty of the variance components could not be computed reliably")
   expect_warning(x <- quiet_limitation_only(new_group_mean_lmm(fm, nd, control = reml)),
-                 "unstable numerical Hessian", class = "reintervals_warning_df_fallback")
+                 "the uncertainty of the variance components could not be computed reliably", class = "reintervals_warning_df_fallback")
   expect_identical(attr(x, "diagnostics")$df_rule, c("containment", "containment"))
   expect_identical(attr(x, "diagnostics")$vc_cov_route, c("unavailable", "unavailable"))
   ## random intercept: the PI df falls back with the same reason
@@ -366,9 +366,9 @@ test_that("the half-step stability guard: a disagreeing half-step Hessian makes 
   th <- .theta_cov(fr, L = .fixed(fr, nd)$L)
   expect_null(th$cov_theta)
   expect_true(th$pi_df_fallback)
-  expect_identical(th$fallback_reason, "unstable numerical Hessian")
+  expect_identical(th$fallback_reason, "the uncertainty of the variance components could not be computed reliably")
   expect_warning(p <- quiet_limitation_only(pi_lmm(fr, nd, control = reml)),
-                 "unstable numerical Hessian", class = "reintervals_warning_df_fallback")
+                 "the uncertainty of the variance components could not be computed reliably", class = "reintervals_warning_df_fallback")
   expect_true(isTRUE(attr(p, "diagnostics")$pi_df_fallback))
 })
 

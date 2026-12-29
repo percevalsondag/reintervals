@@ -50,8 +50,8 @@ MC SE of a specification limit has a seed-dependent pass/fail. \code{M} need
 not be divisible by 20.}
 
 \item{ci_df}{Denominator-df rule for the confidence interval (\code{\link[=ci_lmm]{ci_lmm()}}) on
-random-intercept models. Default \code{"capped-kr"} (package-original; step
-13b rule 5.2): the Kenward-Roger standard error (\code{pbkrtest::vcovAdj()})
+random-intercept models. Default \code{"capped-kr"} (package-original; validation study
+2): the Kenward-Roger standard error (\code{pbkrtest::vcovAdj()})
 with \code{df = min(df_KR, df_C)}, \code{df_KR} the Kenward-Roger df
 (\code{pbkrtest::Lb_ddf()}) and \code{df_C} the containment df below, on every row;
 \code{df_method} is \code{"containment"} on the rows where the cap binds
@@ -60,7 +60,7 @@ with \code{df = min(df_KR, df_C)}, \code{df_KR} the Kenward-Roger df
 computation that fails on a fit (\code{vcovAdj()} or \code{Lb_ddf()} errors, or a
 non-finite or non-positive df) is an error of class
 \code{reintervals_error_numerical}, never a silent fallback (it did not occur
-in step 13b). Other values:
+in validation study 2). Other values:
 \code{"satterthwaite"} (validated with limitations;
 Satterthwaite with the observed-information covariance of the variance
 components, falling back to the containment df when it is unavailable,
@@ -86,8 +86,8 @@ report them as \code{NA}. Not applied to random-slope models (see
 \code{slope_ci_df}).}
 
 \item{slope_ci_df}{Denominator-df rule for the confidence interval
-(\code{\link[=ci_lmm]{ci_lmm()}}) on random-slope models. Default \code{"k-minus-1"} (step 13;
-validated; selected by the step-13 rule
+(\code{\link[=ci_lmm]{ci_lmm()}}) on random-slope models. Default \code{"k-minus-1"} (validation study 1;
+validated; selected by the validation study 1 rule
 in 24 of 29 (lower), 23 of 29 (two.sided), 24 of 29 (upper) strata): \code{K - 1}, \code{K} lots, with the unadjusted standard error. The
 \code{K - 1} df is the package's construction: in a balanced design (every lot
 at the same time points) the GLS mean line is the mean of the \code{K} per-lot
@@ -107,8 +107,8 @@ G5, G5-W3 (29 strata); sides: lower, two.sided, upper; level 0.95. \code{df_rule
 random-intercept models (see \code{ci_df}).}
 
 \item{pi_df}{Denominator-df rule for the prediction interval (\code{\link[=pi_lmm]{pi_lmm()}}) on
-random-intercept models. Default \code{"capped"} (package-original; step 13b
-rule 5.1): the Francq et al. (2019) center and variance with
+random-intercept models. Default \code{"capped"} (package-original; validation study
+2): the Francq et al. (2019) center and variance with
 \code{df = min(df_F, df_C)} on every row. Other values:
 \code{"francq-satterthwaite"}
 (validated with limitations; the Francq et al. 2019
@@ -171,7 +171,7 @@ intercept-only one-way models with balanced groups, where it equals the
 default).}
 
 \item{slope_ngm_method}{New-group-mean construction on random-slope models.
-Default \code{"fv-anova"} (package-original; step 13;
+Default \code{"fv-anova"} (package-original; validation study 1;
 validated): \verb{Ybar_fit +/- t_\{K-1\} S_L sqrt(1 + 1/K)} on the
 per-lot OLS fitted values at \code{t0}, \code{K} lots; in a balanced design the
 exact t prediction interval for a new lot's fitted value at \code{t0}, whose
@@ -206,7 +206,7 @@ points per lot). Tested region:
 G5, G5-W3 (29 strata); sides: lower, two.sided, upper; level 0.95.}
 
 \item{slope_pi_method}{Prediction-interval construction (\code{\link[=pi_lmm]{pi_lmm()}}) on
-random-slope models. Default \code{"reml"} (unchanged; step 13b rule 5.3: no
+random-slope models. Default \code{"reml"} (unchanged; validation study 2: no
 arm passes, and the rule keeps \code{"reml"};
 validated with limitations): the Francq et al.
 (2019, eq. 21/23) interval, extended by the package to random slopes,
@@ -256,7 +256,7 @@ eq. 2) = Oliva-Aviles & Hauser (2025, eq. 1): \verb{T +/- z_\{(1+P)/2\} R_zeta},
 approximations to the content criterion.
 \code{"content"} (validated with limitations:
 it passes every random-slope unit and every random-intercept
-observation-target unit of step 13b, and fails for the random-intercept
+observation-target unit of validation study 2, and fails for the random-intercept
 group-mean target, see \code{\link[=ti_lmm]{ti_lmm()}}) solves that criterion, eq. (1) of
 Liao, Lin & Iyer (2005), directly, draw by draw. It adapts Algorithm 2
 of Chen & van der Vaart (2022, Section 3.1), which does this for
@@ -274,11 +274,11 @@ rows and on the closed-form routes). References below.}
 
 \item{pi_df_ratio}{Threshold of \code{pi_df = "ratio-guard"}: the guard fires
 when \code{df_F / df_C >= pi_df_ratio}. A single finite number \verb{> 1}; default
-1.5. Validated between 1.25 and 1.5 (step 13b); outside that range
+1.5. Validated between 1.25 and 1.5 (validation study 2); outside that range
 \code{"ratio-guard"} is not validated. Ignored by the other \code{pi_df} values.}
 
-\item{reroute}{\code{TRUE} or \code{FALSE} (default). \strong{Not validated} (step 13b
-rule 5.4: no threshold passed), package-original: with \code{TRUE}, each
+\item{reroute}{\code{TRUE} or \code{FALSE} (default). \strong{Not validated} (validation study
+2: no switching threshold met the validation criteria), package-original: with \code{TRUE}, each
 two-sided \code{ems-mls} / \code{anova-mls} tolerance-interval row of a
 random-intercept model with \code{R > ti_reroute_R} and
 \code{df_T_hat >= ti_reroute_dfT} is computed instead with \code{method = "gpq"}
@@ -291,13 +291,13 @@ random-intercept GPQ (one random factor, no prior weights; see
 \code{seed = NULL}, one seed is drawn from the caller's stream, only when some
 row is rerouted, and reported as \code{gpq_seed}). On a fit that is not
 eligible nothing is rerouted and \code{reroute_reason} is
-\code{"not GPQ-eligible"}. Where it applies (a two-sided MLS tolerance interval
+\code{"the Monte-Carlo interval is not available for this model"}. Where it applies (a two-sided MLS tolerance interval
 on a random-intercept model) the two-sided rows are class c, with one
 \code{reintervals_validation_warning} per session.}
 
 \item{ti_reroute_R, ti_reroute_dfT}{Thresholds of \code{reroute = TRUE}
 (defaults 0.25 and 20): non-negative numbers, \code{Inf} allowed. Not
-validated (step 13b tested \code{ti_reroute_dfT} = 15, 20 and 30; none passed).}
+validated (validation study 2 tested \code{ti_reroute_dfT} = 15, 20 and 30; none passed).}
 }
 \value{
 An \code{lmm_interval_control} list (passed to a verb's \code{control}
@@ -318,7 +318,7 @@ the verbs; these options choose the construction, and \code{reroute = TRUE},
 \section{Defaults and validation classes}{
 
 The default of each choice argument is its first value, the rule selected
-by the 1.0.0 validation studies (steps 13 and 13b; see
+by the 1.0.0 validation studies (validation studies 1 and 2; see
 \code{vignette("validation-summary")}, which lists the tested region of every
 value and the coverage measured there). Every other value is in one of
 three classes:
@@ -380,7 +380,7 @@ source that applies to it (c, then b, then a).\tabular{lll}{
    A default at a tested level, validated there \tab \code{"a"} \tab none \cr
    A default at a tested level, validated with limitations there (for example \code{slope_pi_method = "reml"}, \code{ngm_method = "package"} with few lots, a default TI route in its failing region, or every row of a route whose failing region no sign in the data identifies, in that design) \tab \code{"b"} \tab none \cr
    A level outside the tested set, or a non-default arm at a level other than 0.95 \tab \code{"c"} \tab one message per session for each verb, option and level \cr
-   A non-default value the user chose (in \code{control} or by \code{method}) that is validated with limitations or not validated \tab its class \tab one warning per session for each option and value \cr
+   A non-default value the user chose (in \code{control} or by \code{method}) that is validated with limitations or not validated \tab its class \tab one warning per session for each option and value, on the first call that returns a row of class b or c for it \cr
    A design outside the simulated set \tab \code{"c"} \tab one warning on every call \cr
    A refused design or option \tab --- \tab an error \cr
 }
@@ -399,6 +399,10 @@ are unchanged. The warnings have class \code{reintervals_validation_warning},
 and those of a design outside the simulated set also
 \code{reintervals_design_warning}; they carry the fields of their reason
 (\code{option} and \code{value}, or \code{limitation} and \code{evidence}, \code{level}, \code{design}).
+The warning for an option validated with limitations is one line with the
+worst case; the note of the result lists every design with low coverage. A
+call whose rows are all class a gives no warning, and the next call that
+returns a row of class b or c still warns.
 A notice shown once per session is not shown again in the same R session
 for the same key, whatever the model or the evaluation point.
 }

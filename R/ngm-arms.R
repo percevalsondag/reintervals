@@ -118,12 +118,12 @@
     failed <- FALSE
     rule <- "classical-i-minus-1"
   } else {
-    .abort("Internal: unknown ngm_method arm '", arm, "'.",
-           class = "reintervals_error_internal")
+    .abort_internal("unknown ngm_method '", arm, "'")
   }
   if (any(.zero_variance(W, lme4::getME(model, "y")))) {
-    .abort("The new-group-mean variance W is not positive for this fit; the ",
-           "ngm_method = \"", arm, "\" interval is not available.",
+    .abort("The estimated variance of a new group mean is zero for this fit, so the ",
+           "ngm_method = \"", arm, "\" interval cannot be computed. This happens, for ",
+           "example, when all group means are identical.",
            class = "reintervals_error_numerical")
   }
   hw <- ifelse(failed, NA_real_, tcrit(ifelse(failed, 1, df)) * sqrt(W))
@@ -152,21 +152,22 @@
 ## variance W = V_F + sum of the between-group components, one per row of fx$L;
 ## NA where it cannot be formed (no covariance A, no gradient, g' A g <= 0),
 ## with attr(., "reason") the per-row reason (NA where the df was formed): the
-## .theta_cov reason when there is no covariance (e.g. "singular fit"),
-## "numerical derivative failed", or "non-positive or non-finite g' A g".
+## .theta_cov reason when there is no covariance (e.g. a singular fit), a
+## failed numerical derivative, or a non-positive or non-finite g' A g.
 .ngm_ri_broad_df <- function(fx, theta, W) {
   k <- theta$parts$k
   a01 <- c(rep(1, k - 1L), 0)                # dW / d(variance components) beyond V_F
-  no_cov <- if (is.na(theta$fallback_reason)) "no covariance of the variance components"
+  no_cov <- if (is.na(theta$fallback_reason))
+              "the uncertainty of the variance components could not be computed"
             else theta$fallback_reason
   res <- lapply(seq_along(W), function(i) {
     if (is.null(theta$cov_theta)) return(list(NA_real_, no_cov))
     cg <- .contrast_var_grad(fx$L[i, ], theta$parts)
-    if (is.null(cg)) return(list(NA_real_, "numerical derivative failed"))
+    if (is.null(cg)) return(list(NA_real_, "a numerical derivative failed"))
     g <- cg$grad + a01
     v <- as.numeric(t(g) %*% theta$cov_theta %*% g)
     if (!is.finite(v) || v <= 0)
-      return(list(NA_real_, "non-positive or non-finite g' A g"))
+      return(list(NA_real_, "the variance used for the degrees of freedom is not positive"))
     list(2 * W[i]^2 / v, NA_character_)
   })
   structure(vapply(res, `[[`, numeric(1), 1L),
@@ -179,26 +180,33 @@
 ## their mean abar, and the pooled residual variance S2E.
 ## Every lot needs two distinct time points. `df_E` = n - 2K is the residual df
 ## of S2E (0 when every lot has exactly two observations; S2E is then NA).
-## `what` / `opt` name the caller in the error messages (the defaults are the
-## new-group-mean arm's; the fv-anova prediction interval passes its own).
+## `what` / `opt` / `alt` name the caller and the alternative in the error
+## messages (the defaults are the new-group-mean arm's; the fv-anova prediction
+## interval passes its own).
+.reml_alternative <- function(option) {
+  paste0(option, " = \"reml\"", if (.df_arms[[option]]$default == "reml") ", the default"
+         else paste0(", which is ", .class_word(option, "reml")))
+}
 .lotline <- function(y, time, batch, t0, what = "new-group-mean",
-                     opt = "slope_ngm_method = \"fv-anova\"") {
+                     opt = "slope_ngm_method = \"fv-anova\" (the default)",
+                     alt = .reml_alternative("slope_ngm_method")) {
   batch <- factor(batch)
   ok <- !is.na(y) & !is.na(time) & !is.na(batch)
   y <- y[ok]; time <- time[ok]; batch <- droplevels(batch[ok])
   K <- nlevels(batch); n <- length(y)
   if (K < 2L) {
-    .abort(sprintf("The fv-anova %s interval needs >= 2 lots; got %d.", what, K),
+    .abort(sprintf("The %s interval needs at least 2 lots. The data have %d.", what, K),
            class = "reintervals_error_groups")
   }
   n_t <- tapply(time, batch, function(v) length(unique(v)))
   few <- names(n_t)[n_t < 2L]
   if (length(few)) {
-    .abort(sprintf(paste0("%s fits a line per lot and ",
-                          "needs at least two distinct time points per lot; %d lot(s) ",
-                          "have fewer: %s."), opt, length(few),
-                   paste(utils::head(few, 5L), collapse = ", ")),
-           class = "reintervals_error_time_points", data = list(lots = few))
+    .abort(sprintf(paste0("%s fits one regression line per lot, so every lot needs at least ",
+                          "two distinct time points. %d lot(s) have fewer: %s. Refit without ",
+                          "these lots, or use %s."), opt, length(few),
+                   paste(utils::head(few, 5L), collapse = ", "), alt),
+           class = "reintervals_error_time_points",
+           data = list(lots = few))
   }
   Yk <- a <- numeric(K); sse <- 0
   for (k in seq_len(K)) {
@@ -222,8 +230,9 @@
     W <- L$S2L * (1 + 1 / L$K)
     df <- L$K - 1
     if (.zero_variance(W, y)) {
-      .abort("The per-lot fitted values at t0 = ", t0, " are all equal, so the ",
-             "fv-anova new-group-mean variance is zero; the interval is not available.",
+      .abort("All lots have the same fitted value at time ", t0, ", so the between-lot variance ",
+             "is zero there and no new-group-mean interval can be computed. Check the data ",
+             "for duplicated lots.",
              class = "reintervals_error_numerical")
     }
     tq <- if (sides == "two.sided") stats::qt(1 - (1 - level) / 2, df) else
@@ -316,6 +325,5 @@
                       df_fallback_reason = NA_character_,   # fixed df K - 1
                       stringsAsFactors = FALSE))
   }
-  .abort("Internal: unknown slope_ngm_method arm '", arm, "'.",
-         class = "reintervals_error_internal")
+  .abort_internal("unknown slope_ngm_method '", arm, "'")
 }

@@ -21,7 +21,7 @@ test_that("ti_lmm preserves the data.frame columns and attributes", {
 
 test_that("ti_lmm rejects the true_value target for the fixed-slope design", {
   skip_if_not_installed("lme4")
-  expect_error(.ti_ems(fit_52(), target = "true_value"), "not supported")
+  expect_error(.ti_ems(fit_52(), target = "true_value"), "is not available from this function")
 })
 
 test_that("ti_lmm errors for a genuinely off-catalog design (crossed, no interaction)", {
@@ -37,9 +37,9 @@ test_that("ti_lmm errors for a genuinely off-catalog design (crossed, no interac
                control = lme4::lmerControl(check.conv.singular = "ignore"))
   ))
   expect_error(.ti_ems(m), "not available")
-  expect_error(.ti_ems(m), "this design (random intercept, crossed without interaction)",
+  expect_error(.ti_ems(m), "this design (crossed random intercepts without their interaction)",
                fixed = TRUE)
-  expect_error(.ti_ems(m), 'see vignette("validation-summary")', fixed = TRUE)
+  expect_error(.ti_ems(m), 'Details: vignette("validation-summary")', fixed = TRUE)
 })
 
 test_that("ti_lmm rejects random-slope models", {

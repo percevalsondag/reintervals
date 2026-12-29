@@ -56,14 +56,14 @@ test_that("one-sided intervals open the unbounded side", {
 test_that("input guards: P/level in (0,1), finite t0, >= 2 lots, within-lot time variation", {
   d <- mbl_appendix_a
   expect_error(ti_anova_raw(d$Y, d$Month, d$Lot, t0 = 12, P = 1), "between 0 and 1")
-  expect_error(ti_anova_raw(d$Y, d$Month, d$Lot, t0 = 12, level = 0), "(0, 1)")
+  expect_error(ti_anova_raw(d$Y, d$Month, d$Lot, t0 = 12, level = 0), "strictly between 0 and 1")
   expect_error(ti_anova_raw(d$Y, d$Month, d$Lot, t0 = Inf), "finite")
-  expect_error(ti_anova_raw(d$Y, d$Month, d$Lot, t0 = numeric(0)), "non-empty")
-  expect_error(ti_anova_raw(1:3, 0:2, rep("A", 3), t0 = 1), ">= 2 lots")
+  expect_error(ti_anova_raw(d$Y, d$Month, d$Lot, t0 = numeric(0)), "one or more finite time points")
+  expect_error(ti_anova_raw(1:3, 0:2, rep("A", 3), t0 = 1), "needs at least 2 lots")
   # all observations at a single time point -> no within-lot slope is estimable
   expect_error(
     ti_anova_raw(c(1, 2, 3, 4), c(0, 0, 0, 0), c("A", "A", "B", "B"), t0 = 0),
-    "within-lot time variation"
+    "no lot was measured at more than one time point"
   )
 })
 

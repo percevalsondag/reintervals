@@ -34,9 +34,9 @@ test_that("collinear and one-ulp data: the fv-anova PI and NGM engines give rein
   for (pert in c("none", "ulp")) {
     d <- line_data(pert)
     expect_error(.pi_fv_anova(d$y, d$time, d$batch, t0s = 1),
-                 "prediction variance at t0 = 1 is zero", class = "reintervals_error_numerical")
+                 "same fitted value at time 1 and the data show no residual", class = "reintervals_error_numerical")
     expect_error(.ngm_fv_anova(d$y, d$time, d$batch, t0s = 1),
-                 "fv-anova new-group-mean variance is zero", class = "reintervals_error_numerical")
+                 "the between-lot variance is zero there", class = "reintervals_error_numerical")
     u <- line_data_unbal(pert)
     L <- .lotline(u$y, u$time, u$batch, 1, what = "prediction")
     expect_gt(max(abs(L$a - L$abar)), 1e-12 * L$abar)      # the leverage shortcut does not apply
@@ -67,7 +67,7 @@ test_that("collinear and one-ulp data through the verbs: fv-anova errors, hybrid
         suppressMessages(pi_lmm(fm, nd, control = lmm_interval_control(slope_pi_method = "hybrid"))),
         reintervals_warning_hybrid_fallback = function(cnd) { w <<- cnd; invokeRestart("muffleWarning") },
         warning = function(cnd) invokeRestart("muffleWarning"))
-      expect_identical(w$reason, "fv-anova infeasible: zero prediction variance", info = pert)
+      expect_identical(w$reason, "per-lot ANOVA interval not computable: the prediction variance is zero", info = pert)
       expect_identical(hy$method, "reml", info = pert)
     })
   }
@@ -83,9 +83,9 @@ test_that("random intercept, identical run means (exact and one ulp off): the ne
       lme4::lmer(y ~ 1 + (1 | run), data.frame(y = yy, run = factor(rep(1:6, each = 3))))))
     ## the default route (.ngm_ri) and a non-default arm (.ngm_ri_arm)
     expect_error(suppressWarnings(new_group_mean_lmm(fr)),
-                 "variance W is not positive", class = "reintervals_error_numerical")
+                 "estimated variance of a new group mean is zero", class = "reintervals_error_numerical")
     expect_error(suppressWarnings(new_group_mean_lmm(fr, control = lmm_interval_control(ngm_method = "classical"))),
-                 "variance W is not positive", class = "reintervals_error_numerical")
+                 "estimated variance of a new group mean is zero", class = "reintervals_error_numerical")
   }
 })
 

@@ -135,16 +135,19 @@ test_that("each default at a tested level other than 0.95 is class b in validati
     if (lc_class(o, lv, s) == "b") {
       expect_length(r$notes, 1L)
       msg <- r$notes[[1]]
-      expect_match(msg, sprintf("at confidence %.2f (%s = \"%s\", the default) is validated with limitations",
+      expect_match(msg, sprintf("at confidence %.2f (%s = \"%s\", the default) is class b (validated with limitations)",
                                 lv, o, .df_arms[[o]]$default), fixed = TRUE, info = info)
-      expect_match(msg, "(step 13c;", fixed = TRUE, info = info)
+      expect_match(msg, "validation study 3", fixed = TRUE, info = info)
       ## the regions and worst coverage of that level and side only
       rr <- lw_rows(o, lv, s)
-      for (k in seq_len(nrow(rr))) expect_match(msg, rr$region[k], fixed = TRUE, info = info)
+      q <- quoted_regions(rr$id[1], s, level = lv)
+      expect_gt(length(q), 0L)
+      for (x in q) expect_match(msg, x, fixed = TRUE, info = info)
       other <- .validation_evidence$level_warn
       other <- other[other$id == rr$id[1] & (abs(other$level - lv) > 1e-9 | other$side != s), ]
-      for (reg in setdiff(other$region, rr$region))
-        expect_false(grepl(reg, msg, fixed = TRUE), info = info)
+      for (k in seq_len(nrow(other)))
+        for (x in setdiff(quoted_regions(other$id[k], other$side[k], level = other$level[k]), q))
+          expect_false(grepl(x, msg, fixed = TRUE), info = info)
     } else {
       expect_length(r$notes, 0L)
     }
@@ -161,8 +164,9 @@ test_that("the k-minus-1 limitation at 0.90: lower side only, its region and wor
   expect_length(x$notes, 1L)
   msg <- x$notes[[1]]
   expect_match(msg, "The random-slope confidence interval at confidence 0.90", fixed = TRUE)
-  expect_match(msg, paste0("Lower one-sided intervals: ", r$region), fixed = TRUE)
-  expect_match(msg, sprintf("worst %.3f", r$lo), fixed = TRUE)
+  expect_match(msg, paste0("Lower one-sided limits: lowest coverage ",
+                           quoted_regions("slope_ci_df:k-minus-1", "lower", level = 0.90)), fixed = TRUE)
+  expect_match(msg, sprintf("%.3f at nominal 0.90", r$lo), fixed = TRUE)
   expect_false(grepl("Two-sided intervals", msg, fixed = TRUE))
   y <- level_run(ci_lmm(f$fit, f$nd, level = 0.90, sides = c("two.sided", "upper")))
   expect_identical(y$class, c("a", "a"))
@@ -182,7 +186,7 @@ test_that("ngm_method = \"package\": the lot-count predicate is re-derived per l
       expect_identical(x$class, if (fires) "b" else "a", info = paste(fn, lv, s))
       expect_length(x$notes, as.integer(fires))
       if (fires) expect_match(x$notes[[1]],
-                              sprintf("fixed-slope model with %d lots at confidence %.2f", n_lots, lv),
+                              sprintf("fixed time slope and %d lots at confidence %.2f", n_lots, lv),
                               fixed = TRUE)
     }
   ## the six-lot model is class b at 0.99 (failing strata with 3 and 6 lots) and not at 0.80
@@ -204,7 +208,7 @@ test_that("the 0.95 class-b notes of the defaults are not applied at the other l
   expect_identical(x95$class, "b")
   expect_length(x95$conds, 0L)
   expect_length(x95$notes, 1L)
-  expect_match(x95$notes[[1]], "fixed-slope model with 3 lots is validated with limitations",
+  expect_match(x95$notes[[1]], "fixed time slope and 3 lots (ngm_method = \"package\", the default) is class b (validated with limitations)",
                fixed = TRUE)
   expect_false(grepl("at confidence 0.95 (", x95$notes[[1]], fixed = TRUE))
   ## 0.90 lower: class a for ngm_method = "package" -> class a, no note
@@ -229,8 +233,8 @@ test_that("each default at an untested level is class c: one level message per s
     expect_identical(m$verb, cs$verb, info = info)
     expect_equal(m$tested_levels, c(0.80, 0.90, 0.95, 0.99), info = info)
     expect_identical(m$value, "confidence other than 0.80, 0.90, 0.95, 0.99", info = info)
-    expect_match(conditionMessage(m), sprintf("Confidence level %s is not validated for %s\\(\\)",
-                                              format(lv), cs$verb), info = info)
+    expect_match(conditionMessage(m), sprintf("%s() was not checked by simulation at confidence %s,",
+                                              cs$verb, format(lv)), fixed = TRUE, info = info)
     expect_identical(r$notes, sub("\n$", "", conditionMessage(m)), info = info)
   }
   ## once per session per (verb, option, level): a second identical call is
@@ -264,7 +268,7 @@ test_that("non-default arms are not validated away from 0.95; their 0.95 class i
     expect_identical(m$value, "hessian-satterthwaite")
     expect_equal(m$level, lv)
     expect_match(conditionMessage(m), sprintf(
-      "slope_ci_df = \"hessian-satterthwaite\" is not validated at confidence %.2f", lv), fixed = TRUE)
+      "slope_ci_df = \"hessian-satterthwaite\" was not checked by simulation at confidence %.2f", lv), fixed = TRUE)
   }
   ## several levels: one arm message per level away from 0.95; an untested
   ## level adds the level message; the 0.95 row keeps the arm's class there
@@ -325,9 +329,9 @@ test_that("alpha, vectors of levels, and near-tested levels", {
   x <- level_run(pi_lmm(f$fit, f$nd, level = c(0.85, 0.90, 0.95, 0.975), sides = sides3))
   expect_length(x$conds, 2L)
   expect_equal(vapply(x$conds, `[[`, 0, "level"), c(0.85, 0.975))
-  expect_match(conditionMessage(x$conds[[1]]), "Confidence level 0.85 is not validated")
-  expect_match(conditionMessage(x$conds[[2]]), "Confidence level 0.975 is not validated")
-  expect_match(conditionMessage(x$conds[[1]]), "confidence 0.80, 0.90, 0.95, 0.99 only", fixed = TRUE)
+  expect_match(conditionMessage(x$conds[[1]]), "not checked by simulation at confidence 0\\.85,")
+  expect_match(conditionMessage(x$conds[[2]]), "not checked by simulation at confidence 0\\.975,")
+  expect_match(conditionMessage(x$conds[[1]]), "cover confidence 0.80, 0.90, 0.95 and 0.99", fixed = TRUE)
   expect_identical(x$class, ifelse(x$out$level %in% c(0.85, 0.975), "c", "a"))
   expect_length(x$notes, 2L)
   ## a level off a tested one by more than rounding is untested
@@ -366,13 +370,13 @@ test_that("lmm_predict() inherits the classes and messages; ti_lmm() keeps its o
   x <- level_run(lmm_predict(f3$fit, "new_group_mean", newdata = f3$nd, level = 0.80))
   expect_length(x$conds, 0L)
   expect_identical(x$class, "b")
-  expect_match(x$notes, "with 3 lots at confidence 0.80", fixed = TRUE)
+  expect_match(x$notes, "and 3 lots at confidence 0.80", fixed = TRUE)
   x <- level_run(ti_lmm(f$fit, newdata = f$nd, P = 0.95, level = 0.90))
   expect_false(any(vapply(x$conds, function(w) is_level_message(w) || !is.null(w$level), TRUE)))
-  expect_false(any(grepl("Confidence level", x$notes, fixed = TRUE)))
+  expect_false(any(grepl("not checked by simulation at confidence", x$notes, fixed = TRUE)))
   x <- level_run(lmm_predict(f$fit, "tolerance", newdata = f$nd, level = 0.975))
   expect_false(any(vapply(x$conds, is_level_message, TRUE)))
-  expect_false(any(grepl("Confidence level", x$notes, fixed = TRUE)))
+  expect_false(any(grepl("not checked by simulation at confidence", x$notes, fixed = TRUE)))
 })
 
 test_that("an error keeps precedence over the level notices", {

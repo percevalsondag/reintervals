@@ -73,7 +73,7 @@ test_that("crossed without interaction warns (CI and PI)", {
                     "condition"),
                   exact = TRUE)
   expect_warning(pi_lmm(ud$crossed_noint, newdata = nd), class = "reintervals_design_warning")
-  expect_warning(ci_lmm(ud$crossed_noint, newdata = nd), "crossed without interaction")
+  expect_warning(ci_lmm(ud$crossed_noint, newdata = nd), "crossed random intercepts without their interaction", fixed = TRUE)
   expect_warning(ci_lmm(ud$crossed_noint, newdata = nd), "validation-summary", fixed = TRUE)
 })
 
@@ -131,22 +131,22 @@ test_that("interval values are unchanged from 515ed90", {
 })
 
 test_that("tolerance and new-group-mean intervals error on these designs, pointing to the summary", {
-  labels <- c(crossed_noint = "random intercept, crossed without interaction",
-              nested3 = paste0("random intercept, three grouping factors other than ",
-                               "crossed with interaction"),
-              four = "random intercept, four or more grouping factors")
+  labels <- c(crossed_noint = "crossed random intercepts without their interaction",
+              nested3 = paste0("three grouping factors, other than two crossed ",
+                               "factors with their interaction"),
+              four = "four or more grouping factors")
   for (k in names(labels)) {
     expect_error(ti_lmm(ud[[k]], newdata = nd),
                  paste0("Tolerance intervals are not available for this design (",
-                        labels[[k]], "):"), fixed = TRUE)
+                        labels[[k]], ")."), fixed = TRUE)
     expect_error(new_group_mean_lmm(ud[[k]], newdata = nd),
                  paste0("The new-group-mean interval is not available for this design (",
-                        labels[[k]], "):"), fixed = TRUE)
+                        labels[[k]], ")."), fixed = TRUE)
     expect_error(ti_lmm(ud[[k]], newdata = nd), class = "reintervals_error_design")
     expect_error(new_group_mean_lmm(ud[[k]], newdata = nd), class = "reintervals_error_design")
-    expect_error(ti_lmm(ud[[k]], newdata = nd), 'see vignette("validation-summary")',
+    expect_error(ti_lmm(ud[[k]], newdata = nd), 'Details: vignette("validation-summary")',
                  fixed = TRUE)
-    expect_error(new_group_mean_lmm(ud[[k]], newdata = nd), 'see vignette("validation-summary")',
+    expect_error(new_group_mean_lmm(ud[[k]], newdata = nd), 'Details: vignette("validation-summary")',
                  fixed = TRUE)
   }
 })

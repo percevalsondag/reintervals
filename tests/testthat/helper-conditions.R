@@ -17,6 +17,28 @@ local_validation_notices <- function(env = parent.frame()) {
   invisible(NULL)
 }
 
+# What a validation note must quote for the evidence rows of limitation `id`,
+# read from the evidence table: for each design with low coverage, the lowest
+# coverage, its nominal level and the design ("0.926 at nominal 0.95 (random
+# intercept with a fixed time slope, 3, 6, 9 or 15 lots, ...)"). `level`: the
+# confidence level of a per-level row (validation study 3).
+quoted_regions <- function(id, side, level_group = NULL, target = NULL, level = NULL) {
+  r <- .validation_evidence$regions
+  r <- r[r$id == id & r$side %in% side, ]
+  r <- if (is.null(level)) r[r$study != "13c", ] else
+    r[r$study == "13c" & abs(as.numeric(sub(",.*$", "", r$levels)) - level) < 1e-9, ]
+  if (!is.null(level_group)) r <- r[r$level_group == level_group, ]
+  if (!is.null(target)) r <- r[r$target == target, ]
+  sprintf("%.3f at nominal %.2f (%s)", r$lo, as.numeric(sub(",.*$", "", r$levels)), r$where)
+}
+# ... and what the one-line warning must quote: the largest shortfall.
+quoted_worst <- function(id, side) {
+  r <- .validation_evidence$regions
+  r <- r[r$id == id & r$side %in% side & r$study != "13c", ]
+  nom <- as.numeric(sub(",.*$", "", r$levels)); i <- which.max(nom - r$lo)
+  sprintf("lowest coverage %.3f at nominal %.2f (%s)", r$lo[i], nom[i], r$short[i])
+}
+
 # Is `w` a validation warning other than the design warning?
 is_arm_warning <- function(w) {
   inherits(w, "reintervals_validation_warning") && !inherits(w, "reintervals_design_warning")

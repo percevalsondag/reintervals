@@ -130,9 +130,9 @@
 
 ## Advice appended to the reintervals_error_time_points message.
 .time_points_advice <- paste0(
-  "Refit without these lots, or, if the between-lot slope variance is negligible, ",
-  "use a random-intercept model with a fixed slope (y ~ time + (1 | lot)), whose ",
-  "tolerance interval (anova-mls) accepts single-observation lots.")
+  "Refit without these lots. If the slopes do not differ between lots, a ",
+  "random-intercept model with a fixed slope, y ~ time + (1 | lot), also works: its ",
+  "tolerance interval accepts lots with one observation.")
 
 ## Data checks + per-lot OLS pieces: (Z_k'Z_k)^{-1}, bhat_k, within-lot SSE.
 ## Deterministic; runs before any draw, so a data error never advances the
@@ -142,7 +142,8 @@
   ok <- !is.na(y) & !is.na(time) & !is.na(batch)
   y <- y[ok]; time <- time[ok]; batch <- droplevels(batch[ok])
   K <- nlevels(batch); n <- length(y)
-  if (K < 2L) .abort(sprintf("ti_gpq_raw(): the GPQ tolerance interval needs >= 2 batches (grouping levels) to estimate the between-batch variance; got %d.", K),
+  if (K < 2L) .abort(sprintf(paste0("The tolerance interval needs at least 2 lots to estimate the ",
+                                    "between-lot variance. The data have %d."), K),
                      class = "reintervals_error_groups")
   ## every lot needs >= 2 distinct time points for its own intercept + slope
   n_t <- tapply(time, batch, function(v) length(unique(v)))
@@ -150,15 +151,17 @@
   if (length(few)) {
     shown <- paste(few[seq_len(min(5L, length(few)))], collapse = ", ")
     if (length(few) > 5L) shown <- sprintf("%s and %d more", shown, length(few) - 5L)
-    .abort(sprintf(paste0("A random-slope tolerance interval needs at least two ",
-                          "distinct time points per lot; %d lot(s) have fewer: %s. %s"),
+    .abort(sprintf(paste0("A random-slope tolerance interval needs at least two distinct time ",
+                          "points in every lot. %d lot(s) have fewer: %s. %s"),
                    length(few), shown, .time_points_advice),
-           class = "reintervals_error_time_points", data = list(lots = few))
+           class = "reintervals_error_time_points",
+           data = list(lots = few))
   }
   s <- 2L                                   # random intercept + random slope
   df_resid <- n - s * K                     # n - 2K
   if (df_resid < 1L)
-    .abort("ti_gpq_raw(): non-positive residual df (need more within-batch replication).",
+    .abort("The residual variance cannot be estimated. A line per lot uses two observations ",
+           "per lot, and none are left over. More observations within lots are needed.",
            class = "reintervals_error_residual_df")
 
   bl  <- split(seq_len(n), batch)
@@ -172,11 +175,12 @@
     ZtZ <- crossprod(Zk)                    # 2x2
     ## numerical backstop (distinct but numerically coincident time points)
     if (qr(ZtZ)$rank < 2L)
-      .abort(sprintf(paste0("A random-slope tolerance interval needs at least two ",
-                            "distinct time points per lot; lot %s's time points are ",
-                            "numerically indistinguishable. %s"), levels(batch)[k],
-                     .time_points_advice),
-             class = "reintervals_error_time_points", data = list(lots = levels(batch)[k]))
+      .abort(sprintf(paste0("A random-slope tolerance interval needs at least two distinct time ",
+                            "points in every lot. The time points of lot %s are too close to ",
+                            "tell apart numerically. Check the time variable. %s"),
+                     levels(batch)[k], .time_points_advice),
+             class = "reintervals_error_time_points",
+             data = list(lots = levels(batch)[k]))
     ZtZinv <- solve(ZtZ)
     bk  <- ZtZinv %*% crossprod(Zk, yk)     # OLS coefficients
     ZtZi[[k]] <- ZtZinv
@@ -189,9 +193,9 @@
   ## the total sum of squares), since the per-lot OLS fit leaves ~1e-28 residues
   ## even on exactly linear data.
   if (sse <= 1e-12 * max(sum((y - mean(y))^2), .Machine$double.xmin)) {
-    .warn("The pooled within-lot residual sum of squares is zero (every lot's ",
-          "data lie on a straight line), so the residual-variance pivot is ",
-          "degenerate and the interval reflects only the between-lot variance.",
+    .warn("The observations of every lot lie exactly on a straight line, so the residual ",
+          "variance is estimated as zero. The interval reflects only the variation between ",
+          "lots and may be too narrow. Check the data for rounding or for calculated values.",
           class = "reintervals_warning_limitation")
   }
   list(kind = "slope", K = K, n = n, df_resid = df_resid, ZtZi = ZtZi,
@@ -217,14 +221,15 @@
   batch <- droplevels(factor(batch))
   X0 <- as.matrix(X0)
   K <- nlevels(batch); n <- length(y); q <- ncol(X0)
-  if (K < 2L) .abort(sprintf("The GPQ tolerance interval needs >= 2 lots (grouping levels) to estimate the between-lot variance; got %d.", K),
+  if (K < 2L) .abort(sprintf(paste0("The tolerance interval needs at least 2 lots to estimate the ",
+                                    "between-lot variance. The data have %d."), K),
                      class = "reintervals_error_groups")
   df_resid <- n - q - K
   if (df_resid < 1L)
-    .abort(sprintf(paste0("The GPQ tolerance interval needs a positive residual df, ",
-                          "n - q - K = %d - %d - %d = %d (n observations, q fixed effects ",
-                          "besides the intercept, K lots); single-observation lots add ",
-                          "no within-lot df."), n, q, K, df_resid),
+    .abort(sprintf(paste0("The residual variance cannot be estimated: %d observations minus ",
+                          "%d fixed effect(s) minus %d lots leaves %d residual degrees of ",
+                          "freedom. More observations within lots are needed. Lots with a ",
+                          "single observation do not help."), n, q, K, df_resid),
            class = "reintervals_error_residual_df")
   nk   <- as.numeric(tabulate(batch, K))
   ybar <- as.numeric(tapply(y, batch, mean))
@@ -235,11 +240,11 @@
     Xc <- X0 - xbar[as.integer(batch), , drop = FALSE]
     qx <- qr(Xc)
     if (qx$rank < q)
-      .abort("method = \"gpq\" on a random-intercept model needs W = (X0, Z) of full ",
-             "column rank (Oliva-Aviles & Hauser 2025, condition (b)): a fixed effect ",
-             "here is constant within every level of the grouping factor (or the fixed ",
-             "effects are collinear within lots), so it lies in the column space of the ",
-             "lot indicators.", class = "reintervals_error_method")
+      .abort("method = \"gpq\" is not available for this model. A fixed effect is constant ",
+             "within every group, or the fixed effects are collinear within groups, so the ",
+             "method cannot separate it from the differences between groups (Oliva-Aviles & ",
+             "Hauser 2025, condition (b)). Use method = \"auto\".",
+             class = "reintervals_error_method")
     eta0 <- as.numeric(qr.coef(qx, yc))
     sse  <- sum(qr.resid(qx, yc)^2)
     Ainv <- chol2inv(qr.R(qx))
@@ -249,9 +254,10 @@
     sse <- sum(yc^2)
   }
   if (sse <= 1e-12 * max(sum((y - mean(y))^2), .Machine$double.xmin)) {
-    .warn("The pooled within-lot residual sum of squares is zero, so the ",
-          "residual-variance pivot is degenerate and the interval reflects only ",
-          "the between-lot variance.", class = "reintervals_warning_limitation")
+    .warn("The data show no residual variation within lots, so the residual variance is ",
+          "estimated as zero. The interval reflects only the variation between lots and may ",
+          "be too narrow. Check the data for rounding or for calculated values.",
+          class = "reintervals_warning_limitation")
   }
   list(kind = "ri", K = K, n = n, q = q, df_resid = df_resid, sse = sse,
        nk = nk, ybar = ybar, xbar = xbar, eta0 = eta0, Ainv = Ainv)
@@ -342,11 +348,12 @@
   n_na <- sum(na)
   if (n_na > 0.01 * M) {
     where <- if (identical(pre$kind, "ri")) "at the requested newdata row" else
-      sprintf("at t0 = %g", tt)
-    .abort(sprintf(paste0("ti_gpq_raw(): %d of %d GPQ draws (%.1f%%) have no valid ",
-                          "between-batch variance solution %s; more than ",
-                          "1%% is treated as a numerical failure."),
-                   n_na, M, 100 * n_na / M, where),
+      sprintf("at time %g", tt)
+    .abort(sprintf(paste0("The Monte-Carlo computation failed %s: %d of %d draws (%.1f%%) gave ",
+                          "no valid between-lot variance, and the package accepts at most 1%%. ",
+                          "No interval is returned. Check the data for extreme values, and the ",
+                          "evaluation point."),
+                   where, n_na, M, 100 * n_na / M),
            class = "reintervals_error_numerical")
   }
   ## MC section of each draw, by draw index BEFORE the NA drop; the remainder
@@ -726,7 +733,7 @@
 ti_gpq_raw <- function(y, time, batch, t0, P = 0.95, alpha = NULL, level = NULL,
                        sides = c("two.sided", "lower", "upper"),
                        c_resid = 1, control = lmm_interval_control()) {
-  sides <- match.arg(sides)
+  sides <- .match_choice(sides, c("two.sided", "lower", "upper"), "sides")
   ## the validation notes of this call (validation-notices.R)
   vn <- .vn_open()
   on.exit(.vn_close(vn), add = TRUE)

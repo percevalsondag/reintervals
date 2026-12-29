@@ -44,20 +44,21 @@
   for (nm in c("content", "conf")) {
     v <- get(nm)
     if (!is.numeric(v) || length(v) != 1L || is.na(v) || v <= 0 || v >= 1) {
-      .abort(sprintf("`%s` must be a single number strictly between 0 and 1.", nm),
+      .abort(sprintf("`%s` must be a single number strictly between 0 and 1.",
+                     if (nm == "content") "P" else "level"),
              class = "reintervals_error_input")
     }
   }
   has_time <- !is.null(time)
   if (has_time) {
     if (is.null(t0) || !is.numeric(t0) || !length(t0) || any(!is.finite(t0))) {
-      .abort("`t0` must be a non-empty numeric vector of finite time point(s).",
+      .abort("`t0` must be one or more finite time points.",
              class = "reintervals_error_input")
     }
   } else {
     if (!is.null(t0)) {
-      .abort("`t0` applies only with a `time` covariate; with `time = NULL` (the ",
-             "Hoffman-Kringle one-way interval) leave `t0` as NULL.",
+      .abort("`t0` applies only when `time` is supplied. With time = NULL the one-way interval ",
+             "of Hoffman & Kringle (2005) is computed: leave `t0` as NULL.",
              class = "reintervals_error_input")
     }
   }
@@ -66,7 +67,8 @@
   ok  <- !is.na(y) & !is.na(lot) & (if (has_time) !is.na(time) else TRUE)
   y <- y[ok]; lot <- droplevels(lot[ok]); if (has_time) time <- time[ok]
   I <- nlevels(lot); N <- length(y)
-  if (I < 2L) .abort(sprintf("ti_anova_raw(): the ANOVA tolerance interval needs >= 2 lots (grouping levels) to estimate the between-lot variance; got %d.", I),
+  if (I < 2L) .abort(sprintf(paste0("The tolerance interval needs at least 2 lots to estimate the ",
+                                    "between-lot variance. The data have %d."), I),
                      class = "reintervals_error_groups")
 
   Ji <- as.numeric(table(lot)); li <- as.integer(lot)
@@ -79,8 +81,8 @@
     tc <- time - tbar_i[li]
     S_tyw <- sum(tc * yc); S_ttw <- sum(tc * tc)
     if (!is.finite(S_ttw) || S_ttw <= 0) {
-      .abort("ti_anova_raw(): no within-lot time variation; the fixed-slope ANOVA ",
-             "route needs >= 2 distinct time points within lots.",
+      .abort("The common slope cannot be estimated: no lot was measured at more than one time ",
+             "point. At least one lot needs two or more distinct time points.",
              class = "reintervals_error_time_points")
     }
     beta_hat <- S_tyw / S_ttw
@@ -97,8 +99,9 @@
   s  <- I - 1                               # between-lot df
   r  <- if (has_time) N - I - 1 else N - I  # residual df (slope-adjusted or not)
   if (r < 1L) {
-    .abort("ti_anova_raw(): non-positive residual df; need more within-lot ",
-           "replication.", class = "reintervals_error_residual_df")
+    .abort("The residual variance cannot be estimated: there are too few observations within ",
+           "lots. More observations per lot are needed.",
+           class = "reintervals_error_residual_df")
   }
 
   ## between- and within-lot mean squares (both >= 0 by construction)
@@ -246,7 +249,7 @@
 #' @export
 ti_anova_raw <- function(y, time, lot, t0 = NULL, P = 0.95, alpha = NULL,
                          level = NULL, sides = c("two.sided", "lower", "upper")) {
-  sides <- match.arg(sides)
+  sides <- .match_choice(sides, c("two.sided", "lower", "upper"), "sides")
   ## boundary: public alpha/level -> internal `conf`; public `P` -> `content`.
   conf  <- 1 - .resolve_alpha(alpha, level)
   native <- .montes_core(y, time, lot, t0, content = P, conf = conf, sides = sides)

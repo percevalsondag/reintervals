@@ -49,7 +49,7 @@
 #'     \tab `ems-mls` (Gm) \cr
 #'   random intercept, crossed with interaction \tab `ems-mls` \tab `ems-mls`
 #'     \tab `ems-mls` \tab `ems-mls` (Gv) \cr
-#'   random intercept, crossed without interaction, three grouping factors
+#'   crossed random intercepts without their interaction, three grouping factors
 #'     other than crossed with interaction, or 4+ grouping factors \tab
 #'     `ems-mls` \tab `ems-mls` \tab error \tab error \cr
 #'   random intercept, nested or crossed, + fixed slope \tab `ems-mls` \tab

@@ -99,7 +99,9 @@
 ## typo at a call site fails loudly in the tests.
 .condition_chain <- function(class) {
   if (!class %in% names(.reintervals_condition_parents)) {
-    stop(errorCondition(sprintf("Internal: unknown condition class '%s'.", class),
+    stop(errorCondition(sprintf(paste0(
+      "Internal error: unknown condition class '%s'. This is a bug in reintervals. ",
+      "Please report it with the call that produced it."), class),
                         class = c("reintervals_error_internal", "reintervals_error"),
                         call = NULL))
   }
@@ -112,13 +114,33 @@
 }
 
 ## Signal a classed error. `...` is pasted like stop()'s message arguments;
-## `data` adds fields to the condition object. No call is recorded (the
-## equivalent of stop(call. = FALSE)).
+## `data` adds fields to the condition object.
 .abort <- function(..., class = "reintervals_error", data = list()) {
   cnd <- do.call(errorCondition,
                  c(list(.makeMessage(...), class = .condition_chain(class),
-                        call = NULL), data))
+                        call = NULL), data), quote = TRUE)
   stop(cnd)
+}
+
+## Signal an internal error (a failed invariant): `...` says what failed.
+.abort_internal <- function(..., data = list()) {
+  .abort("Internal error: ", ..., ". This is a bug in reintervals. Please report it ",
+         "with the call that produced it.", class = "reintervals_error_internal",
+         data = data)
+}
+
+## match.arg() with a classed error that names the argument and its valid
+## values. `several` allows more than one value (as several.ok). `listed` are
+## the values the message names, when `choices` holds one that is not offered.
+.match_choice <- function(arg, choices, name, several = FALSE, listed = choices) {
+  tryCatch(match.arg(arg, choices, several.ok = several), error = function(e) {
+    q <- paste0("\"", listed, "\"")
+    what <- if (several) paste("one or more of", paste(q, collapse = ", "))
+            else if (length(q) == 2L) paste(q, collapse = " or ")
+            else paste("one of", paste(q, collapse = ", "))
+    .abort(sprintf("`%s` must be %s.", name, what), class = "reintervals_error_input",
+           data = list(argument = name, choices = listed))
+  })
 }
 
 ## Signal a classed warning (warning(call. = FALSE) equivalent).
@@ -175,9 +197,9 @@
   if (!is.data.frame(newdata) && !is.list(newdata)) .check_newdata(model, newdata)
   if (!tv %in% names(newdata)) {
     if (!info$random) .check_newdata(model, newdata)   # the existing message
-    .abort("Could not determine the evaluation time point(s) for this interval; ",
-           "supply `newdata` with a numeric '", tv,
-           "' column giving the time(s) to evaluate at.", class = "reintervals_error_input")
+    .abort("`newdata` has no column '", tv, "', so the evaluation time is unknown. Add a ",
+           "numeric column '", tv, "' with the time point(s) at which the interval is wanted.",
+           class = "reintervals_error_input")
   }
   v <- newdata[[tv]]
   bad <- if (!is.numeric(v) || NCOL(v) != 1L) {
@@ -185,14 +207,15 @@
   } else if (!length(v)) {
     "has no rows"
   } else if (anyNA(v)) {
-    "contains missing values (NA)"
+    "contains missing values"
   } else if (any(!is.finite(v))) {
-    "contains non-finite values (Inf)"
+    "contains infinite values"
   }
   if (!is.null(bad)) {
-    .abort("The time variable '", tv, "' in `newdata` ", bad, ". `newdata$", tv,
-           "` must be a numeric column of finite, non-missing time point(s).",
-           class = "reintervals_error_input", data = list(variable = tv))
+    .abort("The time variable '", tv, "' in `newdata` ", bad, ". Supply finite numeric time ",
+           "points in `newdata$", tv, "`.",
+           class = "reintervals_error_input",
+           data = list(variable = tv))
   }
   as.numeric(v)
 }
@@ -206,17 +229,18 @@
   out <- t0[is.finite(t0) & (t0 < rng[1] | t0 > rng[2])]
   if (!length(out) || any(!is.finite(rng))) return(invisible(NULL))
   model_txt <- if (random) {
-    paste0("the random-slope model, whose between-group variance V_G(t0) is ",
-           "quadratic in t0, holds beyond the data")
+    paste0("The interval there relies on each lot's linear trend continuing beyond the ",
+           "data, with the between-lot variance changing with time as the model ",
+           "implies. The data cannot confirm this.")
   } else {
-    "the linear (fixed-slope) model holds beyond the data"
+    paste0("The interval there relies on the linear trend continuing beyond the data, ",
+           "which the data cannot confirm.")
   }
   out_u <- unique(out)
-  .warn(sprintf("Extrapolation: requested %s = %s %s outside the observed time range [%s, %s]. ",
+  .warn(sprintf("%s = %s %s outside the observed time range [%s, %s]. ",
                 var, paste(format(out_u, trim = TRUE), collapse = ", "),
                 if (length(out_u) == 1L) "is" else "are",
-                format(rng[1]), format(rng[2])),
-        "The interval there assumes that ", model_txt, ".",
+                format(rng[1]), format(rng[2])), model_txt,
         class = "reintervals_warning_extrapolation",
         data = list(t0 = out_u, range = rng, variable = var))
 }
@@ -256,27 +280,28 @@
       PI = TRUE,
       new_group_mean = arm("slope_ngm_method", "reml") == "reml")
     if (default && "df_rule" %in% names(out)) rows <- out$df_rule %in% "containment"
-    rule <- "Hessian-Satterthwaite"
+    rule <- "Satterthwaite degrees of freedom"
   } else if (kind == "CI") {
     if (arm("ci_df", "satterthwaite") == "satterthwaite" && "df_method" %in% names(out))
       rows <- out$df_method %in% "containment"
-    rule <- "Satterthwaite"
+    rule <- "Satterthwaite degrees of freedom"
   } else if (kind == "PI") {
     if (arm("pi_df", "francq-satterthwaite") == "francq-satterthwaite" &&
           isTRUE(attr(out, "pi_df_fallback"))) rows <- rep(TRUE, nrow(out))
-    rule <- "Francq generalized-Satterthwaite"
+    rule <- "Satterthwaite degrees of freedom of Francq, Lin & Hoyer (2019)"
   } else {
     if (arm("ngm_method", "package") == "package" && "df_rule" %in% names(out))
       rows <- out$df_rule %in% "containment"
-    rule <- "Satterthwaite (crossed Gv)"
+    rule <- "Satterthwaite degrees of freedom"
   }
   if (!any(rows)) return(invisible(NULL))
   dfs <- unique(out$df[rows])
   reason <- unique(stats::na.omit(attr(out, "df_fallback_reason")))
-  .warn(verb, ": the ", rule, " df could not be used",
+  .warn(verb, ": the ", rule, " could not be used",
         if (length(reason)) paste0(" (", paste(reason, collapse = "; "), ")"),
-        "; the containment df was used instead (rule: containment, df = ",
-        paste(format(dfs, digits = 6, trim = TRUE), collapse = ", "), ").",
+        ". The containment degrees of freedom, df = ",
+        paste(format(dfs, digits = 6, trim = TRUE), collapse = ", "),
+        ", were used instead, and the interval is based on them.",
         class = "reintervals_warning_df_fallback",
         data = list(verb = verb, rule = "containment", from = rule, df = dfs,
                     reason = if (length(reason)) reason else NA_character_))

@@ -57,13 +57,14 @@ ems_synthesis <- function(counts, design = c("crossed", "nested")) {
 .solve_k_observable <- function(E) {
   k <- tryCatch(solve(t(E), rep(1, nrow(E))),
                 error = function(e)
-                  .abort("EMS synthesis: the coefficient matrix is singular ",
-                         "(degenerate design).", class = "reintervals_error_numerical"))
+                  .abort("The variance components cannot be separated for this design: the equations for ",
+                         "the expected mean squares have no unique solution.",
+                         class = "reintervals_error_numerical"))
   names(k) <- rownames(E)
   if (abs(sum(k) - 1) > 1e-6) {
-    .abort(sprintf(paste("EMS synthesis invariant violated: sum(k) = %.8f, must",
-                         "be 1. The count table is malformed or the design is",
-                         "unsupported."), sum(k)), class = "reintervals_error_numerical")
+    .abort(sprintf(paste0("The weights of the expected mean squares sum to %.8f instead of 1. ",
+                          "The table of counts is wrong or the design is not supported."), sum(k)),
+           class = "reintervals_error_numerical")
   }
   k
 }
@@ -71,20 +72,21 @@ ems_synthesis <- function(counts, design = c("crossed", "nested")) {
 ## ---- crossed-with-interaction: Type III SS (sum-to-zero contrasts) ----------
 .ems_synth_crossed <- function(counts) {
   if (!is.matrix(counts) || any(counts < 1)) {
-    .abort("crossed synthesis needs an A-by-B matrix with every cell filled ",
-           "(n_ij >= 1).", class = "reintervals_error_input")
+    .abort("A crossed design needs at least one observation for every combination of the two ",
+           "factors.",
+           class = "reintervals_error_input")
   }
   ## a crossed design needs >= 2 levels of each factor (else a factor has no
   ## between-level contrast and model.matrix() fails on its contrasts) and a
   ## positive residual df (at least one cell with n_ij >= 2)
   if (nrow(counts) < 2L || ncol(counts) < 2L) {
-    .abort(sprintf(paste0("crossed synthesis needs at least 2 levels of each ",
-                          "factor; got a %d-by-%d count matrix."),
-                   nrow(counts), ncol(counts)), class = "reintervals_error_design")
+    .abort(sprintf(paste0("A crossed design needs at least 2 levels of each factor. This one ",
+                          "is %d by %d."), nrow(counts), ncol(counts)),
+           class = "reintervals_error_design")
   }
   if (sum(counts) <= length(counts)) {
-    .abort("crossed synthesis needs at least one replicated cell (n_ij >= 2): ",
-           "with one observation per cell the residual df is 0.",
+    .abort("A crossed design needs at least two observations for some combination of the ",
+           "factors. With one observation each, the residual variance cannot be estimated.",
            class = "reintervals_error_design")
   }
   rg <- expand.grid(a = seq_len(nrow(counts)), b = seq_len(ncol(counts)))
@@ -118,8 +120,9 @@ ems_synthesis <- function(counts, design = c("crossed", "nested")) {
 ## ---- nested: sequential (hierarchical) block projections --------------------
 .ems_synth_nested <- function(counts) {
   if (!is.list(counts) || length(counts) < 2L) {
-    .abort("nested synthesis needs a list of >= 2 coarse levels, each a vector ",
-           "of fine-level replicate counts.", class = "reintervals_error_input")
+    .abort("A nested design needs at least 2 top-level groups, each with the number of ",
+           "observations in its subgroups.",
+           class = "reintervals_error_input")
   }
   a_levels <- length(counts)
   k_fine <- sum(lengths(counts))
@@ -164,8 +167,8 @@ ems_synthesis <- function(counts, design = c("crossed", "nested")) {
 ems_list_from_synthesis <- function(syn, sigma2) {
   comp <- sigma2[syn$terms]
   if (anyNA(comp)) {
-    .abort("`sigma2` is missing components for: ",
-           paste(setdiff(syn$terms, names(sigma2)), collapse = ", "),
+    .abort("`sigma2` has no value for: ",
+           paste(setdiff(syn$terms, names(sigma2)), collapse = ", "), ".",
            class = "reintervals_error_input")
   }
   list(ms = stats::setNames(as.vector(syn$E %*% comp), syn$terms),

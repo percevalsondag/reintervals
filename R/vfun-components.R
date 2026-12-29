@@ -171,7 +171,7 @@ validate_vfun_components <- function(type, phi, cov, mean, var_mean,
   ## --- scalar payload -----------------------------------------------------
   .scalar <- function(x, nm, nonneg = FALSE, positive = FALSE) {
     if (!is.numeric(x) || length(x) != 1L || is.na(x)) {
-      .abort(sprintf("`%s` must be a single non-NA numeric value.", nm),
+      .abort(sprintf("`%s` must be a single number, not missing.", nm),
              class = "reintervals_error_input")
     }
     if (positive && !(x > 0)) {

@@ -63,7 +63,8 @@ test_that("claims: the default random-slope PI at 0.95 is class b (slope_pi_meth
   skip_if_not(isTRUE(lme4::isSingular(fs)), "fixture fit is not singular here")
   fn <- ss_rs()
   expect_false(lme4::isSingular(fn))
-  side_word <- c(two.sided = "Two-sided", lower = "Lower one-sided", upper = "Upper one-sided")
+  side_word <- c(two.sided = "Two-sided intervals", lower = "Lower one-sided limits",
+                 upper = "Upper one-sided limits")
   s <- reintervals:::.validation_evidence$numbers$slope_pi_singular
   for (fit in list(list(m = fs, nd = data.frame(time = c(0, 6))),
                    list(m = fn, nd = data.frame(Days = 5)))) for (sd in names(side_word)) {
@@ -75,19 +76,22 @@ test_that("claims: the default random-slope PI at 0.95 is class b (slope_pi_meth
     expect_length(r$notes, 1L)
     msg <- r$notes[[1]]
     expect_match(msg, paste0("The random-slope prediction interval at confidence 0.95 ",
-                             "(slope_pi_method = \"reml\", the default) is validated with limitations."),
+                             "(slope_pi_method = \"reml\", the default) is class b (validated with limitations)"),
                  fixed = TRUE)
     ## the regions of the requested side, from the evidence
-    for (reg in reintervals:::.limitation_rows("slope_pi_method:reml", sd)$region)
-      expect_match(msg, reg, fixed = TRUE)
+    reg <- quoted_regions("slope_pi_method:reml", sd)
+    expect_gt(length(reg), 0L)
+    for (x in reg) expect_match(msg, x, fixed = TRUE)
+    expect_match(msg, side_word[[sd]], fixed = TRUE)
     for (o in setdiff(names(side_word), sd))
-      expect_false(grepl(paste0(side_word[[o]], " intervals"), msg, fixed = TRUE))
+      expect_false(grepl(side_word[[o]], msg, fixed = TRUE))
     ## the step-13 coverage on singular fits, and the hybrid alternative
     x <- s[s$side == sd & s$below_nominal > 0, ]
-    expect_match(msg, reintervals:::.fmt_rng(x$lo, x$hi), fixed = TRUE)
+    expect_match(msg, sprintf("singular fits: %.3f at nominal 0.95 in validation study 1", min(x$lo)),
+                 fixed = TRUE)
     expect_match(msg, "slope_pi_method = \"hybrid\"", fixed = TRUE)
     expect_match(msg, "vignette(\"validation-summary\")", fixed = TRUE)
-    expect_match(msg, "returned unchanged", fixed = TRUE)
+    expect_match(msg, "returned as computed", fixed = TRUE)
   }
   ## the interval is the same with the validation messages switched off
   r <- caught(pi_lmm(fn, data.frame(Days = 5)))
@@ -107,7 +111,8 @@ test_that("claims: the default new-group mean of a fixed-slope model is class b 
     expect_identical(r$class, "b")
     expect_length(r$warn, 0L)
     expect_length(r$notes, 1L)
-    expect_match(r$notes, sprintf("fixed-slope model with %d lots is validated with limitations", B),
+    expect_match(r$notes, sprintf(paste0("fixed time slope and %d lots (ngm_method = \"package\", the ",
+                                          "default) is class b (validated with limitations)"), B),
                  fixed = TRUE)
   }
   r <- caught(new_group_mean_lmm(fs_fit(n_max + 1L), data.frame(time = 6)))
@@ -158,7 +163,7 @@ test_that("claims: a random-slope model with more than one fixed effect is refus
   nd <- data.frame(Days = 5, x = 0)
   for (v in list(ci_lmm, pi_lmm, ti_lmm, new_group_mean_lmm))
     expect_error(v(m, nd), class = "reintervals_error_unsupported",
-                 regexp = "single continuous covariate")
+                 regexp = "exactly one fixed covariate, a continuous one")
 })
 
 test_that("claims: a failed Kenward-Roger computation on a random-intercept fit is a classed error (default and kenward-roger)", {
@@ -184,7 +189,7 @@ test_that("claims: a failed Kenward-Roger computation on a random-intercept fit 
   words <- if (identical(cw[1], cw[2])) paste("both", cw[1]) else paste(paste(cw, collapse = " and "), "respectively")
   local({
     testthat::local_mocked_bindings(Lb_ddf = function(...) NA_real_, .package = "pbkrtest")
-    expect_error(suppressWarnings(ci_lmm(f)), paste0("ci_df = \"containment\" (", words, ")."),
+    expect_error(suppressWarnings(ci_lmm(f)), paste0("lmm_interval_control(ci_df = \"containment\") (", words, ")."),
                  fixed = TRUE, class = "reintervals_error_numerical")
   })
   expect_true(is.finite(ci_lmm(f)$upper))     # the mocks did not leak
@@ -347,7 +352,7 @@ test_that("claims: the GPQ Monte-Carlo SE is in the diagnostics and not printed"
   dg <- attr(r, "diagnostics")
   expect_true(is.finite(dg$mc_se_lower) && is.finite(dg$mc_se_upper))
   out <- paste(utils::capture.output(print(r)), collapse = "\n")
-  expect_false(grepl("[0-9]", sub("^.*diagnostics:", "", out)) && grepl("mc_se_lower =", out))
+  expect_false(grepl("mc_se", out))
   expect_false(any(grepl("mc_se", names(r))))
 })
 
@@ -494,9 +499,9 @@ test_that("claims: df_fallback_reason on a singular random-slope fit: the reason
   nd <- data.frame(Days = 5)
   r <- function(v, ...) attr(suppressWarnings(v(m, nd, control = lmm_interval_control(seed = 1, M = 2000, ...))),
                              "diagnostics")$df_fallback_reason
-  expect_identical(r(pi_lmm, slope_pi_method = "reml"), "singular fit")
-  expect_identical(r(new_group_mean_lmm, slope_ngm_method = "reml"), "singular fit")
-  expect_identical(r(ci_lmm, slope_ci_df = "hessian-satterthwaite"), "singular fit")
+  expect_identical(r(pi_lmm, slope_pi_method = "reml"), "singular fit: a variance component is estimated as zero")
+  expect_identical(r(new_group_mean_lmm, slope_ngm_method = "reml"), "singular fit: a variance component is estimated as zero")
+  expect_identical(r(ci_lmm, slope_ci_df = "hessian-satterthwaite"), "singular fit: a variance component is estimated as zero")
   for (x in list(r(pi_lmm, slope_pi_method = "fv-anova"), r(new_group_mean_lmm, slope_ngm_method = "fv-anova"),
                  r(new_group_mean_lmm, slope_ngm_method = "broad-inference"), r(new_group_mean_lmm, slope_ngm_method = "gpq"),
                  r(ci_lmm, slope_ci_df = "k-minus-1"), r(ci_lmm, slope_ci_df = "kenward-roger")))
@@ -567,7 +572,7 @@ test_that("claims: evidence statements of ?ti_lmm and ?pi_lmm", {
   cl <- ev$classes
   expect_false(any(cl$class[cl$option == "slope_pi_method"] == "a"))
   ## the forced engines: no two-sided unit passes
-  expect_match(cl$evidence[cl$option == "method (ti_lmm)" & cl$value == "forced ems-mls"], "^step 13b: 0/")
+  expect_match(cl$evidence[cl$option == "method (ti_lmm)" & cl$value == "forced ems-mls"], "^validation study 2: 0/")
 })
 
 test_that("claims: raw engines: ti_anova_raw never calls lme4; design and construction columns", {
@@ -606,7 +611,7 @@ test_that("claims: generated message wording follows the evidence", {
   expect_identical(.ratio_guard_range_text(), "1.25 to 1.5")
   co <- .validation_evidence$numbers$gpq_content_obs
   expect_identical(grepl("every", .content_obs_text()), all(co$n_pass == co$n_units))
-  expect_identical(.rule54_text() == "no threshold passed",
+  expect_identical(.rule54_text() == "no switching threshold met the validation criteria",
                    !any(tapply(.validation_evidence$numbers$rule54$PASS, .validation_evidence$numbers$rule54$dfT, all)))
   expect_identical(.validation_evidence$meta$design$M, 20000)
   expect_identical(eval(formals(lmm_interval_control)$M), 20000L)
@@ -621,14 +626,14 @@ test_that("claims: limitation and not-validated notes carry their stated text", 
   w <- function(expr) attr(suppressWarnings(expr, classes = "reintervals_validation_warning"),
                            "validation_notes")
   m <- w(pi_lmm(fit_52(), control = lmm_interval_control(pi_df = "ratio-guard", pi_df_ratio = 2)))
-  expect_true(any(grepl("is not validated: no passing validation result", m) &
-                  grepl("validated values: 1.25 to 1.5", m, fixed = TRUE)))
+  expect_true(any(grepl("is class c (not validated)", m, fixed = TRUE) &
+                  grepl("the validation studies support ratios from 1.25 to 1.5", m, fixed = TRUE)))
   ## the forced ems-mls tail on a single-observation fixed-slope design
   d <- mbl_appendix_a
   fm <- lmer_q(Y ~ Month + (1 | Lot), d)
   m <- paste(w(ti_lmm(fm, data.frame(Month = 12), method = "ems-mls")), collapse = " ")
   fe <- .validation_evidence$numbers$forced_ems_stag
-  expect_match(m, "On staggered and single-observation fixed-slope designs, where auto uses", fixed = TRUE)
+  expect_match(m, "With staggered entry or lots with a single observation, the designs where \"auto\" uses", fixed = TRUE)
   expect_match(m, .worst_by_group(fe$lo, fe$levels, word = ""), fixed = TRUE)
   ## every limitation note ends by pointing to the summary vignette
   lim <- w(ci_lmm(fit_52(), control = lmm_interval_control(ci_df = "kenward-roger")))
@@ -637,49 +642,49 @@ test_that("claims: limitation and not-validated notes carry their stated text", 
 
 test_that("claims: internal guard messages are classed errors and warnings", {
   ## GPQ data preparation
-  expect_error(.gpq_prepare(rnorm(4), c(0, 1, 2, 3), rep(1, 4)), "needs >= 2 batches", class = "reintervals_error_groups")
-  expect_error(.gpq_prepare(rnorm(9), c(0, 1e-15, 1e-15, 0, 1, 2, 0, 1, 2), rep(1:3, each = 3)), "numerically indistinguishable",
+  expect_error(.gpq_prepare(rnorm(4), c(0, 1, 2, 3), rep(1, 4)), "needs at least 2 lots", class = "reintervals_error_groups")
+  expect_error(.gpq_prepare(rnorm(9), c(0, 1e-15, 1e-15, 0, 1, 2, 0, 1, 2), rep(1:3, each = 3)), "too close to tell apart numerically",
                class = "reintervals_error_time_points")
-  expect_error(.gpq_prepare_ri(rnorm(4), matrix(0, 4, 0), rep(1, 4)), "needs >= 2 lots", class = "reintervals_error_groups")
+  expect_error(.gpq_prepare_ri(rnorm(4), matrix(0, 4, 0), rep(1, 4)), "needs at least 2 lots", class = "reintervals_error_groups")
   y0 <- rep(c(1, 5, 9), each = 3)
-  expect_warning(.gpq_prepare_ri(y0, matrix(0, 9, 0), rep(1:3, each = 3)), "residual sum of squares is zero",
+  expect_warning(.gpq_prepare_ri(y0, matrix(0, 9, 0), rep(1:3, each = 3)), "estimated as zero",
                  class = "reintervals_warning_limitation")
   ## fv-anova
-  expect_error(.lotline(rnorm(4), c(0, 1, 2, 3), rep(1, 4), t0 = 1), "needs >= 2 lots", class = "reintervals_error_groups")
+  expect_error(.lotline(rnorm(4), c(0, 1, 2, 3), rep(1, 4), t0 = 1), "needs at least 2 lots", class = "reintervals_error_groups")
   tt <- rep(0:3, 3); yy <- 10 + 2 * tt + rep(c(-0.1, 0.1, 0, 0.05), 3)
-  expect_error(.ngm_fv_anova(yy, tt, rep(1:3, each = 4), t0s = 2), "fv-anova new-group-mean variance is zero",
+  expect_error(.ngm_fv_anova(yy, tt, rep(1:3, each = 4), t0s = 2), "the between-lot variance is zero there",
                class = "reintervals_error_numerical")
   ## the new-group-mean W guard: identical group means
   dd <- data.frame(g = factor(rep(1:4, each = 3)), y = rep(c(-1, 0, 1), 4))
   mm <- lmer_q(y ~ 1 + (1 | g), dd)
   expect_error(new_group_mean_lmm(mm, control = lmm_interval_control(ngm_method = "classical")),
-               "variance W is not positive", class = "reintervals_error_numerical")
-  expect_error(new_group_mean_lmm(mm), "variance W is not positive", class = "reintervals_error_numerical")
+               "estimated variance of a new group mean is zero", class = "reintervals_error_numerical")
+  expect_error(new_group_mean_lmm(mm), "estimated variance of a new group mean is zero", class = "reintervals_error_numerical")
   ## raw ANOVA: no residual df
-  expect_error(ti_anova_raw(c(1, 2, 3), c(0, 1, 0), c(1, 1, 2), t0 = 1), "non-positive residual df",
+  expect_error(ti_anova_raw(c(1, 2, 3), c(0, 1, 0), c(1, 1, 2), t0 = 1), "too few observations within lots",
                class = "reintervals_error_residual_df")
   ## constructors and extraction
   expect_error(re_components(components = c(run = 1, Residual = 1), dfs = c(ci = 5, pi = 10), mean = 1,
-                             var_mean = 0.1, design = 1), "`design` must be a character scalar",
+                             var_mean = 0.1, design = 1), "`design` must be a single character string",
                fixed = TRUE, class = "reintervals_error_input")
   expect_error(ci_mean(re_components(components = c(run = 1, Residual = 1), dfs = c(pi = 10), mean = 1,
-                                     var_mean = 0.1)), "The extraction layer (vc_extract()) supplies it",
+                                     var_mean = 0.1)), "Build `comp` with vc_extract(), which supplies it",
                fixed = TRUE, class = "reintervals_error_input")
-  expect_error(vc_extract(1), "must be a fitted `lmerMod`", fixed = TRUE, class = "reintervals_error_input")
+  expect_error(vc_extract(1), "`model` must be a linear mixed model fitted with lme4::lmer()", fixed = TRUE, class = "reintervals_error_input")
   expect_error(vfun_components(type = "M1", phi = c(s2_0 = 0.5, s2e = 0.5), mean = 100, var_mean = 0.05,
                                V_G = 0.5, V_T = 1, dfs = c(F = 5, T = 7), t0 = 12, cov = matrix(NA_real_, 2, 2)),
                "entries must be finite", class = "reintervals_error_input")
   d <- lme4::sleepstudy; d$site <- factor(rep(1:3, length.out = nrow(d)))
   expect_error(vfun_extract(lmer_q(Reaction ~ Days + (Days | Subject) + (1 | site), d), t0 = 5),
-               "exactly one grouping factor is supported", class = "reintervals_error_unsupported")
-  expect_error(.solve_k_observable(matrix(c(1, 1, 1, 1), 2, 2)), "coefficient matrix is singular",
+               "need a single grouping factor", class = "reintervals_error_unsupported")
+  expect_error(.solve_k_observable(matrix(c(1, 1, 1, 1), 2, 2)), "have no unique solution",
                class = "reintervals_error_numerical")
   syn <- ems_synthesis(build_44_counts(), "crossed")
-  expect_error(ems_list_from_synthesis(syn, c(A = 1)), "is missing components for", class = "reintervals_error_input")
+  expect_error(ems_list_from_synthesis(syn, c(A = 1)), "has no value for: ", class = "reintervals_error_input")
   ## the guard after the design check, reached by mocking the decomposition away
   local_mocked_bindings(.design_components_fit = function(...) list(ems = NULL))
   nest <- lmer_q(Reaction ~ 1 + (1 | site/Subject), d)
-  expect_error(new_group_mean_lmm(nest), "no closed-form variance decomposition", class = "reintervals_error_design")
+  expect_error(new_group_mean_lmm(nest), "is not available for this design", class = "reintervals_error_design")
 })
 
 test_that("claims: NEWS and cran-comments name the preview version that DESCRIPTION sets", {

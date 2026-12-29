@@ -25,8 +25,8 @@ at most one. \code{level} is \code{1 - alpha}; the default is \code{alpha = 0.05
 A vector of unique values (no \code{NA}) gives one block of rows per value (see
 Value). The validation studies decided the default arms of \code{\link[=ci_lmm]{ci_lmm()}},
 \code{\link[=pi_lmm]{pi_lmm()}} and \code{\link[=new_group_mean_lmm]{new_group_mean_lmm()}} at confidence
-0.80, 0.90, 0.95 and 0.99 (0.95 in steps 13 and 13b, the others in step
-13c); at each tested level a default takes its class at that level
+0.80, 0.90, 0.95 and 0.99 (0.95 in validation studies 1 and 2, the others in validation study
+3); at each tested level a default takes its class at that level
 (see Validation in \code{\link[=ci_lmm]{ci_lmm()}}). Any
 other level (including one between tested levels) is not validated: the
 interval is computed, its rows are class c, and one message of class
@@ -132,17 +132,16 @@ the \code{"broad-inference"} arm reports \code{NA} limits); the Hessian is taken
 the variance parameters divided by the residual variance, so the route and
 every df are unchanged by the units of the response or of time; next to it
 \code{vc_cov_reason}, why that covariance is unavailable --- \code{NA} when it was
-obtained, else \code{"singular fit"}, \code{"singularity check failed; treated as singular"}, \code{"sentinel"} (the default and the retried Hessian both left the
-valid region of the variance parameters), \code{"unstable numerical Hessian"},
-or \code{"Hessian not PD or not invertible"} (on a fit with a variance
-parameter below about 1.8e-5 of the residual variance, a Hessian that gives
-no valid covariance is reported as \code{"unstable numerical Hessian"}, the
-same reason as a failed half-step check); for the confidence, prediction
+obtained, else a phrase: \code{"singular fit: a variance component is estimated as zero"}, \code{"lme4::isSingular() failed, so the fit is treated as singular"}, \code{"the likelihood could not be evaluated near the estimates"}
+(the default and the retried Hessian both left the
+valid region of the variance parameters), \code{"the uncertainty of the variance components could not be computed reliably"} (the half-step check failed or,
+on a fit with a variance parameter below about 1.8e-5 of the residual
+variance, the Hessian gave no valid covariance), or \code{"the uncertainty of the variance components could not be computed"} (the Hessian is not positive
+definite or cannot be inverted); for the confidence, prediction
 and new-group-mean intervals (random intercept and random slope)
 \code{df_fallback_reason},
 per row, why the default Satterthwaite df fell back to containment (e.g.
-\code{"singular fit"}, \code{"singularity check failed; treated as singular"},
-\code{"df below 1"}, \code{"non-finite df"}, or the \code{vc_cov_reason}; for the
+a singular fit, \code{"the computed value is below 1"}, \code{"the computed value is not a finite number"}, or the \code{vc_cov_reason}; for the
 \code{ngm_method = "broad-inference"} arm, why its df could not be formed, the
 rows with \code{NA} limits), \code{NA} where it did not, and \code{NA} on the arms with
 no fallback (\code{slope_ci_df = "kenward-roger"} / \code{"k-minus-1"},
@@ -241,11 +240,11 @@ and side, \code{ngm_method = "package"} is validated with limitations at 0.80 (t
 The random-intercept default \code{ngm_method = "package"} is
 validated with limitations at confidence 0.95: on a fixed-slope model (random intercept, one time covariate)
 with at most 6 lots its rows are class b
-(note \code{"ngm_method:package"}) for the sides where step 13 found the
+(note \code{"ngm_method:package"}) for the sides where validation study 1 found the
 shortfall; the note names the region and the worst coverage
-(step 13: worst 0.929-0.946 at confidence 0.95, nominal 0.95). At 0.80, 0.90 and 0.99 the lot
-count and the region are those of the failing strata of that level (step
-13c; the largest failing lot count is 3 at 0.80, 3 at 0.90, 6 at 0.99), for the
+(validation study 1: lowest coverage 0.929 at nominal 0.95). At 0.80, 0.90 and 0.99 the lot
+count and the region are those of the failing strata of that level (validation study
+3; the largest failing lot count is 3 at 0.80, 3 at 0.90, 6 at 0.99), for the
 sides where \code{"package"} is class b at that level. The classes of the other
 arms are listed in \code{\link[=lmm_interval_control]{lmm_interval_control()}}.
 }

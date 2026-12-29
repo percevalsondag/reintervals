@@ -80,7 +80,7 @@ classify_design <- function(flist, N) {
 #'
 #' Maps a `classify_design()` type to the label of its class-c design row in
 #' the validation evidence (`.validation_evidence$classes`, option
-#' `"design (ci_lmm, pi_lmm)"`). The step-13 and 13b grids hold only one-way,
+#' `"design (ci_lmm, pi_lmm)"`). The grids of validation studies 1 and 2 hold only one-way,
 #' nested and crossed-with-interaction designs; `data-raw/validation/make_evidence.R`
 #' stops if any grid cell maps to a label here. Pure: no `lme4`.
 #'
@@ -95,12 +95,13 @@ classify_design <- function(flist, N) {
 .unsimulated_design <- function(type) {
   if (length(type) != 1L || is.na(type)) return(NA_character_)
   if (identical(type, "crossed-no-interaction"))
-    return("random intercept, crossed without interaction")
+    return("crossed random intercepts without their interaction")
   if (identical(type, "unsupported-3factor"))
-    return("random intercept, three grouping factors other than crossed with interaction")
+    return(paste("three grouping factors, other than two crossed factors with their",
+                 "interaction"))
   k <- suppressWarnings(as.integer(sub("^unsupported-([0-9]+)factor$", "\\1", type)))
   if (grepl("^unsupported-[0-9]+factor$", type) && isTRUE(k >= 4L))
-    return("random intercept, four or more grouping factors")
+    return("four or more grouping factors")
   NA_character_
 }
 
@@ -144,8 +145,8 @@ classify_design <- function(flist, N) {
 .mffs_design_label <- function(type) {
   if (length(type) != 1L || is.na(type)) return(NA_character_)
   switch(type,
-         nested  = "random intercept, nested, with a fixed slope",
-         crossed = "random intercept, crossed with interaction, with a fixed slope",
+         nested  = "nested random intercepts with a fixed time slope",
+         crossed = "crossed random intercepts with their interaction and a fixed time slope",
          NA_character_)
 }
 
@@ -153,7 +154,7 @@ classify_design <- function(flist, N) {
 ## where there is one, otherwise the classify_design() type.
 .design_label <- function(type) {
   lab <- .unsimulated_design(type)
-  if (is.na(lab)) sprintf("design type '%s'", type) else lab
+  if (is.na(lab)) "this design" else lab
 }
 
 ## ---- design classes of the validation studies --------------------------------
@@ -240,12 +241,12 @@ classify_design <- function(flist, N) {
     if (!has_int) return(list(key = "no intercept", shown = "no intercept"))
     if (n_coef == 0L) return(list(key = "intercept only", shown = "intercept only"))
     if (!is.na(tn)) return(list(key = "fixed time slope",
-                                shown = sprintf("fixed time slope in `%s`", tn)))
+                                shown = sprintf("a fixed time slope in `%s`", tn)))
     if (n_coef == 1L && length(term_labels) == 1L && !is.null(frame[[term_labels]])) {
       w <- varies_within(frame[[term_labels]])
       return(list(key = if (w) "one within-group covariate" else "one between-group covariate",
-                  shown = sprintf("one %s-group covariate `%s`", if (w) "within" else "between",
-                                  term_labels)))
+                  shown = sprintf("one covariate, `%s`, that %s within groups", term_labels,
+                                  if (w) "varies" else "is constant")))
     }
     kinds <- vapply(term_labels, function(t) {
       col <- frame[[t]]
@@ -256,7 +257,11 @@ classify_design <- function(flist, N) {
                   if (length(term_labels) == 1L) "" else "s")
     list(key = sprintf("%s (%s), %d coefficients", nt, paste(sort(kinds), collapse = ", "), n_coef),
          shown = sprintf("%s (%s), %d coefficients", nt,
-                         paste(sprintf("`%s` %s", term_labels, kinds), collapse = ", "), n_coef))
+                         paste(sprintf("`%s` %s", term_labels,
+                                       c("within-group" = "varies within groups",
+                                         "between-group" = "is constant within groups",
+                                         derived = "is computed in the formula")[kinds]),
+                               collapse = ", "), n_coef))
   }
   fk <- fixed_kind()
   ## balance, where the dispatch depends on it
@@ -267,7 +272,17 @@ classify_design <- function(flist, N) {
     balance <- if (.clean_balanced(flist[[1]], as.numeric(frame[[tn]])))
       "clean balanced" else "not clean balanced"
   key <- paste(random, fk$key, balance, sep = " | ")
-  label <- paste(c(random, fk$shown, if (nzchar(balance)) balance), collapse = "; ")
+  ## the key in words
+  random_word <- switch(random,
+    "random intercept, nested" = "nested random intercepts",
+    "random intercept, crossed with interaction" = "crossed random intercepts with their interaction",
+    "random slope, other structure" = "random slope with another random-effects structure",
+    random)
+  balance_word <- switch(balance, "clean balanced" = "all lots at the same time points",
+    "not clean balanced" = "lots at different time points or with a single observation", balance)
+  fixed_word <- switch(fk$shown, "intercept only" = "no covariates",
+                       "no intercept" = "no fixed intercept", paste("with", fk$shown))
+  label <- paste(c(random_word, if (nzchar(balance)) balance_word, fixed_word), collapse = ", ")
   list(key = key, random = random, fixed = fk$key, balance = balance, label = label)
 }
 
@@ -288,12 +303,12 @@ classify_design <- function(flist, N) {
 ## rows added with the covered list; the five rows of the design routes that
 ## warned before it come from .unsimulated_design() and .mffs_design_label().
 .uncovered_design_rows <- c(
-  N1 = "random intercept, one grouping factor, with a fixed part of more than one coefficient (e.g. a within-group covariate and another covariate)",
-  N2 = "random intercept, nested, with a between-group covariate (constant within the levels of both factors)",
-  N3 = "random intercept, nested or crossed with interaction, with a fixed part of more than one coefficient",
-  N4 = "random intercept, crossed with interaction, unbalanced, with a within-group covariate",
-  N5 = "random slope, other than one grouping factor with a correlated or independent random intercept and slope in the only fixed covariate (e.g. an added random intercept of another factor)",
-  N6 = "fixed part whose column space does not contain the intercept (e.g. y ~ 0 + x, x numeric)")
+  N1 = "random intercept, one grouping factor, with more than one fixed coefficient besides the intercept (for example two covariates)",
+  N2 = "nested random intercepts with a covariate that is constant within the levels of both factors",
+  N3 = "nested random intercepts, or crossed ones with their interaction, with more than one fixed coefficient besides the intercept",
+  N4 = "crossed random intercepts with their interaction, unbalanced, with a covariate that varies within groups",
+  N5 = "random slope with any structure other than one grouping factor whose random intercept and slope use the only fixed covariate (for example with a random intercept of another factor)",
+  N6 = "fixed effects without an intercept (for example y ~ 0 + x with x numeric)")
 .uncovered_design_row <- function(dc) {
   r <- dc$random; f <- dc$fixed; b <- dc$balance
   multi <- grepl("coefficients$", f)

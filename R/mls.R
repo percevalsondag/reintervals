@@ -43,9 +43,9 @@
     return(list(U = est + excess, excess = excess, bound = "graybill-wang"))
   }
   if (sum(neg) > 1L) {
-    .abort(sprintf(paste0("The MLS bound for more than one negative EMS ",
-                          "coefficient is not implemented or validated (%d ",
-                          "negative coefficients: %s)."),
+    .abort(sprintf(paste0("The tolerance interval is not available for this design: %d mean ",
+                          "squares (%s) enter the variance estimate with a negative sign, and ",
+                          "the upper bound on the variance allows at most one."),
                    sum(neg), paste(names(k)[neg], collapse = ", ")),
            class = "reintervals_error_unsupported")
   }

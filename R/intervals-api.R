@@ -18,7 +18,7 @@
 #'
 #' @section Defaults and validation classes:
 #' The default of each choice argument is its first value, the rule selected
-#' by the 1.0.0 validation studies (steps 13 and 13b; see
+#' by the 1.0.0 validation studies (validation studies 1 and 2; see
 #' `vignette("validation-summary")`, which lists the tested region of every
 #' value and the coverage measured there). Every other value is in one of
 #' three classes:
@@ -78,7 +78,7 @@
 #' | A default at a tested level, validated there | `"a"` | none |
 #' | A default at a tested level, validated with limitations there (for example `slope_pi_method = "reml"`, `ngm_method = "package"` with few lots, a default TI route in its failing region, or every row of a route whose failing region no sign in the data identifies, in that design) | `"b"` | none |
 #' | A level outside the tested set, or a non-default arm at a level other than 0.95 | `"c"` | one message per session for each verb, option and level |
-#' | A non-default value the user chose (in `control` or by `method`) that is validated with limitations or not validated | its class | one warning per session for each option and value |
+#' | A non-default value the user chose (in `control` or by `method`) that is validated with limitations or not validated | its class | one warning per session for each option and value, on the first call that returns a row of class b or c for it |
 #' | A design outside the simulated set | `"c"` | one warning on every call |
 #' | A refused design or option | --- | an error |
 #'
@@ -95,6 +95,10 @@
 #' and those of a design outside the simulated set also
 #' `reintervals_design_warning`; they carry the fields of their reason
 #' (`option` and `value`, or `limitation` and `evidence`, `level`, `design`).
+#' The warning for an option validated with limitations is one line with the
+#' worst case; the note of the result lists every design with low coverage. A
+#' call whose rows are all class a gives no warning, and the next call that
+#' returns a row of class b or c still warns.
 #' A notice shown once per session is not shown again in the same R session
 #' for the same key, whatever the model or the evaluation point.
 #'
@@ -125,8 +129,8 @@
 #'   MC SE of a specification limit has a seed-dependent pass/fail. `M` need
 #'   not be divisible by 20.
 #' @param ci_df Denominator-df rule for the confidence interval ([ci_lmm()]) on
-#'   random-intercept models. Default `"capped-kr"` (package-original; step
-#'   13b rule 5.2): the Kenward-Roger standard error (`pbkrtest::vcovAdj()`)
+#'   random-intercept models. Default `"capped-kr"` (package-original; validation study
+#'   2): the Kenward-Roger standard error (`pbkrtest::vcovAdj()`)
 #'   with `df = min(df_KR, df_C)`, `df_KR` the Kenward-Roger df
 #'   (`pbkrtest::Lb_ddf()`) and `df_C` the containment df below, on every row;
 #'   `df_method` is `"containment"` on the rows where the cap binds
@@ -135,7 +139,7 @@
 #'   computation that fails on a fit (`vcovAdj()` or `Lb_ddf()` errors, or a
 #'   non-finite or non-positive df) is an error of class
 #'   `reintervals_error_numerical`, never a silent fallback (it did not occur
-#'   in step 13b). Other values:
+#'   in validation study 2). Other values:
 #'   `"satterthwaite"` (`r .class_word("ci_df", "satterthwaite")`;
 #'   Satterthwaite with the observed-information covariance of the variance
 #'   components, falling back to the containment df when it is unavailable,
@@ -160,8 +164,8 @@
 #'   report them as `NA`. Not applied to random-slope models (see
 #'   `slope_ci_df`).
 #' @param slope_ci_df Denominator-df rule for the confidence interval
-#'   ([ci_lmm()]) on random-slope models. Default `"k-minus-1"` (step 13;
-#'   `r .class_word("slope_ci_df", "k-minus-1")`; selected by the step-13 rule
+#'   ([ci_lmm()]) on random-slope models. Default `"k-minus-1"` (validation study 1;
+#'   `r .class_word("slope_ci_df", "k-minus-1")`; selected by the validation study 1 rule
 #'   in `r .h2_selection_text()` strata): `K - 1`, `K` lots, with the unadjusted standard error. The
 #'   `K - 1` df is the package's construction: in a balanced design (every lot
 #'   at the same time points) the GLS mean line is the mean of the `K` per-lot
@@ -180,8 +184,8 @@
 #'   `r .tested_text("slope_ci_df", "k-minus-1")`. `df_rule` reports the arm. Not applied to
 #'   random-intercept models (see `ci_df`).
 #' @param pi_df Denominator-df rule for the prediction interval ([pi_lmm()]) on
-#'   random-intercept models. Default `"capped"` (package-original; step 13b
-#'   rule 5.1): the Francq et al. (2019) center and variance with
+#'   random-intercept models. Default `"capped"` (package-original; validation study
+#'   2): the Francq et al. (2019) center and variance with
 #'   `df = min(df_F, df_C)` on every row. Other values:
 #'   `"francq-satterthwaite"`
 #'   (`r .class_word("pi_df", "francq-satterthwaite")`; the Francq et al. 2019
@@ -242,7 +246,7 @@
 #'   intercept-only one-way models with balanced groups, where it equals the
 #'   default).
 #' @param slope_ngm_method New-group-mean construction on random-slope models.
-#'   Default `"fv-anova"` (package-original; step 13;
+#'   Default `"fv-anova"` (package-original; validation study 1;
 #'   `r .class_word("slope_ngm_method", "fv-anova")`): `Ybar_fit +/- t_{K-1} S_L sqrt(1 + 1/K)` on the
 #'   per-lot OLS fitted values at `t0`, `K` lots; in a balanced design the
 #'   exact t prediction interval for a new lot's fitted value at `t0`, whose
@@ -276,7 +280,7 @@
 #'   points per lot). Tested region:
 #'   `r .tested_text("slope_ngm_method", "fv-anova")`.
 #' @param slope_pi_method Prediction-interval construction ([pi_lmm()]) on
-#'   random-slope models. Default `"reml"` (unchanged; step 13b rule 5.3: no
+#'   random-slope models. Default `"reml"` (unchanged; validation study 2: no
 #'   arm passes, and the rule keeps `"reml"`;
 #'   `r .class_word("slope_pi_method", "reml")`): the Francq et al.
 #'   (2019, eq. 21/23) interval, extended by the package to random slopes,
@@ -325,7 +329,7 @@
 #'   approximations to the content criterion.
 #'   `"content"` (`r .class_word("gpq_two_sided", "content")`:
 #'   it passes every random-slope unit and every random-intercept
-#'   observation-target unit of step 13b, and fails for the random-intercept
+#'   observation-target unit of validation study 2, and fails for the random-intercept
 #'   group-mean target, see [ti_lmm()]) solves that criterion, eq. (1) of
 #'   Liao, Lin & Iyer (2005), directly, draw by draw. It adapts Algorithm 2
 #'   of Chen & van der Vaart (2022, Section 3.1), which does this for
@@ -342,10 +346,10 @@
 #'   rows and on the closed-form routes). References below.
 #' @param pi_df_ratio Threshold of `pi_df = "ratio-guard"`: the guard fires
 #'   when `df_F / df_C >= pi_df_ratio`. A single finite number `> 1`; default
-#'   1.5. Validated between 1.25 and 1.5 (step 13b); outside that range
+#'   1.5. Validated between 1.25 and 1.5 (validation study 2); outside that range
 #'   `"ratio-guard"` is not validated. Ignored by the other `pi_df` values.
-#' @param reroute `TRUE` or `FALSE` (default). **Not validated** (step 13b
-#'   rule 5.4: `r .rule54_text()`), package-original: with `TRUE`, each
+#' @param reroute `TRUE` or `FALSE` (default). **Not validated** (validation study
+#'   2: `r .rule54_text()`), package-original: with `TRUE`, each
 #'   two-sided `ems-mls` / `anova-mls` tolerance-interval row of a
 #'   random-intercept model with `R > ti_reroute_R` and
 #'   `df_T_hat >= ti_reroute_dfT` is computed instead with `method = "gpq"`
@@ -358,12 +362,12 @@
 #'   `seed = NULL`, one seed is drawn from the caller's stream, only when some
 #'   row is rerouted, and reported as `gpq_seed`). On a fit that is not
 #'   eligible nothing is rerouted and `reroute_reason` is
-#'   `"not GPQ-eligible"`. Where it applies (a two-sided MLS tolerance interval
+#'   `"the Monte-Carlo interval is not available for this model"`. Where it applies (a two-sided MLS tolerance interval
 #'   on a random-intercept model) the two-sided rows are class c, with one
 #'   `reintervals_validation_warning` per session.
 #' @param ti_reroute_R,ti_reroute_dfT Thresholds of `reroute = TRUE`
 #'   (defaults 0.25 and 20): non-negative numbers, `Inf` allowed. Not
-#'   validated (step 13b tested `ti_reroute_dfT` = 15, 20 and 30; none passed).
+#'   validated (validation study 2 tested `ti_reroute_dfT` = 15, 20 and 30; none passed).
 #' @return An `lmm_interval_control` list (passed to a verb's `control`
 #'   argument); a list with elements `seed`, `M`, `ci_df`, `slope_ci_df`,
 #'   `pi_df`, `ngm_method`, `slope_ngm_method`, `slope_pi_method`,
@@ -467,29 +471,32 @@ lmm_interval_control <- function(seed = NULL, M = 20000L,
                                       "gpq_two_sided")
   if (!is.null(seed) && (!is.numeric(seed) || length(seed) != 1L || is.na(seed) ||
                            abs(seed) > .Machine$integer.max)) {
-    .abort("`seed` must be NULL or a single number in the integer range.",
+    .abort("`seed` must be NULL or a single number between -2147483647 and 2147483647.",
            class = "reintervals_error_input")
   }
   ## M >= 2000: the MC standard error splits the draws into 20 MC sections, and
   ## below 2000 a section has fewer than 100 draws, too few for a 0.99 tail quantile
   if (!is.numeric(M) || length(M) != 1L || is.na(M) || !is.finite(M) ||
         M != round(M) || M < 2000) {
-    .abort("`M` must be a single integer >= 2000 (the Monte-Carlo standard error ",
-           "uses 20 MC sections of at least 100 draws each).",
+    .abort("`M`, the number of Monte-Carlo draws, must be a single integer of at least 2000. ",
+           "With fewer draws the Monte-Carlo error of the limits cannot be estimated reliably. ",
+           "The default is 20000.",
            class = "reintervals_error_input")
   }
   ## the numeric step-13b controls: pi_df_ratio > 1; the reroute thresholds
   ## >= 0 (Inf allowed: the predicate never fires)
   if (!is.numeric(pi_df_ratio) || length(pi_df_ratio) != 1L || is.na(pi_df_ratio) ||
         !is.finite(pi_df_ratio) || pi_df_ratio <= 1) {
-    .abort("`pi_df_ratio` must be a single finite number > 1.",
-           class = "reintervals_error_input", data = list(argument = "pi_df_ratio"))
+    .abort("`pi_df_ratio` must be a single finite number greater than 1.",
+           class = "reintervals_error_input",
+           data = list(argument = "pi_df_ratio"))
   }
   for (nm in c("ti_reroute_R", "ti_reroute_dfT")) {
     v <- get(nm)
     if (!is.numeric(v) || length(v) != 1L || is.na(v) || v < 0) {
-      .abort(sprintf("`%s` must be a single non-negative number (Inf allowed).", nm),
-             class = "reintervals_error_input", data = list(argument = nm))
+      .abort(sprintf("`%s` must be a single number, zero or greater (Inf is allowed).", nm),
+             class = "reintervals_error_input",
+             data = list(argument = nm))
     }
   }
   if (!is.logical(reroute) || length(reroute) != 1L || is.na(reroute)) {
@@ -516,8 +523,7 @@ lmm_interval_control <- function(seed = NULL, M = 20000L,
   if (!is.null(v)) return(v)
   switch(opt, pi_df_ratio = 1.5,
          reroute = FALSE, ti_reroute_R = 0.25, ti_reroute_dfT = 20,
-         .abort("Internal: unknown control '", opt, "'.",
-                class = "reintervals_error_internal"))
+         .abort_internal("unknown option '", opt, "'"))
 }
 
 ## match.arg(arg, choices) for an lmm_interval_control() argument: the same
@@ -525,12 +531,7 @@ lmm_interval_control <- function(seed = NULL, M = 20000L,
 ## but an invalid value is an error of class reintervals_error_input whose
 ## message names the argument and lists its allowed values.
 .match_control_arg <- function(arg, choices, name) {
-  tryCatch(match.arg(arg, choices), error = function(e) {
-    .abort(sprintf("`%s` must be one of %s.", name,
-                   paste0("\"", choices, "\"", collapse = ", ")),
-           class = "reintervals_error_input",
-           data = list(argument = name, choices = choices))
-  })
+  .match_choice(arg, choices, name)
 }
 
 ## ---- interval arms (lmm_interval_control options) ----------------------------
@@ -598,7 +599,7 @@ lmm_interval_control <- function(seed = NULL, M = 20000L,
 ## values, each in (0, 1), no NA; a length-1 input is validated as before.
 .resolve_alpha <- function(alpha, level, vector = FALSE) {
   if (!is.null(alpha) && !is.null(level)) {
-    .abort("Supply only one of `alpha` or `level` (they are the same quantity).",
+    .abort("Both `alpha` and `level` were given. Supply only one of them (level = 1 - alpha).",
            class = "reintervals_error_input")
   }
   if (is.null(alpha) && is.null(level)) return(0.05)
@@ -607,8 +608,8 @@ lmm_interval_control <- function(seed = NULL, M = 20000L,
   if (vector && length(v) > 1L) {
     .check_unit_vector(v, nm)
   } else if (!is.numeric(v) || length(v) != 1L || is.na(v) || v <= 0 || v >= 1) {
-    .abort(sprintf("`%s` must be a single number in (0, 1)%s.", nm,
-                   if (vector) " or a vector of unique such numbers" else ""),
+    .abort(sprintf("`%s` must be a number strictly between 0 and 1%s.", nm,
+                   if (vector) ", or a vector of distinct such numbers" else ""),
            class = "reintervals_error_input")
   }
   if (!is.null(level)) 1 - level else alpha
@@ -619,8 +620,8 @@ lmm_interval_control <- function(seed = NULL, M = 20000L,
 .check_unit_vector <- function(v, nm) {
   if (!is.numeric(v) || !length(v) || anyNA(v) || any(v <= 0 | v >= 1) ||
         anyDuplicated(v)) {
-    .abort(sprintf(paste0("`%s` must be a number, or a vector of unique numbers, ",
-                          "strictly between 0 and 1 (no NA)."), nm),
+    .abort(sprintf(paste0("`%s` must be a number strictly between 0 and 1, or a vector of ",
+                          "distinct such numbers without missing values."), nm),
            class = "reintervals_error_input")
   }
   invisible(v)
@@ -636,9 +637,9 @@ lmm_interval_control <- function(seed = NULL, M = 20000L,
     .abort("`sides` must be one or more of \"two.sided\", \"lower\", \"upper\".",
            class = "reintervals_error_input")
   }
-  out <- match.arg(sides, choices, several.ok = TRUE)
+  out <- .match_choice(sides, choices, "sides", several = TRUE)
   if (length(out) != length(sides) || anyDuplicated(out)) {
-    .abort("`sides` must be unique values among \"two.sided\", \"lower\", \"upper\".",
+    .abort("`sides` must be one or more of \"two.sided\", \"lower\", \"upper\", each given once.",
            class = "reintervals_error_input")
   }
   out
@@ -676,8 +677,7 @@ lmm_interval_control <- function(seed = NULL, M = 20000L,
     } else if (all(vapply(vals, identical, logical(1), vals[[1]]))) {
       attr(out, a) <- vals[[1]]
     } else {
-      .abort("Internal: attribute '", a, "' differs between the combinations ",
-             "of a vectorised call.", class = "reintervals_error_internal")
+      .abort_internal("attribute '", a, "' differs between the levels or sides of one call")
     }
   }
   out
@@ -686,7 +686,7 @@ lmm_interval_control <- function(seed = NULL, M = 20000L,
 ## defensive front-door class check (clear error at the door).
 .assert_lmm <- function(model) {
   if (!inherits(model, "lmerMod")) {
-    .abort("`model` must be a fitted lme4 model (an `lmerMod` from lmer()).",
+    .abort("`model` must be a linear mixed model fitted with lme4::lmer().",
            class = "reintervals_error_input")
   }
   invisible(TRUE)
@@ -709,6 +709,14 @@ lmm_interval_control <- function(seed = NULL, M = 20000L,
   "random_intercept"
 }
 
+## The model class (.model_class()) in words, for messages.
+.model_words <- function(model) {
+  switch(.model_class(model),
+         random_slope_correlated = , random_slope_independent = "random-slope model",
+         random_intercept_fixed_slope = "random-intercept model with a fixed slope",
+         "random-intercept model")
+}
+
 ## the random-INTERCEPT topology (oneway/nested/crossed), moved off `design`
 ## into its own attribute. Defined only for models with NO random slope; NA
 ## otherwise.
@@ -719,7 +727,7 @@ lmm_interval_control <- function(seed = NULL, M = 20000L,
   ## a failed classification is NA with its reason kept (attr "reason"), which
   ## .unify_intervals() records as diagnostics$grouping_reason
   tryCatch(.design_of(model)$type, error = function(e)
-    structure(NA_character_, reason = paste0("classification failed: ",
+    structure(NA_character_, reason = paste0("the grouping structure could not be identified: ",
                                              conditionMessage(e))))
 }
 
@@ -776,9 +784,10 @@ lmm_interval_control <- function(seed = NULL, M = 20000L,
       if (is.null(verb)) verb <- switch(tolower(kind), ci = "ci_lmm()", pi = "pi_lmm()",
                                         new_group_mean = "new_group_mean_lmm()",
                                         ti = "ti_lmm()", kind)
-      .abort(verb, ": the engine returned NaN for `", col, "` in row(s) ",
-             paste(bad, collapse = ", "), "; the interval is not available for this ",
-             "fit.", class = "reintervals_error_numerical",
+      .abort(verb, ": `", col, "` could not be computed (NaN) in row(s) ",
+             paste(bad, collapse = ", "), ", so no interval is returned. Check the fit for ",
+             "variance components at zero and for extreme values of the response or time.",
+             class = "reintervals_error_numerical",
              data = list(verb = verb, column = col, rows = bad))
     }
   }
@@ -823,7 +832,8 @@ lmm_interval_control <- function(seed = NULL, M = 20000L,
   ## diagnostics -> attribute (off the core shape, still retrievable)
   diag <- list()
   for (cn in c("df", "df_method", "df_rule", "ci_df_rule", "slope_ci_df_rule",
-               "pi_df_rule", "ngm_arm", "slope_ngm_arm", "slope_pi_arm", "ngm_df_failed", "W", "se", "tau2_med", "s2e_med",
+               "pi_df_rule", "ngm_arm", "slope_ngm_arm", "slope_pi_arm", "ngm_df_failed",
+               "W", "se", "tau2_med", "s2e_med",
                "frac_boundary", "K", "df_resid", "phi1", "c_resid",
                "route_reason", "mls_bound", "n_na_draws", "mc_se_lower",
                "mc_se_upper", "vc_cov_route", "vc_cov_reason", "df_fallback_reason",
@@ -857,19 +867,20 @@ print.lmm_interval <- function(x, ...) {
   print(core, row.names = FALSE, ...)
   if (any(stats::na.omit(x$singular)) || any(stats::na.omit(x$boundary)) ||
         any(stats::na.omit(x$vg_floored))) {
-    cat("note: some rows carry a singular/boundary/vg_floored flag ",
-        "(degenerate fit at that point); see the flag columns.\n", sep = "")
+    cat("Note: some rows come from a fit with a variance component at or near zero. ",
+        "See the columns singular, boundary and vg_floored.\n", sep = "")
   }
   d <- attr(x, "diagnostics")
-  if (length(d)) cat(sprintf("diagnostics: %s  (see attr(., \"diagnostics\"))\n",
-                             paste(names(d), collapse = ", ")))
+  if (length(d)) cat("Computation details (degrees of freedom, method used): ",
+                     "attr(x, \"diagnostics\").\n", sep = "")
   vc <- x$validation_class
   cnt <- vapply(c("c", "b"), function(k) sum(vc %in% k), integer(1))
   cnt <- cnt[cnt > 0L]
   if (length(cnt)) {
-    cat(sprintf(paste0("Validation class: %s; see attr(x, \"validation_notes\") and ",
-                       "vignette(\"validation-summary\").\n"),
-                paste(sprintf("%s for %d row(s)", names(cnt), cnt), collapse = ", ")))
+    w <- c(c = "not validated (class c)", b = "validated with limitations (class b)")
+    cat(sprintf(paste0("Validation: %s. Reasons: attr(x, \"validation_notes\"). ",
+                       "Details: vignette(\"validation-summary\").\n"),
+                paste(sprintf("%d row(s) %s", cnt, w[names(cnt)]), collapse = ", ")))
   }
   invisible(x)
 }
@@ -892,8 +903,8 @@ print.lmm_interval <- function(x, ...) {
 #'   A vector of unique values (no `NA`) gives one block of rows per value (see
 #'   Value). The validation studies decided the default arms of [ci_lmm()],
 #'   [pi_lmm()] and [new_group_mean_lmm()] at confidence
-#'   `r .tested_levels_text()` (0.95 in steps 13 and 13b, the others in step
-#'   13c); at each tested level a default takes its class at that level
+#'   `r .tested_levels_text()` (0.95 in validation studies 1 and 2, the others in validation study
+#'   3); at each tested level a default takes its class at that level
 #'   (see Validation in [ci_lmm()]). Any
 #'   other level (including one between tested levels) is not validated: the
 #'   interval is computed, its rows are class c, and one message of class
@@ -995,18 +1006,21 @@ print.lmm_interval <- function(x, ...) {
 #'   the variance parameters divided by the residual variance, so the route and
 #'   every df are unchanged by the units of the response or of time; next to it
 #'   `vc_cov_reason`, why that covariance is unavailable --- `NA` when it was
-#'   obtained, else `"singular fit"`, `"singularity check failed; treated as
-#'   singular"`, `"sentinel"` (the default and the retried Hessian both left the
-#'   valid region of the variance parameters), `"unstable numerical Hessian"`,
-#'   or `"Hessian not PD or not invertible"` (on a fit with a variance
-#'   parameter below about 1.8e-5 of the residual variance, a Hessian that gives
-#'   no valid covariance is reported as `"unstable numerical Hessian"`, the
-#'   same reason as a failed half-step check); for the confidence, prediction
+#'   obtained, else a phrase: `"singular fit: a variance component is estimated
+#'   as zero"`, `"lme4::isSingular() failed, so the fit is treated as
+#'   singular"`, `"the likelihood could not be evaluated near the estimates"`
+#'   (the default and the retried Hessian both left the
+#'   valid region of the variance parameters), `"the uncertainty of the variance
+#'   components could not be computed reliably"` (the half-step check failed or,
+#'   on a fit with a variance parameter below about 1.8e-5 of the residual
+#'   variance, the Hessian gave no valid covariance), or `"the uncertainty of the
+#'   variance components could not be computed"` (the Hessian is not positive
+#'   definite or cannot be inverted); for the confidence, prediction
 #'   and new-group-mean intervals (random intercept and random slope)
 #'   `df_fallback_reason`,
 #'   per row, why the default Satterthwaite df fell back to containment (e.g.
-#'   `"singular fit"`, `"singularity check failed; treated as singular"`,
-#'   `"df below 1"`, `"non-finite df"`, or the `vc_cov_reason`; for the
+#'   a singular fit, `"the computed value is below 1"`, `"the computed value is
+#'   not a finite number"`, or the `vc_cov_reason`; for the
 #'   `ngm_method = "broad-inference"` arm, why its df could not be formed, the
 #'   rows with `NA` limits), `NA` where it did not, and `NA` on the arms with
 #'   no fallback (`slope_ci_df = "kenward-roger"` / `"k-minus-1"`,
@@ -1022,8 +1036,8 @@ print.lmm_interval <- function(x, ...) {
 #'   coverage), empty when every row is class a.
 #'
 #' @section Validation:
-#' The default df rules are the ones selected in validation (steps 13 and
-#' 13b; `vignette("validation-summary")`): `ci_df = "capped-kr"` on
+#' The default df rules are the ones selected in validation (validation studies 1 and
+#' 2; `vignette("validation-summary")`): `ci_df = "capped-kr"` on
 #' random-intercept models (Kenward-Roger standard error, df capped at the
 #' containment df; it needs \pkg{pbkrtest}, an import) and
 #' `slope_ci_df = "k-minus-1"` on random-slope models; both pass every unit
@@ -1034,8 +1048,8 @@ print.lmm_interval <- function(x, ...) {
 #' `reintervals_validation_warning` per session (see section "Validation
 #' classes" in [lmm_interval_control()]).
 #'
-#' Steps 13 and 13b ran every confidence, prediction and new-group-mean unit
-#' at confidence 0.95. Step 13c decided the default arms of the three
+#' Validation studies 1 and 2 ran every confidence, prediction and new-group-mean unit
+#' at confidence 0.95. Validation study 3 decided the default arms of the three
 #' coverage verbs ([ci_lmm()], [pi_lmm()], [new_group_mean_lmm()]) at
 #' `r .levels13c_text()`, from the stored replicates of the two studies. The
 #' class of a default can differ by level: here
@@ -1045,7 +1059,7 @@ print.lmm_interval <- function(x, ...) {
 #' the level, the failing region at that level and its worst coverage; the
 #' 0.95 classes of the defaults are not carried over to the other levels.
 #' The defaults are never signaled. The other arms were not in the scope of
-#' step 13c: away from 0.95 their rows are class c, with one
+#' validation study 3: away from 0.95 their rows are class c, with one
 #' `reintervals_validation_message` per session for each verb, arm and level.
 #' At any other `level` (or `alpha`) the three coverage verbs compute the
 #' interval with the same construction and df; its rows are class c, with
@@ -1112,10 +1126,10 @@ ci_lmm <- function(model, newdata = NULL, alpha = NULL, level = NULL,
 #' @section Validation:
 #' On random-intercept models the default `pi_df = "capped"` (the Francq et
 #' al. 2019 center and variance, df capped at the containment df) passes every
-#' unit of step 13b; the 0.2.0 default `"francq-satterthwaite"` under-covered
+#' unit of validation study 2; the 0.2.0 default `"francq-satterthwaite"` under-covered
 #' with few top-level groups and a dominant between-group variance and is now
 #' validated with limitations (class b; its note names the region). On random-slope
-#' models no construction passed (step 13b rule 5.3) and the default stays
+#' models no construction passed (validation study 2) and the default stays
 #' `slope_pi_method = "reml"`. On the off-catalog random-intercept designs
 #' and on nested or crossed-with-interaction random intercepts with a fixed
 #' slope (see [ci_lmm()]) the rows are class c with a
@@ -1131,14 +1145,14 @@ ci_lmm <- function(model, newdata = NULL, alpha = NULL, level = NULL,
 #' class b at 0.95 (all three), with the note of `"slope_pi_method:reml"` in
 #' `attr(x, "validation_notes")`; as a default it signals nothing. Its
 #' failing cells at 0.95 include non-singular fits below nominal
-#' (`r .slope_pi_95_text()`). The note names the failing regions of steps
-#' 13 and 13b for the requested sides with their worst coverage, the step-13
+#' (`r .slope_pi_95_text()`). The note names the failing regions of validation studies 1 and
+#' 2 for the requested sides with their worst coverage, the validation study 1
 #' coverage on the singular fits of the failing cells, and the alternative
 #' `slope_pi_method = "hybrid"` (fv-anova on singular fits, `"reml"`
 #' otherwise) with its own failing region
 #' (`r .warn_text_example("slope_pi")`). The interval is unchanged. At
 #' `r .levels13c_text()` the class of `"reml"` comes from the failing strata
-#' of that level (step 13c), which also include non-singular fits: the rows
+#' of that level (validation study 3), which also include non-singular fits: the rows
 #' of every random-slope fit are class b at that level, for the sides where
 #' `"reml"` is class b there, and the note names the level, the region and
 #' its worst coverage.
@@ -1239,11 +1253,11 @@ pi_lmm <- function(model, newdata = NULL, alpha = NULL, level = NULL,
 #' The random-intercept default `ngm_method = "package"` is
 #' `r .class_word("ngm_method", "package")` at confidence 0.95: on a fixed-slope model (random intercept, one time covariate)
 #' with at most `r .warn_text_example("ngm_lots")` lots its rows are class b
-#' (note `"ngm_method:package"`) for the sides where step 13 found the
+#' (note `"ngm_method:package"`) for the sides where validation study 1 found the
 #' shortfall; the note names the region and the worst coverage
 #' (`r .warn_text_example("ngm_range")`). At `r .levels13c_text()` the lot
-#' count and the region are those of the failing strata of that level (step
-#' 13c; the largest failing lot count is `r .level_ngm_lots_text()`), for the
+#' count and the region are those of the failing strata of that level (validation study
+#' 3; the largest failing lot count is `r .level_ngm_lots_text()`), for the
 #' sides where `"package"` is class b at that level. The classes of the other
 #' arms are listed in [lmm_interval_control()].
 #'
@@ -1278,10 +1292,9 @@ new_group_mean_lmm <- function(model, newdata = NULL, alpha = NULL, level = NULL
   vn <- .vn_open()
   on.exit(.vn_close(vn), add = TRUE)
   if (identical(method, "reml-mls") && .has_random_slope(model)) {
-    .abort("method = \"reml-mls\" is no longer a method of the random-slope ",
-           "confidence, prediction and new-group-mean intervals: since 1.0.0 their ",
-           "method is \"reml\" (\"reml-mls\" named the removed closed-form ",
-           "tolerance interval). Use \"auto\" or \"reml\".",
+    .abort("method = \"reml-mls\" is not available for confidence, prediction and ",
+           "new-group-mean intervals of a random-slope model. Use method = \"auto\" or ",
+           "method = \"reml\" (t intervals from the REML fit).",
            class = "reintervals_error_method")
   }
   if (!identical(method, "auto")) {
@@ -1289,10 +1302,10 @@ new_group_mean_lmm <- function(model, newdata = NULL, alpha = NULL, level = NULL
           else if (kind == "new_group_mean" && .ngm_uses_anova(model)) "anova-mls"
           else "ems-mls"
     if (!method %in% ok) {
-      .abort(sprintf(
-        "method = \"%s\" is not available for a %s model on this interval; ",
-        method, .model_class(model)),
-             sprintf("use \"auto\" or \"%s\".", ok), class = "reintervals_error_method")
+      .abort(sprintf("method = \"%s\" is not available for this interval on a %s. ",
+                     method, .model_words(model)),
+             sprintf("Use method = \"auto\" or method = \"%s\".", ok),
+             class = "reintervals_error_method")
     }
   }
   ## slope models: newdata must carry a usable time column; warn (once) when a
@@ -1430,12 +1443,13 @@ lmm_predict <- function(model,
                         sides = "two.sided",
                         method = "auto", control = lmm_interval_control()) {
   .assert_lmm(model)
-  interval <- match.arg(interval)
+  interval <- .match_choice(interval, eval(formals(sys.function())$interval), "interval")
   sides    <- .resolve_sides(sides)
-  over     <- match.arg(over)
+  over     <- .match_choice(over, c("observation", "group_mean"), "over")
   if (interval != "tolerance" && (!isTRUE(all.equal(P, 0.95)) ||
         over != "observation")) {
-    .abort("`P` and `over` apply to interval = \"tolerance\" only.",
+    .abort("`P` and `over` apply only to tolerance intervals. Remove them, or use ",
+           "interval = \"tolerance\".",
            class = "reintervals_error_input")
   }
   switch(interval,

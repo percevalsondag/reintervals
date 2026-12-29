@@ -670,10 +670,13 @@ test_that("B2 (g): a non-default NGM arm is reported by its validation class, wi
                 reintervals_validation_warning = function(w) w)
   expect_identical(w$option, "ngm_method"); expect_identical(w$value, "hts")
   expect_identical(w$limitation, "ngm_method:hts")
-  expect_match(conditionMessage(w), "ngm_method = \"package\"", fixed = TRUE)
-  expect_match(conditionMessage(w), "one-way random-intercept models", fixed = TRUE)
+  expect_match(conditionMessage(w), "ngm_method = \"hts\" is class b (validated with limitations)", fixed = TRUE)
+  expect_match(conditionMessage(w), quoted_worst("ngm_method:hts", "two.sided"), fixed = TRUE)
   expect_no_warning(x <- new_group_mean_lmm(F_b2$oneway_bal$fit, control = hts))
-  expect_identical(attr(x, "validation_notes"), conditionMessage(w))
+  note <- attr(x, "validation_notes")                          # the full list and the default
+  expect_length(note, 1L)
+  expect_match(note, "The default, ngm_method = \"package\"", fixed = TRUE)
+  for (q in quoted_regions("ngm_method:hts", "two.sided")) expect_match(note, q, fixed = TRUE)
 })
 
 test_that("claims: lme4's default convergence moves the nested-fixture limits by about 1e-4 of the half-width; tight settings remove it", {

@@ -55,7 +55,7 @@ test_that("extrapolation warns at t0 = 48 on random- and fixed-slope fits, every
       msg <- msg_class(out, "reintervals_warning_extrapolation")
       expect_match(msg, "Days = 48", fixed = TRUE, info = info)
       expect_match(msg, "[0, 9]", fixed = TRUE, info = info)
-      expect_match(msg, if (nm == "rs") "quadratic in t0" else "linear (fixed-slope)",
+      expect_match(msg, if (nm == "rs") "between-lot variance changing with time" else "relies on the linear trend",
                    fixed = TRUE, info = info)
       ## inside the range: no extrapolation warning
       ins <- catch_warnings(verbs[[v]](m, data.frame(Days = 5)))
@@ -96,7 +96,7 @@ test_that("ti_gpq_raw() and ti_anova_raw() warn on the range of their time argum
                    t0 = 5, control = ctl_ti)), "reintervals_warning_extrapolation"), 0L)
   out <- catch_warnings(ti_anova_raw(ss$Reaction, ss$Days, ss$Subject, t0 = c(-1, 12)))
   expect_identical(n_class(out, "reintervals_warning_extrapolation"), 1L)
-  expect_match(msg_class(out, "reintervals_warning_extrapolation"), "linear (fixed-slope)",
+  expect_match(msg_class(out, "reintervals_warning_extrapolation"), "relies on the linear trend",
                fixed = TRUE)
   expect_identical(n_class(catch_warnings(ti_anova_raw(ss$Reaction, ss$Days, ss$Subject,
                    t0 = 9)), "reintervals_warning_extrapolation"), 0L)
@@ -133,9 +133,9 @@ test_that("df_fallback fires once on a singular random-intercept CI and PI", {
   expect_identical(n_class(ci, "reintervals_warning_df_fallback"), 1L)
   w <- Filter(function(w) inherits(w, "reintervals_warning_df_fallback"), ci$warnings)[[1]]
   expect_identical(w$verb, "ci_lmm()"); expect_identical(w$rule, "containment")
-  expect_identical(w$reason, "singular fit"); expect_equal(w$df, 5)
+  expect_identical(w$reason, "singular fit: a variance component is estimated as zero"); expect_equal(w$df, 5)
   ## 1.0.0: "the default Satterthwaite df" -> "the Satterthwaite df" (no longer the default)
-  expect_match(conditionMessage(w), "ci_lmm(): the Satterthwaite df", fixed = TRUE)
+  expect_match(conditionMessage(w), "ci_lmm(): the Satterthwaite degrees of freedom could not be used", fixed = TRUE)
   expect_match(conditionMessage(w), "df = 5", fixed = TRUE)
   ## the existing singular-fit warning is a TI-only warning: not on the CI / PI
   expect_identical(n_class(ci, "reintervals_warning_singular"), 0L)
@@ -144,8 +144,7 @@ test_that("df_fallback fires once on a singular random-intercept CI and PI", {
   expect_true(attr(pi$value, "diagnostics")$pi_df_fallback)
   expect_identical(n_class(pi, "reintervals_warning_df_fallback"), 1L)
   expect_match(msg_class(pi, "reintervals_warning_df_fallback"),
-               ## 1.0.0: "the default Francq ..." -> "the Francq ..." (no longer the default)
-               "pi_lmm(): the Francq generalized-Satterthwaite df", fixed = TRUE)
+               "pi_lmm(): the Satterthwaite degrees of freedom of Francq, Lin & Hoyer (2019)", fixed = TRUE)
 })
 
 test_that("df_fallback does not fire on a healthy fit or under a containment arm", {
@@ -183,12 +182,12 @@ test_that("df_fallback fires on a random-slope fit whose Hessian-Satterthwaite d
     expect_identical(n_class(out, "reintervals_warning_df_fallback"), 1L, info = v)
     expect_match(msg_class(out, "reintervals_warning_df_fallback"),
                  ## 1.0.0: "default Hessian-Satterthwaite df" -> "the Hessian-Satterthwaite df"
-                 "the Hessian-Satterthwaite df", fixed = TRUE, info = v)
+                 "the Satterthwaite degrees of freedom could not be used", fixed = TRUE, info = v)
     ## a singular fit gets no covariance (no Hessian): the reason says so
     expect_match(msg_class(out, "reintervals_warning_df_fallback"),
-                 "(singular fit)", fixed = TRUE, info = v)
+                 "(singular fit: a variance component is estimated as zero)", fixed = TRUE, info = v)
     expect_identical(attr(out$value, "diagnostics")$vc_cov_reason,
-                     rep("singular fit", 2), info = v)
+                     rep("singular fit: a variance component is estimated as zero", 2), info = v)
   }
   ## a validation arm never falls back and does not warn
   k1 <- catch_warnings(ci_lmm(fn, nd, control = lmm_interval_control(slope_ci_df = "k-minus-1")))
@@ -198,7 +197,7 @@ test_that("df_fallback fires on a random-slope fit whose Hessian-Satterthwaite d
   local_mocked_bindings(.vfun_df_satterthwaite = function(value, grad_vec, vc_cov) NA_real_)
   out <- catch_warnings(pi_lmm(fm, data.frame(Days = 5), control = sat))
   expect_identical(n_class(out, "reintervals_warning_df_fallback"), 1L)
-  expect_match(msg_class(out, "reintervals_warning_df_fallback"), "(non-finite df)", fixed = TRUE)
+  expect_match(msg_class(out, "reintervals_warning_df_fallback"), "(the computed value is not a finite number)", fixed = TRUE)
 })
 
 test_that("a random-slope Hessian-Satterthwaite df below 1 falls back to containment (mocked 0.004)", {
@@ -215,7 +214,7 @@ test_that("a random-slope Hessian-Satterthwaite df below 1 falls back to contain
     expect_true(all(is.finite(c(out$value$lower, out$value$upper))), info = v)
     expect_identical(d$df_rule, rep("containment", 2), info = v)
     expect_identical(n_class(out, "reintervals_warning_df_fallback"), 1L, info = v)
-    expect_match(msg_class(out, "reintervals_warning_df_fallback"), "(df below 1)",
+    expect_match(msg_class(out, "reintervals_warning_df_fallback"), "(the computed value is below 1)",
                  fixed = TRUE, info = v)
   }
   ## new-group mean: containment df K - 2, same center and SE as the default
@@ -244,7 +243,7 @@ test_that("a constructed K = 3 independent random-slope fit with df_G < 1 gives 
   expect_identical(dd$df_rule, "containment")
   expect_identical(dd$df, max(1, K - 2))                       # .vfun_df_between
   expect_true(all(is.finite(c(out$value$lower, out$value$upper))))
-  expect_match(msg_class(out, "reintervals_warning_df_fallback"), "(df below 1)", fixed = TRUE)
+  expect_match(msg_class(out, "reintervals_warning_df_fallback"), "(the computed value is below 1)", fixed = TRUE)
 })
 
 test_that("a random-intercept Francq PI df below 1 falls back to containment (mocked)", {
@@ -258,7 +257,7 @@ test_that("a random-intercept Francq PI df below 1 falls back to containment (mo
   expect_identical(d$df, .ddf_containment(fm))
   expect_true(all(is.finite(c(out$value$lower, out$value$upper))))
   expect_identical(n_class(out, "reintervals_warning_df_fallback"), 1L)
-  expect_match(msg_class(out, "reintervals_warning_df_fallback"), "(df below 1)", fixed = TRUE)
+  expect_match(msg_class(out, "reintervals_warning_df_fallback"), "(the computed value is below 1)", fixed = TRUE)
   ## the CI df is unaffected (the covariance is still used)
   expect_identical(attr(quiet_limitation(ci_lmm(fm, control = sat)), "diagnostics")$df_method,
                    "satterthwaite")   # old: default call; 1.0.0 default is capped-kr
@@ -270,7 +269,7 @@ test_that("a random-intercept Satterthwaite CI df below 1 falls back, reason 'df
   local_mocked_bindings(.ci_ddf_satterthwaite = function(model, Lrow, theta) 0.004)
   out <- catch_warnings(ci_lmm(fm, control = sat))
   expect_identical(attr(out$value, "diagnostics")$df_method, "containment")
-  expect_match(msg_class(out, "reintervals_warning_df_fallback"), "(df below 1)", fixed = TRUE)
+  expect_match(msg_class(out, "reintervals_warning_df_fallback"), "(the computed value is below 1)", fixed = TRUE)
 })
 
 test_that("df_fallback fires on the crossed new-group-mean containment fallback", {
@@ -290,9 +289,9 @@ test_that("df_fallback fires on the crossed new-group-mean containment fallback"
   expect_identical(n_class(out, "reintervals_warning_df_fallback"), 1L)
   expect_match(msg_class(out, "reintervals_warning_df_fallback"),
                ## 1.0.0: "the default Satterthwaite (crossed Gv)" -> "the Satterthwaite (crossed Gv)"
-               "new_group_mean_lmm(): the Satterthwaite (crossed Gv) df", fixed = TRUE)
+               "new_group_mean_lmm(): the Satterthwaite degrees of freedom could not be used", fixed = TRUE)
   expect_match(msg_class(out, "reintervals_warning_df_fallback"),
-               "k_A EMS_A + k_B EMS_B is not positive", fixed = TRUE)
+               "the between-group mean squares give no positive variance", fixed = TRUE)
   ## a finite Satterthwaite df below 1 falls back too (tiny stratum dfs, mocked)
   local_mocked_bindings(.design_components_fit = function(...) {
     dc <- real(...); dc$ems$df[1:3] <- 1e-3; dc
@@ -300,7 +299,7 @@ test_that("df_fallback fires on the crossed new-group-mean containment fallback"
   out <- catch_warnings(new_group_mean_lmm(fm))
   expect_identical(attr(out$value, "diagnostics")$df_rule, "containment")
   expect_identical(attr(out$value, "diagnostics")$df, .ddf_containment(fm))
-  expect_match(msg_class(out, "reintervals_warning_df_fallback"), "(df below 1)", fixed = TRUE)
+  expect_match(msg_class(out, "reintervals_warning_df_fallback"), "(the computed value is below 1)", fixed = TRUE)
   ## a non-default ngm_method arm: no fallback warning
   arm <- catch_warnings(new_group_mean_lmm(fm, control =
                           lmm_interval_control(ngm_method = "broad-inference")))
@@ -321,11 +320,11 @@ test_that("slope-model newdata: missing, character and NA time column error, cla
   }
   expect_error(ci_lmm(fit_rs(), data.frame(Days = "5")), "is of class 'character', not numeric",
                fixed = TRUE)
-  expect_error(ci_lmm(fit_fs(), data.frame(Days = c(5, NA))), "contains missing values (NA)",
+  expect_error(ci_lmm(fit_fs(), data.frame(Days = c(5, NA))), "contains missing values",
                fixed = TRUE)
   expect_error(ci_lmm(fit_fs(), data.frame(Days = factor(5))), "is of class 'factor'",
                fixed = TRUE)
-  expect_error(ci_lmm(fit_rs(), data.frame(Days = Inf)), "non-finite", fixed = TRUE)
+  expect_error(ci_lmm(fit_rs(), data.frame(Days = Inf)), "contains infinite values", fixed = TRUE)
 })
 
 test_that("slope-model newdata: extra columns are ignored", {
@@ -364,16 +363,16 @@ test_that("a failing isSingular() gives singular = NA, singular_check, and the s
   expect_false(attr(quiet_limitation(pi_lmm(fh, control = sat)),
                     "diagnostics")$pi_df_fallback)   # old: default call; 1.0.0 default capped
   local_mocked_bindings(isSingular = function(x, ...) stop("boom"), .package = "lme4")
-  expect_identical(.singular_status(fh), list(singular = NA, check = "failed: boom"))
+  expect_identical(.singular_status(fh), list(singular = NA, check = "lme4::isSingular() failed: boom"))
   ## PI: the conservative (singular) branch -> containment df, and it says why
   pi <- catch_warnings(pi_lmm(fh, control = sat))
   d <- attr(pi$value, "diagnostics")
   expect_true(is.na(pi$value$singular))
-  expect_identical(d$singular_check, "failed: boom")
+  expect_identical(d$singular_check, "lme4::isSingular() failed: boom")
   expect_true(d$pi_df_fallback)
   expect_equal(d$df, .ddf_containment(fh))
   expect_match(msg_class(pi, "reintervals_warning_df_fallback"),
-               "singularity check failed; treated as singular", fixed = TRUE)
+               "lme4::isSingular() failed, so the fit is treated as singular", fixed = TRUE)
   ## CI: Satterthwaite needs the Hessian, which the singular branch skips
   ci <- catch_warnings(ci_lmm(fh, control = sat))
   expect_identical(attr(ci$value, "diagnostics")$df_method, "containment")
@@ -388,11 +387,11 @@ test_that("a failing isSingular() gives singular = NA, singular_check, and the s
                  quiet_df_fallback(new_group_mean_lmm(fr, data.frame(Days = 5), control = sat)),
                  ti_lmm(fr, data.frame(Days = 5), control = ctl_ti))) {
     expect_true(is.na(r$singular))
-    expect_identical(attr(r, "diagnostics")$singular_check, "failed: boom")
+    expect_identical(attr(r, "diagnostics")$singular_check, "lme4::isSingular() failed: boom")
     if (r$type[1] != "ti") {
       expect_identical(attr(r, "diagnostics")$vc_cov_route, "unavailable")
       expect_identical(attr(r, "diagnostics")$vc_cov_reason,
-                       "singularity check failed; treated as singular")
+                       "lme4::isSingular() failed, so the fit is treated as singular")
       expect_identical(attr(r, "diagnostics")$df_rule, "containment")
     }
   }
@@ -408,7 +407,7 @@ test_that("a working isSingular() adds no singular_check field", {
 test_that("a NaN estimate or limit aborts with reintervals_error_numerical, naming verb and row", {
   native <- data.frame(type = "CI", estimate = c(1, 2), lower = c(0, NaN),
                        upper = c(2, 3), level = 0.95)
-  expect_error(.unify_intervals(native, NULL, "CI"), "ci_lmm(): the engine returned NaN for `lower` in row(s) 2",
+  expect_error(.unify_intervals(native, NULL, "CI"), "ci_lmm(): `lower` could not be computed (NaN) in row(s) 2",
                fixed = TRUE, class = "reintervals_error_numerical")
   native$lower[2] <- 1; native$estimate[1] <- NaN
   e <- tryCatch(.unify_intervals(native, NULL, "ti", verb = "ti_gpq_raw()"), error = identity)
@@ -430,7 +429,7 @@ test_that("ems_synthesis() rejects a degenerate crossed count matrix before mode
   expect_error(ems_synthesis(matrix(1, 1, 1), "crossed"), "at least 2 levels of each factor",
                class = "reintervals_error_design")
   expect_error(ems_synthesis(matrix(2, 1, 3), "crossed"), class = "reintervals_error_design")
-  expect_error(ems_synthesis(matrix(1, 2, 2), "crossed"), "replicated cell",
+  expect_error(ems_synthesis(matrix(1, 2, 2), "crossed"), "at least two observations for some combination",
                class = "reintervals_error_design")
   expect_type(ems_synthesis(matrix(c(3, 4, 1, 1), 2, 2), "crossed")$k, "double")
 })
@@ -445,5 +444,5 @@ test_that("a failed design classification records grouping_reason next to groupi
   expect_true(is.na(attr(r, "grouping")))
   expect_null(attributes(attr(r, "grouping")))
   expect_identical(attr(r, "diagnostics")$grouping_reason,
-                   "classification failed: cannot classify")
+                   "the grouping structure could not be identified: cannot classify")
 })

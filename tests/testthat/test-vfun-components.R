@@ -43,7 +43,7 @@ test_that("non-PD / boundary Sigma: a negative V_G is CARRIED, not rejected", {
   expect_lt(vc$V_T, 0)
   expect_identical(unname(vc$phi[["s01"]]), -0.30)
   # NA / Inf are still rejected -- finiteness is the retained invariant.
-  expect_error(do.call(vfun_components, mk_m2c(V_G = NA_real_)), "non-NA")
+  expect_error(do.call(vfun_components, mk_m2c(V_G = NA_real_)), "`V_G` must be a single number, not missing")
   expect_error(do.call(vfun_components, mk_m2c(V_T = Inf)), "finite")
 })
 

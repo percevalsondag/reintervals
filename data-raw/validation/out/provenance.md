@@ -36,16 +36,16 @@ Each route is a code path reached by the enumeration (signature: verb | design |
 
 | route | component | status | source, locator | adequate |
 |---|---|---|---|---|
-| * * fixed part whose column space does not contain the intercept (e.g. y ~ 0 + x, x numeric) | design | ENGINEERING |  | yes |
-| * * random intercept, crossed with interaction, unbalanced, with a within-group covariate | design | ENGINEERING |  | yes |
-| * * random intercept, crossed with interaction, with a fixed slope | design | ENGINEERING |  | yes |
-| * * random intercept, crossed without interaction | design | ENGINEERING |  | yes |
-| * * random intercept, four or more grouping factors | design | ENGINEERING |  | yes |
-| * * random intercept, nested or crossed with interaction, with a fixed part of more than one coefficient | design | ENGINEERING |  | yes |
-| * * random intercept, nested, with a between-group covariate (constant within the levels of both factors) | design | ENGINEERING |  | yes |
-| * * random intercept, nested, with a fixed slope | design | ENGINEERING |  | yes |
-| * * random intercept, one grouping factor, with a fixed part of more than one coefficient (e.g. a within-group covariate and another covariate) | design | ENGINEERING |  | yes |
-| * * random intercept, three grouping factors other than crossed with interaction | design | ENGINEERING |  | yes |
+| * * crossed random intercepts with their interaction and a fixed time slope | design | ENGINEERING |  | yes |
+| * * crossed random intercepts with their interaction, unbalanced, with a covariate that varies within groups | design | ENGINEERING |  | yes |
+| * * crossed random intercepts without their interaction | design | ENGINEERING |  | yes |
+| * * fixed effects without an intercept (for example y ~ 0 + x with x numeric) | design | ENGINEERING |  | yes |
+| * * four or more grouping factors | design | ENGINEERING |  | yes |
+| * * nested random intercepts with a covariate that is constant within the levels of both factors | design | ENGINEERING |  | yes |
+| * * nested random intercepts with a fixed time slope | design | ENGINEERING |  | yes |
+| * * nested random intercepts, or crossed ones with their interaction, with more than one fixed coefficient besides the intercept | design | ENGINEERING |  | yes |
+| * * random intercept, one grouping factor, with more than one fixed coefficient besides the intercept (for example two covariates) | design | ENGINEERING |  | yes |
+| * * three grouping factors, other than two crossed factors with their interaction | design | ENGINEERING |  | yes |
 
 ### ri
 
@@ -190,14 +190,14 @@ Each route is a code path reached by the enumeration (signature: verb | design |
 
 | route | component | status | source, locator | adequate |
 |---|---|---|---|---|
-| * * fixed part whose column space does not contain the intercept (e.g. y ~ 0 + x, x numeric) | design | ENGINEERING |  | yes |
-| * * random intercept, crossed with interaction, unbalanced, with a within-group covariate | design | ENGINEERING |  | yes |
-| * * random intercept, crossed with interaction, with a fixed slope | design | ENGINEERING |  | yes |
-| * * random intercept, nested or crossed with interaction, with a fixed part of more than one coefficient | design | ENGINEERING |  | yes |
-| * * random intercept, nested, with a between-group covariate (constant within the levels of both factors) | design | ENGINEERING |  | yes |
-| * * random intercept, nested, with a fixed slope | design | ENGINEERING |  | yes |
-| * * random intercept, one grouping factor, with a fixed part of more than one coefficient (e.g. a within-group covariate and another covariate) | design | ENGINEERING |  | yes |
-| * * random slope, other than one grouping factor with a correlated or independent random intercept and slope in the only fixed covariate (e.g. an added random intercept of another factor) | design | ENGINEERING |  | yes |
+| * * crossed random intercepts with their interaction and a fixed time slope | design | ENGINEERING |  | yes |
+| * * crossed random intercepts with their interaction, unbalanced, with a covariate that varies within groups | design | ENGINEERING |  | yes |
+| * * fixed effects without an intercept (for example y ~ 0 + x with x numeric) | design | ENGINEERING |  | yes |
+| * * nested random intercepts with a covariate that is constant within the levels of both factors | design | ENGINEERING |  | yes |
+| * * nested random intercepts with a fixed time slope | design | ENGINEERING |  | yes |
+| * * nested random intercepts, or crossed ones with their interaction, with more than one fixed coefficient besides the intercept | design | ENGINEERING |  | yes |
+| * * random intercept, one grouping factor, with more than one fixed coefficient besides the intercept (for example two covariates) | design | ENGINEERING |  | yes |
+| * * random slope with any structure other than one grouping factor whose random intercept and slope use the only fixed covariate (for example with a random intercept of another factor) | design | ENGINEERING |  | yes |
 
 ### ri
 
@@ -343,17 +343,17 @@ Each route is a code path reached by the enumeration (signature: verb | design |
 
 | route | component | status | source, locator | adequate |
 |---|---|---|---|---|
-| * * fixed part whose column space does not contain the intercept (e.g. y ~ 0 + x, x numeric) | design | ENGINEERING |  | yes |
-| * * random intercept, crossed with interaction, unbalanced, with a within-group covariate | design | ENGINEERING |  | yes |
-| * * random intercept, crossed with interaction, with a fixed slope | design | ENGINEERING |  | yes |
-| * * random intercept, crossed without interaction | design | ENGINEERING |  | yes |
-| * * random intercept, four or more grouping factors | design | ENGINEERING |  | yes |
-| * * random intercept, nested or crossed with interaction, with a fixed part of more than one coefficient | design | ENGINEERING |  | yes |
-| * * random intercept, nested, with a between-group covariate (constant within the levels of both factors) | design | ENGINEERING |  | yes |
-| * * random intercept, nested, with a fixed slope | design | ENGINEERING |  | yes |
-| * * random intercept, one grouping factor, with a fixed part of more than one coefficient (e.g. a within-group covariate and another covariate) | design | ENGINEERING |  | yes |
-| * * random intercept, three grouping factors other than crossed with interaction | design | ENGINEERING |  | yes |
-| * * random slope, other than one grouping factor with a correlated or independent random intercept and slope in the only fixed covariate (e.g. an added random intercept of another factor) | design | ENGINEERING |  | yes |
+| * * crossed random intercepts with their interaction and a fixed time slope | design | ENGINEERING |  | yes |
+| * * crossed random intercepts with their interaction, unbalanced, with a covariate that varies within groups | design | ENGINEERING |  | yes |
+| * * crossed random intercepts without their interaction | design | ENGINEERING |  | yes |
+| * * fixed effects without an intercept (for example y ~ 0 + x with x numeric) | design | ENGINEERING |  | yes |
+| * * four or more grouping factors | design | ENGINEERING |  | yes |
+| * * nested random intercepts with a covariate that is constant within the levels of both factors | design | ENGINEERING |  | yes |
+| * * nested random intercepts with a fixed time slope | design | ENGINEERING |  | yes |
+| * * nested random intercepts, or crossed ones with their interaction, with more than one fixed coefficient besides the intercept | design | ENGINEERING |  | yes |
+| * * random intercept, one grouping factor, with more than one fixed coefficient besides the intercept (for example two covariates) | design | ENGINEERING |  | yes |
+| * * random slope with any structure other than one grouping factor whose random intercept and slope use the only fixed covariate (for example with a random intercept of another factor) | design | ENGINEERING |  | yes |
+| * * three grouping factors, other than two crossed factors with their interaction | design | ENGINEERING |  | yes |
 
 ### ri
 
@@ -611,12 +611,12 @@ Each route is a code path reached by the enumeration (signature: verb | design |
 
 | route | component | status | source, locator | adequate |
 |---|---|---|---|---|
-| * * fixed part whose column space does not contain the intercept (e.g. y ~ 0 + x, x numeric) | design | ENGINEERING |  | yes |
-| * * random intercept, crossed with interaction, unbalanced, with a within-group covariate | design | ENGINEERING |  | yes |
-| * * random intercept, nested or crossed with interaction, with a fixed part of more than one coefficient | design | ENGINEERING |  | yes |
-| * * random intercept, nested, with a between-group covariate (constant within the levels of both factors) | design | ENGINEERING |  | yes |
-| * * random intercept, one grouping factor, with a fixed part of more than one coefficient (e.g. a within-group covariate and another covariate) | design | ENGINEERING |  | yes |
-| * * random slope, other than one grouping factor with a correlated or independent random intercept and slope in the only fixed covariate (e.g. an added random intercept of another factor) | design | ENGINEERING |  | yes |
+| * * crossed random intercepts with their interaction, unbalanced, with a covariate that varies within groups | design | ENGINEERING |  | yes |
+| * * fixed effects without an intercept (for example y ~ 0 + x with x numeric) | design | ENGINEERING |  | yes |
+| * * nested random intercepts with a covariate that is constant within the levels of both factors | design | ENGINEERING |  | yes |
+| * * nested random intercepts, or crossed ones with their interaction, with more than one fixed coefficient besides the intercept | design | ENGINEERING |  | yes |
+| * * random intercept, one grouping factor, with more than one fixed coefficient besides the intercept (for example two covariates) | design | ENGINEERING |  | yes |
+| * * random slope with any structure other than one grouping factor whose random intercept and slope use the only fixed covariate (for example with a random intercept of another factor) | design | ENGINEERING |  | yes |
 
 ### ri
 

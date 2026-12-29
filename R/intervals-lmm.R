@@ -52,7 +52,7 @@ intervals_lmm <- function(model, newdata = NULL, level = 0.95, conf = 0.95,
                                         "capped", "ratio-guard"),
                           pi_df_ratio = 1.5) {
   if (!inherits(model, "lmerMod")) {
-    .abort("`model` must be a fitted `lmerMod` (an lmer fit).",
+    .abort("`model` must be a linear mixed model fitted with lme4::lmer().",
            class = "reintervals_error_input")
   }
   which <- match.arg(which, c("CI", "PI"), several.ok = TRUE)

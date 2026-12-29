@@ -302,6 +302,83 @@ region_phrase <- function(fs, cells) {
 }
 fmt_num <- function(x) format(x, trim = TRUE, drop0trailing = TRUE)
 
+## ---- the regions in observable terms, for the messages and the validation notes --
+## The region phrases above also state the simulated variance settings and are
+## read by the vignette's tables. The messages and notes of the package say only
+## what a user can see in a design (the random part, the numbers of lots or
+## groups, the sampling schedule, the evaluation time) and quote the lowest
+## coverage: the table `regions`, one row per observable design of a limitation
+## row. The block G5-W3 holds two of them: the cells of the W3 data-generating
+## model (20 or 40 lots, months 0, 3, 6, 9 and 12) and the phase-0 cells rerun
+## from the pilot (6 or 10 lots, every lot at months 0, 3, ..., 24), which have
+## the design of the balanced G5 cells and are counted with them.
+or_list <- function(x) {
+  if (length(x) < 2L) return(as.character(x))
+  paste(paste(x[-length(x)], collapse = ", "), "or", x[length(x)])
+}
+obs_design <- c(
+  "G1" = "one grouping factor, no covariate",
+  "G2" = "two nested grouping factors, no covariate",
+  "G3" = "two crossed grouping factors with their interaction, no covariate",
+  "G4" = "random intercept with a fixed time slope",
+  "G5" = "random intercept and slope",
+  "W3" = "random intercept and slope",
+  "G6-within" = "one grouping factor and a covariate that varies within groups",
+  "G6-between" = "one grouping factor and a covariate that is constant within groups",
+  "G6-nested" = "two nested grouping factors and a covariate that varies within groups",
+  "G6-crossed" = paste("two crossed grouping factors with their interaction and a covariate",
+                       "that varies within groups"))
+schedule_word <- c(full = "all lots at every time point", balanced = "all lots at every time point",
+                   staggered = "staggered entry", single_obs = "some lots with a single observation",
+                   unequal_leverage = "lots followed for unequal periods")
+obs_block <- function(stratum) {
+  b <- sub("[|].*$", "", stratum)
+  ifelse(b != "G5-W3", b, ifelse(grepl("[|]sigma1=", stratum), "W3", "G5"))
+}
+## the grid behind the wording above
+local({
+  w3 <- grid13[grid13$block == "G5-W3", ]
+  stopifnot(identical(obs_block(w3$stratum) == "W3", w3$dgp == "W3"),
+            all(w3$size[w3$dgp == "W3"] %in% c(20, 40)),
+            all(w3$size[w3$dgp != "W3"] %in% c(6, 10)), all(w3$schedule == "balanced"))
+  t0w <- cfin$t0[cfin$cell_id %in% w3$cell_id[w3$dgp == "W3"]]
+  stopifnot(setequal(t0w, c(6, 12)))
+})
+observable_rows <- function(fs, cells) {
+  cells$obs <- obs_block(cells$stratum)
+  parts <- lapply(split(fs, obs_block(fs$stratum)), function(b) {
+    blk <- obs_block(b$stratum[1])
+    cb <- cells[cells$obs == blk, ]
+    lots <- blk %in% c("G4", "G5", "W3")
+    sz <- sub("^[^|]*[|][A-Za-z]+=([^|]*)[|].*$", "\\1", b$stratum)
+    nl <- sort(unique(cb$n_lots))
+    sizes <- if (lots && length(nl)) nl else sort(unique(suppressWarnings(as.numeric(sz))))
+    if (!length(sizes) || anyNA(sizes)) sizes <- sort(unique(sz))
+    noun <- if (lots) "lots" else if (blk %in% c("G3", "G6-crossed")) "levels" else
+      if (blk %in% c("G2", "G6-nested")) "top-level groups" else "groups"
+    short <- paste0(obs_design[[blk]], ", ", or_list(gsub("x", " x ", sizes)), " ", noun)
+    n_per <- sort(unique(stats::na.omit(cb$n_per)))
+    sched <- intersect(names(schedule_word), cb$schedule)
+    where <- if (blk == "W3") {
+      paste0(short, " measured at 0, 3, 6, 9 and 12 months, evaluated at month ",
+             or_list(sort(unique(cb$t0))))
+    } else {
+      paste0(short,
+             if (blk == "G1" && length(n_per)) paste0(", ", or_list(n_per),
+                                                      " observations per group"),
+             if (length(sched)) paste0(", ", or_list(unique(unname(schedule_word[sched])))),
+             if (nrow(cb) && any(!is.na(cb$tmax))) paste0(", ",
+               if (all(cb$extrap)) "beyond" else if (any(cb$extrap)) "inside or beyond"
+               else "inside", " the observed time range"))
+    }
+    data.frame(design = blk, lots = paste(sizes, collapse = ","), short = short,
+               where = where, lo = min(b$worst), stringsAsFactors = FALSE)
+  })
+  out <- do.call(rbind, parts)
+  out[order(out$lo), ]
+}
+obs_rows <- list()
+
 lvl_group <- function(level) ifelse(level < 0.95 - 1e-9, "lt95", "ge95")
 
 ## the limitation rows of a set of units: one row per (failing unit, block)
@@ -323,9 +400,15 @@ limit_rows <- function(id, us, merge_studies = FALSE) {
     fs <- fs[order(fs$worst), ]; fs <- fs[!duplicated(fs$stratum), ]
     cells <- do.call(rbind, lapply(g$key, function(uk) failing_cells(uk, fs$stratum)))
     rp <- region_phrase(fs, cells)
+    ob <- observable_rows(fs, cells)
     P <- if (all(is.na(g$P))) NA_character_ else
       paste(fmt_num(sort(unique(g$P[sapply(g$key, function(uk) nrow(failing_strata(uk)) > 0)]))),
             collapse = ", ")
+    if (merge_studies) obs_rows[[length(obs_rows) + 1L]] <<- cbind(
+      data.frame(id = id, study = paste(sort(unique(g$study)), collapse = ", "),
+                 target = g$target[1], side = g$side[1], level_group = g$level_group[1], P = P,
+                 levels = paste(fmt_num(sort(unique(g$level))), collapse = ", "),
+                 stringsAsFactors = FALSE), ob, row.names = NULL)
     cbind(data.frame(id = id, study = paste(sort(unique(g$study)), collapse = ", "),
                      target = g$target[1], side = g$side[1],
                      level_group = g$level_group[1], P = P,
@@ -344,9 +427,12 @@ add_class <- function(option, value, class, region, evidence, default = FALSE) {
     default = default, class = class, tested = region, evidence = evidence,
     stringsAsFactors = FALSE)
 }
+## the names of the studies in the texts (the file names keep the step numbers)
+study_name <- c("13" = "validation study 1", "13b" = "validation study 2",
+                "13c" = "validation study 3")
 unit_summary <- function(us) {
   agg <- aggregate(PASS ~ study, us, function(p) sprintf("%d/%d units pass", sum(p), length(p)))
-  paste(paste0("step ", agg$study, ": ", agg$PASS), collapse = "; ")
+  paste(paste0(study_name[agg$study], ": ", agg$PASS), collapse = "; ")
 }
 tested_region <- function(us) {
   st <- strata[strata$key %in% us$key, ]
@@ -380,15 +466,15 @@ cls <- do.call(rbind, cls_rows)
 r54 <- read_study(root, inputs[["rule54"]])
 cls$class[cls$option == "reroute"] <- "c"
 cls$evidence[cls$option == "reroute"] <- paste0(cls$evidence[cls$option == "reroute"],
-  "; rule 5.4: no threshold passes")
+  "; no switching threshold met the criteria")
 cls <- rbind(cls, data.frame(option = c("M", "method (ti_lmm)", "method (ti_lmm)",
                                         "pi_df", "pi_df"),
   value = c("below 20000 (larger M only reduces Monte Carlo error)", "forced anova-mls, one-sided",
             "forced ems-mls, one-sided", "ratio-guard, pi_df_ratio < 1.25",
             "ratio-guard, pi_df_ratio > 1.5"),
   default = FALSE, class = "c", tested = "not simulated",
-  evidence = c("every GPQ unit ran at M = 20000", "13b ran the forced engines two-sided only",
-               "13b ran the forced engines two-sided only",
+  evidence = c("every GPQ unit ran at M = 20000", "validation study 2 ran the forced methods two-sided only",
+               "validation study 2 ran the forced methods two-sided only",
                "tested values 1.25, 1.5 (pass) and 2 (fails)",
                "tested values 1.25, 1.5 (pass) and 2 (fails)"),
   stringsAsFactors = FALSE))
@@ -616,16 +702,16 @@ lvl13c_txt <- paste(sprintf("%.2f", setdiff(tested_levels[[1]], 0.95)), collapse
 cls <- rbind(cls, data.frame(option = "level (ci_lmm, pi_lmm, new_group_mean_lmm)",
   value = paste("confidence other than", lvl_txt),
   default = TRUE, class = "c", tested = "not simulated",
-  evidence = sprintf(paste0("the default arms were decided at confidence 0.95 (steps 13 and 13b, ",
-                            "%d units) and %s (step 13c, %d units); class c, one message per session ",
+  evidence = sprintf(paste0("the defaults were decided at confidence 0.95 (validation studies 1 and 2, ",
+                            "%d units) and %s (validation study 3, %d units); class c, one message per session ",
                             "(reintervals_validation_message)"),
                      sum(units$verb %in% verb_of_unit), lvl13c_txt, nrow(units13c)),
   stringsAsFactors = FALSE))
 cls <- rbind(cls, data.frame(option = "level (non-default arms of ci_lmm, pi_lmm, new_group_mean_lmm)",
   value = "confidence other than 0.95",
   default = FALSE, class = "c", tested = "not simulated",
-  evidence = paste0("step 13c decided the default arms only; the other arms ran at confidence ",
-                    "0.95 (steps 13 and 13b); class c, one message per session (reintervals_validation_message)"),
+  evidence = paste0("validation study 3 decided the defaults only; the other options ran at confidence ",
+                    "0.95 (validation studies 1 and 2); class c, one message per session (reintervals_validation_message)"),
   stringsAsFactors = FALSE))
 
 ## ---- limitation rows of every class-b value and of the failing defaults --------
@@ -795,6 +881,8 @@ add_unflagged <- function(route, scope, study, us, pick, cov_col) {
     names(fs)[2] <- "worst"
     fs$block <- sub("[|].*", "", fs$stratum)
     rp <- region_phrase(fs, cells)
+    ob <- observable_rows(fs, cells)
+    stopifnot(nrow(rp) == 1L, nrow(ob) == 1L)
     uf[[length(uf) + 1L]] <<- data.frame(
       route = route, scope = scope, study = study, target = g$target[1], side = g$side[1],
       P = if (all(is.na(cells$P))) NA_character_ else
@@ -802,7 +890,7 @@ add_unflagged <- function(route, scope, study, us, pick, cov_col) {
       level_group = lvl_group(g$level[1]),
       levels = paste(fmt_num(sort(unique(cells$level))), collapse = ", "),
       n_cells = nrow(cells), n_failing_cells = nrow(fail_cells_of(g)),
-      rp[, c("block", "region", "lo", "hi")], stringsAsFactors = FALSE)
+      rp[, c("block", "region", "lo", "hi")], where = ob$where, stringsAsFactors = FALSE)
   }
 }
 for (st in c("13", "13b")) for (eng in c("anova-mls", "ems-mls")) {
@@ -987,7 +1075,13 @@ stopifnot(identical(meta$step13$results, "c7eb56f"), identical(meta$step13$packa
           identical(meta$step13c$results, "b1e7ffe"),
           all(grepl("@ b1e7ffe$", sources$stamp[sources$input %in% c("classes13c", names(in13c))])))
 
-ev <- list(meta = meta, classes = cls, limits = limits, warn = warn_rows, numbers = num,
+regions <- do.call(rbind, obs_rows); rownames(regions) <- NULL
+rkey <- function(d) unique(paste(d$id, d$target, d$side, d$level_group, d$levels, sep = "|"))
+stopifnot(setequal(rkey(regions), c(rkey(warn_rows), rkey(level_warn))),
+          !anyDuplicated(regions[, c("id", "target", "side", "level_group", "levels", "design")]))
+
+ev <- list(meta = meta, classes = cls, limits = limits, warn = warn_rows, regions = regions,
+           numbers = num,
            covered_designs = covered, tested_levels = tested_levels,
            level_classes = level_classes, level_warn = level_warn)
 
@@ -997,6 +1091,7 @@ dir.create(out_dir, showWarnings = FALSE)
 write.csv(cls, file.path(out_dir, "classes.csv"), row.names = FALSE)
 write.csv(limits, file.path(out_dir, "limits.csv"), row.names = FALSE)
 write.csv(warn_rows, file.path(out_dir, "warn_rows.csv"), row.names = FALSE)
+write.csv(regions, file.path(out_dir, "regions.csv"), row.names = FALSE)
 write.csv(sources, file.path(out_dir, "sources.csv"), row.names = FALSE)
 write.csv(covered, file.path(out_dir, "covered_designs.csv"), row.names = FALSE)
 write.csv(level_classes, file.path(out_dir, "level_classes.csv"), row.names = FALSE)

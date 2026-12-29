@@ -18,17 +18,17 @@ crossed_noint_fit <- function() {
 test_that("ti_lmm errors (no NA bounds) on a crossed-no-interaction design", {
   fit <- crossed_noint_fit()
   expect_error(ti_lmm(fit), "not available")
-  expect_error(ti_lmm(fit), "this design (random intercept, crossed without interaction)",
+  expect_error(ti_lmm(fit), "this design (crossed random intercepts without their interaction)",
                fixed = TRUE)
-  expect_error(ti_lmm(fit), 'see vignette("validation-summary")', fixed = TRUE)
+  expect_error(ti_lmm(fit), 'Details: vignette("validation-summary")', fixed = TRUE)
 })
 
 test_that("new_group_mean_lmm errors (no NA bounds) on a crossed-no-interaction design", {
   expect_error(new_group_mean_lmm(crossed_noint_fit()), "not available")
   expect_error(new_group_mean_lmm(crossed_noint_fit()),
-               "this design (random intercept, crossed without interaction)", fixed = TRUE)
+               "this design (crossed random intercepts without their interaction)", fixed = TRUE)
   expect_error(new_group_mean_lmm(crossed_noint_fit()),
-               'see vignette("validation-summary")', fixed = TRUE)
+               'Details: vignette("validation-summary")', fixed = TRUE)
 })
 
 test_that("CI / PI stay available with finite bounds there (and warn: not validated)", {

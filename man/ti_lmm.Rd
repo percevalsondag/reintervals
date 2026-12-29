@@ -46,13 +46,13 @@ random-slope models use the one-sided GPQ limit. See \link{reintervals-models}.}
 \code{"ems-mls"}, \code{"anova-mls"}, \code{"gpq"} forces it and errors if incompatible
 with the model. \code{"anova-mls"} is available for fixed-slope models and for
 intercept-only one-way models (Hoffman-Kringle); \code{"gpq"} for random-slope
-models and, validated with limitations (step 13b), for random-intercept
+models and, validated with limitations (validation study 2), for random-intercept
 models with a single random factor (see the eligibility rule above). \code{"reml-mls"} is
 defunct (removed in 1.0.0) and errors.}
 
 \item{control}{\code{\link[=lmm_interval_control]{lmm_interval_control()}} tuning: the GPQ \code{seed} / \code{M}, the
 two-sided GPQ construction \code{gpq_two_sided}, and \code{reroute} with its
-thresholds (not validated, step 13b).}
+thresholds (not validated, validation study 2).}
 }
 \value{
 An \code{lmm_interval} object (a data frame), one row per evaluation point
@@ -133,17 +133,16 @@ the \code{"broad-inference"} arm reports \code{NA} limits); the Hessian is taken
 the variance parameters divided by the residual variance, so the route and
 every df are unchanged by the units of the response or of time; next to it
 \code{vc_cov_reason}, why that covariance is unavailable --- \code{NA} when it was
-obtained, else \code{"singular fit"}, \code{"singularity check failed; treated as singular"}, \code{"sentinel"} (the default and the retried Hessian both left the
-valid region of the variance parameters), \code{"unstable numerical Hessian"},
-or \code{"Hessian not PD or not invertible"} (on a fit with a variance
-parameter below about 1.8e-5 of the residual variance, a Hessian that gives
-no valid covariance is reported as \code{"unstable numerical Hessian"}, the
-same reason as a failed half-step check); for the confidence, prediction
+obtained, else a phrase: \code{"singular fit: a variance component is estimated as zero"}, \code{"lme4::isSingular() failed, so the fit is treated as singular"}, \code{"the likelihood could not be evaluated near the estimates"}
+(the default and the retried Hessian both left the
+valid region of the variance parameters), \code{"the uncertainty of the variance components could not be computed reliably"} (the half-step check failed or,
+on a fit with a variance parameter below about 1.8e-5 of the residual
+variance, the Hessian gave no valid covariance), or \code{"the uncertainty of the variance components could not be computed"} (the Hessian is not positive
+definite or cannot be inverted); for the confidence, prediction
 and new-group-mean intervals (random intercept and random slope)
 \code{df_fallback_reason},
 per row, why the default Satterthwaite df fell back to containment (e.g.
-\code{"singular fit"}, \code{"singularity check failed; treated as singular"},
-\code{"df below 1"}, \code{"non-finite df"}, or the \code{vc_cov_reason}; for the
+a singular fit, \code{"the computed value is below 1"}, \code{"the computed value is not a finite number"}, or the \code{vc_cov_reason}; for the
 \code{ngm_method = "broad-inference"} arm, why its df could not be formed, the
 rows with \code{NA} limits), \code{NA} where it did not, and \code{NA} on the arms with
 no fallback (\code{slope_ci_df = "kenward-roger"} / \code{"k-minus-1"},
@@ -190,7 +189,7 @@ non-singular fit and differ on singular or unbalanced data.
 covariates, nested, crossed) -> EMS engine.
 \item \strong{\code{method = "gpq"} on a random-intercept model} (never chosen by
 \code{"auto"}; validated with limitations,
-step 13b: the observation
+validation study 2: the observation
 target passes every unit with \code{gpq_two_sided = "content"}, and with the
 default \code{"approx"} one-sided; the two-sided \code{"approx"} interval and the
 group-mean target under-cover in parts of the grid, see the known
@@ -287,20 +286,20 @@ The flags are set only for the side, target and confidence
 group (below 0.95, or 0.95 and above) where the validation found a
 stratum below nominal:
 \itemize{
-\item random-slope route and \code{\link[=ti_gpq_raw]{ti_gpq_raw()}}, one-sided rows (step 13):
+\item random-slope route and \code{\link[=ti_gpq_raw]{ti_gpq_raw()}}, one-sided rows (validation study 1):
 \code{"gpq_one_sided_lowconf"} (confidence below 0.95, either target),
 \code{"gpq_one_sided_group_mean"} (confidence 0.95 or above,
 \code{over = "group_mean"}, \code{c_resid = 0} in \code{\link[=ti_gpq_raw]{ti_gpq_raw()}}) and
 \code{"gpq_one_sided_observation"} (confidence 0.95 or above, observation
 target: the upper limit only); worst coverage
-step 13: 0.879-0.891 at confidence below 0.95 (nominal 0.90), 0.936-0.941 at confidence 0.95 (nominal 0.95) over the failing regions. Two-sided rows carry no flag, but not every two-sided unit passes: in step 13 the unit over = "group_mean", P 0.9, confidence 0.95 failed (random-slope models, 10 lots, staggered schedule, t0 within the observed time range (near-zero slope variance): worst 0.943). No sign in the data identifies that region, so every two-sided row with over = "group_mean" at confidence 0.95 and above is class b; see vignette("validation-summary"), section "Routes reported as class b throughout a design";
-\item random-intercept route (\code{method = "gpq"}, step 13b):
+validation study 1: lowest coverage 0.879 at nominal 0.90 and 0.936 at nominal 0.95. Two-sided rows carry no flag, but not every two-sided setting met the validation criteria: in validation study 1 over = "group_mean", P 0.9, confidence 0.95 had lowest coverage 0.943 at nominal 0.95 (random intercept and slope, 10 lots, staggered entry, inside the observed time range). The data cannot identify such fits, so every two-sided row with over = "group_mean" at confidence 0.95 and above is class b; see vignette("validation-summary"), section "Routes reported as class b throughout a design";
+\item random-intercept route (\code{method = "gpq"}, validation study 2):
 \code{"gpq_ri_group_mean"} (\code{over = "group_mean"}, every side, both
 \code{gpq_two_sided} values; the one-way design was tested with two
 observations per group) and \code{"gpq_ri_observation"} (two-sided
 \code{gpq_two_sided = "approx"}, observation target, on fixed-slope designs;
 \code{"content"} passes there). The one-sided observation-target limits have
-no failing stratum in step 13b and carry no flag.
+no failing stratum in validation study 2 and carry no flag.
 }
 
 Rows outside these cases have \code{limitation_flag = NA}.
@@ -330,14 +329,14 @@ the observed range of the time covariate (or of another numeric
 covariate), typically with a small between-lot variance. When some
 evaluation point lies beyond the observed range of a numeric covariate,
 the two-sided rows there are class b, and the note (\code{limitation = "ti_mls_extrapolation"}, not signaled on the default route) gives the
-coverage of the auto route in its failing step-13b cells
-(step 13b: 0.866-0.890 at confidence 0.90, 0.859-0.939 at confidence 0.95) and names \code{method = "gpq"} with
+coverage of the auto route in its failing validation-study-2 cells
+(validation study 2: lowest coverage 0.866 at nominal 0.90 and 0.859 at nominal 0.95) and names \code{method = "gpq"} with
 \code{lmm_interval_control(gpq_two_sided = "content")} as validated for this
 case, and \code{reroute = TRUE} as available but not validated. A forced engine that the auto route would not use
 (\code{method = "ems-mls"} on a one-way or non-clean-balanced fixed-slope
 model, \code{method = "anova-mls"} on a clean balanced one) is the user's
 choice: its two-sided rows are class b
-(step 13b: 0/4 units pass for each forced
+(validation study 2: 0/4 units pass for each forced
 engine) and its one-sided rows class c (never simulated), each with one
 \code{reintervals_validation_warning} per session.
 Every two-sided row of these routes reports in \code{attr(., "diagnostics")}:
@@ -357,7 +356,7 @@ either route (\code{NA} when the decomposition is unavailable);
 
 One-sided rows carry \code{NA} (\code{reroute_reason = "not_applicable"}), as do the
 GPQ routes (random slope, \code{method = "gpq"}). \code{ti_R} and \code{ti_df_T} are
-diagnostics only: step 13b (rule 5.5) validated no warning threshold on
+diagnostics only: validation study 2 validated no warning threshold on
 them, and the provisional predicate warning of the development versions
 (\code{ti_warn_R}, \code{ti_warn_dfT}, \code{ti_warn_fired}) was removed.
 }

@@ -85,8 +85,8 @@ re_components <- function(components, dfs, mean, var_mean, coefs = NULL,
   }
   if (any(components < 0)) {
     neg <- names(components)[components < 0]
-    .warn("Negative variance-component estimate(s) truncated at 0: ",
-          paste(neg, collapse = ", "), ".", class = "reintervals_warning_truncation")
+    .warn("Negative variance estimates were set to zero: ", paste(neg, collapse = ", "), ".",
+          class = "reintervals_warning_truncation")
     components[components < 0] <- 0
   }
 
@@ -138,7 +138,8 @@ re_components <- function(components, dfs, mean, var_mean, coefs = NULL,
   target    <- match.arg(target, c("observable", "true_value"))
   estimator <- match.arg(estimator, c("reml", "anova"))
   if (!is.character(design) || length(design) != 1L) {
-    .abort("`design` must be a character scalar.", class = "reintervals_error_input")
+    .abort("`design` must be a single character string.",
+           class = "reintervals_error_input")
   }
   if (!is.null(n_levels) && !is.numeric(n_levels)) {
     .abort("`n_levels` must be NULL or a numeric vector.",
@@ -180,7 +181,7 @@ validate_ems <- function(ems) {
            class = "reintervals_error_input")
   }
   if (any(ems$ms < 0)) {
-    .abort("`ems$ms` (expected mean squares) must be non-negative.",
+    .abort("`ems$ms` (mean squares) must be zero or greater.",
            class = "reintervals_error_input")
   }
   ord <- names(ems$ms)

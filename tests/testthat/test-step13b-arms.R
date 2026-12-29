@@ -24,7 +24,7 @@ run_w <- function(expr) {
        notes = attr(v, "validation_notes"), vclass = v$validation_class)
 }
 ## the extrapolation note of the MLS tolerance interval (class b, silent)
-is_ti_note <- function(x) grepl("beyond the observed range of the covariate: validated with limitations",
+is_ti_note <- function(x) grepl("lies beyond the observed range of the covariate",
                                 x, fixed = TRUE)
 n_ti_note <- function(r) sum(is_ti_note(r$notes))
 dg <- function(x) attr(x, "diagnostics")
@@ -356,16 +356,17 @@ test_that("the TI extrapolation note: once per call, two-sided rows beyond the o
   expect_identical(n_ti_note(r), 1L)
   expect_length(Filter(function(w) inherits(w, "reintervals_validation_warning"), r$warnings), 0L)
   msg <- r$notes[is_ti_note(r$notes)]
-  expect_match(msg, "time = 30", fixed = TRUE)
+  expect_match(msg, "(evaluated at 30) and is class b (validated with limitations)", fixed = TRUE)
   expect_match(msg, "gpq_two_sided = \"content\"", fixed = TRUE)
-  expect_match(msg, "reroute = TRUE) is available but not validated", fixed = TRUE)
   ## the rows: two-sided at the third evaluation point
   x <- r$value
   expect_identical(r$vclass, ifelse(x$sides == "two.sided" & x$time == 30, "b", "a"))
   ## the numbers quoted come from the evidence table (13b auto arm, failing G4 cells)
-  g4 <- .validation_evidence$numbers$ti_auto_g4
-  for (i in seq_len(nrow(g4)))
-    expect_match(msg, .fmt_rng(g4$lo[i], g4$hi[i]), fixed = TRUE)
+  ## the lowest coverage of each level
+  ex <- .validation_evidence$numbers$ti_auto_g4
+  expect_setequal(ex$level, c(0.9, 0.95))
+  for (i in seq_len(nrow(ex)))
+    expect_match(msg, sprintf("%.3f at nominal %.2f", ex$lo[i], ex$level[i]), fixed = TRUE)
   expect_null(dg(r$value)$ti_warn_fired)
   ## inside the observed range: no note; one-sided only: no note
   r1 <- run_w(ti_lmm(fm, nd[1:2, , drop = FALSE], sides = SIDES))
@@ -417,13 +418,13 @@ test_that("reroute = TRUE: qualifying two-sided rows equal the explicit method =
   expect_identical(opts, c("reroute", "M"))
   ## the two-sided rows are class c (reroute = TRUE); the one-sided rows are not rerouted
   expect_identical(r$vclass[two], rep("c", sum(two)))
-  expect_false(any(grepl("random-intercept GPQ tolerance interval", r$notes, fixed = TRUE)))
+  expect_false(any(grepl("random-intercept tolerance interval", r$notes, fixed = TRUE)))
   cand <- two & R > r_cut
   expect_identical(which(cand), which(two & rep_len(1:3, nrow(x)) == 3))
   expect_identical(x$method, ifelse(cand, "gpq", "ems-mls"))
   expect_identical(dg(x)$rerouted, ifelse(two, cand, NA))
   expect_identical(dg(x)$reroute_reason,
-                   ifelse(cand, "R > ti_reroute_R and df_T_hat >= ti_reroute_dfT",
+                   ifelse(cand, "both switching thresholds (ti_reroute_R and ti_reroute_dfT) were met",
                           ifelse(two, NA_character_, "not_applicable")))
   expect_identical(dg(x)$gpq_seed, 11L)
   expect_identical(dg(x)$route_reason[cand], rep("reroute", sum(cand)))
@@ -466,7 +467,7 @@ test_that("reroute = TRUE does not fire on an ineligible (nested) fit or below t
   expect_identical(r$value$method, "ems-mls")
   expect_identical(r$value$lower, base$lower); expect_identical(r$value$upper, base$upper)
   expect_false(dg(r$value)$rerouted)
-  expect_identical(dg(r$value)$reroute_reason, "not GPQ-eligible")
+  expect_identical(dg(r$value)$reroute_reason, "the Monte-Carlo interval is not available for this model")
   ## 1.0.0: no covariate to extrapolate, no extrapolation warning (old: the
   ## predicate warning at ti_warn_R = ti_warn_dfT = 0, 1 -> 0)
   expect_identical(n_ti_note(r), 0L)

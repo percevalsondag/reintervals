@@ -46,10 +46,10 @@ test_that("a singular || random-slope fit: no covariance, reason 'singular fit',
   cp <- vfun_extract(fm, t0 = 12)
   expect_null(cp$cov)
   expect_identical(attr(cp, "vc_cov_route"), "unavailable")
-  expect_identical(attr(cp, "vc_cov_reason"), "singular fit")
+  expect_identical(attr(cp, "vc_cov_reason"), "singular fit: a variance component is estimated as zero")
   expect_identical(unname(attr(cp, "df_fallback")), rep(TRUE, 3))
   r <- rs_calls(fm, rs_nd)
-  expect_reason(r, "unavailable", "singular fit")
+  expect_reason(r, "unavailable", "singular fit: a variance component is estimated as zero")
   for (v in c("ci", "pi", "ngm", "lp_ci", "lp_pi", "lp_ngm")) {
     expect_identical(dg(r[[v]])$df_rule, rep("containment", 2), info = v)
     expect_true(all(is.finite(c(r[[v]]$lower, r[[v]]$upper))), info = v)
@@ -62,7 +62,7 @@ test_that("a singular || random-slope fit: no covariance, reason 'singular fit',
   expect_true(all(is.na(r$bi$lower) & is.na(r$bi$upper)))
   expect_true(all(is.na(dg(r$bi)$df)))
   ## the df-fallback warning names the reason
-  expect_warning(ci_lmm(fm, rs_nd, control = sat_ctl), "(singular fit)", fixed = TRUE,
+  expect_warning(ci_lmm(fm, rs_nd, control = sat_ctl), "(singular fit: a variance component is estimated as zero)", fixed = TRUE,
                  class = "reintervals_warning_df_fallback")
 })
 
@@ -96,7 +96,7 @@ test_that("a singular random-slope fit succeeds when every numerical derivative 
   ref <- rs_calls(fm, rs_nd)
   local_mocked_bindings(.nd_deriv = function(...) stop("no derivatives"))
   got <- rs_calls(fm, rs_nd)
-  expect_reason(got, "unavailable", "singular fit")
+  expect_reason(got, "unavailable", "singular fit: a variance component is estimated as zero")
   for (v in names(ref)) {
     expect_identical(got[[v]]$lower, ref[[v]]$lower, info = v)
     expect_identical(got[[v]]$upper, ref[[v]]$upper, info = v)
@@ -115,9 +115,9 @@ test_that("vc_cov_reason 'singularity check failed; treated as singular' (isSing
   local_mocked_bindings(isSingular = function(x, ...) stop("boom"), .package = "lme4")
   cp <- vfun_extract(fs, t0 = 5)
   expect_null(cp$cov)
-  expect_identical(attr(cp, "vc_cov_reason"), "singularity check failed; treated as singular")
+  expect_identical(attr(cp, "vc_cov_reason"), "lme4::isSingular() failed, so the fit is treated as singular")
   r <- rs_calls(fs, data.frame(Days = c(2, 5)))
-  expect_reason(r, "unavailable", "singularity check failed; treated as singular")
+  expect_reason(r, "unavailable", "lme4::isSingular() failed, so the fit is treated as singular")
   expect_identical(dg(r$ngm)$df_rule, rep("containment", 2))
   expect_true(all(dg(r$bi)$ngm_df_failed))
 })
@@ -129,7 +129,7 @@ test_that("vc_cov_reason 'Hessian not PD or not invertible' (mocked: no PD inver
   local({
     local_mocked_bindings(.is_pd_cov = function(M, tol = 1e-8) FALSE)
     r <- rs_calls(fs, nd)
-    expect_reason(r, "unavailable", "Hessian not PD or not invertible")
+    expect_reason(r, "unavailable", "the uncertainty of the variance components could not be computed")
     expect_identical(dg(r$pi)$df_rule, rep("containment", 2))
   })
   local({
@@ -138,7 +138,7 @@ test_that("vc_cov_reason 'Hessian not PD or not invertible' (mocked: no PD inver
       if (type == "hessian") stop("no Hessian") else real(type, ...))
     cp <- vfun_extract(fs, t0 = 5)
     expect_null(cp$cov)
-    expect_identical(attr(cp, "vc_cov_reason"), "Hessian not PD or not invertible")
+    expect_identical(attr(cp, "vc_cov_reason"), "the uncertainty of the variance components could not be computed")
   })
 })
 
@@ -156,7 +156,7 @@ test_that("vc_cov_reason 'sentinel': default and retried Hessians both leave the
   skip_if(isTRUE(lme4::isSingular(fm)) || abs(rho) < 0.9999,
           "the optimum differs on this platform")
   r <- rs_calls(fm, data.frame(time = c(12, 24)))
-  expect_reason(r, "unavailable", "sentinel")
+  expect_reason(r, "unavailable", "the likelihood could not be evaluated near the estimates")
   expect_true(all(dg(r$bi)$ngm_df_failed))
 })
 
@@ -171,7 +171,7 @@ test_that("vc_cov_reason 'unstable numerical Hessian' (rep-1084 boundary-adjacen
   fm <- lmer_q(y ~ time + (time | batch), d)
   skip_if(isTRUE(lme4::isSingular(fm)), "the fit is singular on this platform")
   r <- rs_calls(fm, data.frame(time = c(6, 12)))
-  expect_reason(r, "unavailable", "unstable numerical Hessian")
+  expect_reason(r, "unavailable", "the uncertainty of the variance components could not be computed reliably")
   ## The same fit with theta[3] (the slope SD, 9.8e-4 at lme4's default stop)
   ## moved by +0.3%: on the development machine (macOS arm64) the d = 1e-3
   ## retry is then not PD instead of failing the half-step check, the path the
@@ -181,7 +181,7 @@ test_that("vc_cov_reason 'unstable numerical Hessian' (rep-1084 boundary-adjacen
            control = lme4::lmerControl(optCtrl = list(maxeval = 1)))))
   skip_if(isTRUE(lme4::isSingular(fm2)), "the nudged fit is singular on this platform")
   expect_true(.nd_unstable_psi(.vfun_parse(fm2)$phi))
-  expect_reason(rs_calls(fm2, data.frame(time = c(6, 12))), "unavailable", "unstable numerical Hessian")
+  expect_reason(rs_calls(fm2, data.frame(time = c(6, 12))), "unavailable", "the uncertainty of the variance components could not be computed reliably")
 })
 
 test_that("a near-boundary fit whose Hessian gives no valid covariance reports 'unstable numerical Hessian' (random slope and random intercept)", {
@@ -203,8 +203,8 @@ test_that("a near-boundary fit whose Hessian gives no valid covariance reports '
                           .nd_unstable_psi = function(x, s) TRUE)
     rs_calls(fs, nd)
   })
-  expect_reason(plain, "unavailable", "Hessian not PD or not invertible")
-  expect_reason(near, "unavailable", "unstable numerical Hessian")
+  expect_reason(plain, "unavailable", "the uncertainty of the variance components could not be computed")
+  expect_reason(near, "unavailable", "the uncertainty of the variance components could not be computed reliably")
   for (v in names(near)) {
     expect_identical(near[[v]]$lower, plain[[v]]$lower, info = v)
     expect_identical(near[[v]]$upper, plain[[v]]$upper, info = v)
@@ -221,8 +221,8 @@ test_that("a near-boundary fit whose Hessian gives no valid covariance reports '
                           .nd_unstable_psi = function(x, s) TRUE)
     .theta_cov(fr, L = L)
   })
-  expect_identical(th_plain$fallback_reason, "non-PD covariance of the variance components")
-  expect_identical(th_near$fallback_reason, "unstable numerical Hessian")
+  expect_identical(th_plain$fallback_reason, "the uncertainty of the variance components could not be computed")
+  expect_identical(th_near$fallback_reason, "the uncertainty of the variance components could not be computed reliably")
   expect_identical(th_near$df_pi, th_plain$df_pi)
   expect_null(th_near$cov_theta)
 })
@@ -255,8 +255,8 @@ test_that("random-intercept df_fallback_reason in diagnostics equals attr(., 'df
   skip_if_not_installed("lme4")
   m <- sing_ri()
   expect_true(lme4::isSingular(m))
-  expect_row_reason(m, "CI", expected = "singular fit")
-  expect_row_reason(m, "PI", expected = "singular fit")
+  expect_row_reason(m, "CI", expected = "singular fit: a variance component is estimated as zero")
+  expect_row_reason(m, "PI", expected = "singular fit: a variance component is estimated as zero")
   ## it is also the reason the df-fallback warning reports
   w <- tryCatch(withCallingHandlers(ci_lmm(m, control = sat_ctl),   # its limitation warning muffled
                   reintervals_warning_limitation = function(w) invokeRestart("muffleWarning")),
@@ -275,11 +275,11 @@ test_that("random-intercept df_fallback_reason: mocked 'df below 1' (CI, PI) and
   nd <- data.frame(Days = c(0, 9))
   local({
     local_mocked_bindings(.ci_ddf_satterthwaite = function(model, Lrow, theta) 0.004)
-    expect_row_reason(fs, "CI", nd, expected = rep("df below 1", 2))
+    expect_row_reason(fs, "CI", nd, expected = rep("the computed value is below 1", 2))
   })
   local({
     local_mocked_bindings(.pi_df_hessian = function(sigmaT2, vS) 0.004)
-    expect_row_reason(fs, "PI", nd, expected = rep("df below 1", 2))
+    expect_row_reason(fs, "PI", nd, expected = rep("the computed value is below 1", 2))
   })
   ## crossed new-group mean (test-a5-warnings.R): k_A = k_B = 0 -> containment
   set.seed(1); A <- 3; B <- 4; n <- 2
@@ -292,7 +292,7 @@ test_that("random-intercept df_fallback_reason: mocked 'df below 1' (CI, PI) and
     dc <- real(...); dc$ems$k[1:2] <- 0; dc
   })
   expect_row_reason(fc, "new_group_mean",
-                    expected = "k_A EMS_A + k_B EMS_B is not positive")
+                    expected = "the between-group mean squares give no positive variance")
 })
 
 test_that("random-intercept broad-inference arm: df_fallback_reason is why the df could not be formed", {
@@ -301,7 +301,7 @@ test_that("random-intercept broad-inference arm: df_fallback_reason is why the d
   bi <- quiet(new_group_mean_lmm(m, control = ri_bi_ctl))
   expect_true(all(dg(bi)$ngm_df_failed))
   expect_true(all(is.na(bi$lower) & is.na(bi$upper)))
-  expect_identical(dg(bi)$df_fallback_reason, "singular fit")
+  expect_identical(dg(bi)$df_fallback_reason, "singular fit: a variance component is estimated as zero")
   ## formed df: NA reason
   fs <- lmer_q(Reaction ~ Days + (1 | Subject), lme4::sleepstudy)
   nd <- data.frame(Days = c(0, 9))
@@ -312,5 +312,5 @@ test_that("random-intercept broad-inference arm: df_fallback_reason is why the d
   local_mocked_bindings(.contrast_var_grad = function(...) NULL)
   ng <- quiet(new_group_mean_lmm(fs, nd, control = ri_bi_ctl))
   expect_true(all(dg(ng)$ngm_df_failed))
-  expect_identical(dg(ng)$df_fallback_reason, rep("numerical derivative failed", 2))
+  expect_identical(dg(ng)$df_fallback_reason, rep("a numerical derivative failed", 2))
 })
