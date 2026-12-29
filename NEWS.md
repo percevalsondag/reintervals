@@ -123,8 +123,8 @@ study decision files by `data-raw/validation/make_evidence.R`.
   and confidence group of those cells is now class b, silently, with a note
   saying why; the notes of the observable signs are kept. The rows of the
   same routes elsewhere keep the observable rule. The vignette section
-  *Failing regions without a warning* is now *Routes reported as class b
-  throughout a design*. The interval values are unchanged.
+  *Failing regions without a warning* is now *Where low coverage
+  cannot be detected from the data*. The interval values are unchanged.
 * Every non-default option value is now in one of three classes, computed
   from the study units: **validated** (class a), **validated with
   limitations** (class b where the value is applied in its failing region,
@@ -235,8 +235,8 @@ study decision files by `data-raw/validation/make_evidence.R`.
   `limitation = "slope_pi_method:reml"`. The note names the failing
   regions of validation studies 1 and 2 with their worst coverage and keeps the
   validation study 1 coverage on singular fits and the `"hybrid"` alternative. These
-  cells are no longer listed under *Routes reported as class b throughout a
-  design* in `vignette("validation-summary")`. The classes, regions and interval values
+  cells are no longer listed under *Where low coverage cannot be
+  detected from the data* in `vignette("validation-summary")`. The classes, regions and interval values
   are unchanged.
 
 ## New output column

@@ -292,7 +292,7 @@ stratum below nominal:
 \code{over = "group_mean"}, \code{c_resid = 0} in \code{\link[=ti_gpq_raw]{ti_gpq_raw()}}) and
 \code{"gpq_one_sided_observation"} (confidence 0.95 or above, observation
 target: the upper limit only); worst coverage
-validation study 1: lowest coverage 0.879 at nominal 0.90 and 0.936 at nominal 0.95. Two-sided rows carry no flag, but not every two-sided setting met the validation criteria: in validation study 1 over = "group_mean", P 0.9, confidence 0.95 had lowest coverage 0.943 at nominal 0.95 (random intercept and slope, 10 lots, staggered entry, inside the observed time range). The data cannot identify such fits, so every two-sided row with over = "group_mean" at confidence 0.95 and above is class b; see vignette("validation-summary"), section "Routes reported as class b throughout a design";
+validation study 1: lowest coverage 0.879 at nominal 0.90 and 0.936 at nominal 0.95. Two-sided rows carry no flag, but not every two-sided setting met the validation criteria: in validation study 1 over = "group_mean", P 0.9, confidence 0.95 had lowest coverage 0.943 at nominal 0.95 (random intercept and slope, 10 lots, staggered entry, inside the observed time range). The data cannot identify such fits, so every two-sided row with over = "group_mean" at confidence 0.95 and above is class b; see vignette("validation-summary"), section "Where low coverage cannot be detected from the data";
 \item random-intercept route (\code{method = "gpq"}, validation study 2):
 \code{"gpq_ri_group_mean"} (\code{over = "group_mean"}, every side, both
 \code{gpq_two_sided} values; the one-way design was tested with two
@@ -305,20 +305,26 @@ no failing stratum in validation study 2 and carry no flag.
 Rows outside these cases have \code{limitation_flag = NA}.
 }
 
-\section{Routes reported as class b throughout a design}{
+\section{Where low coverage cannot be detected from the data}{
 
-Some failing cells of the default tolerance-interval routes lie in regions
-that no sign in the data identifies (the variance components decide; the
-evidence table \code{numbers$unflagged}). Every row of such a route in the
-design block, side, target and confidence group of those cells is class b,
-silently, whatever the observable signs, with a note saying why: the
-two-sided \code{method = "auto"} interval on the anova-mls route of the
-fixed-slope design and on the ems-mls route of a nested design with a
-within-group covariate, and the two-sided random-slope GPQ interval with
-\code{over = "group_mean"} at confidence 0.95 and above (also \code{\link[=ti_gpq_raw]{ti_gpq_raw()}}
-with \code{c_resid = 0}). The same routes in other designs keep the observable
-rule. See \code{vignette("validation-summary")}, section "Routes reported as
-class b throughout a design".
+In a few designs a default tolerance interval had low coverage in the
+validation studies, and nothing in the data shows whether a given fit is
+concerned, because that depends on the true variances. Every row of the
+default in these designs is class b, for the side, target and confidence
+concerned. A validation note says why, and no warning is given. The
+intervals are:
+\itemize{
+\item the two-sided interval for a fixed time slope with unbalanced lots
+(\code{anova-mls});
+\item the two-sided interval for nested grouping factors with a covariate that
+varies within groups (\code{ems-mls});
+\item the two-sided random-slope GPQ interval with \code{over = "group_mean"} at
+confidence 0.95 and above (also \code{\link[=ti_gpq_raw]{ti_gpq_raw()}} with \code{c_resid = 0}).
+}
+
+In all other designs a default is class b only where the call or the fit
+shows that low coverage was found. See \code{vignette("validation-summary")},
+section "Where low coverage cannot be detected from the data".
 }
 
 \section{Known limitation (two-sided MLS tolerance interval under extrapolation)}{

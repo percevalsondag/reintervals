@@ -471,19 +471,23 @@
 #'
 #' Rows outside these cases have `limitation_flag = NA`.
 #'
-#' @section Routes reported as class b throughout a design:
-#' Some failing cells of the default tolerance-interval routes lie in regions
-#' that no sign in the data identifies (the variance components decide; the
-#' evidence table `numbers$unflagged`). Every row of such a route in the
-#' design block, side, target and confidence group of those cells is class b,
-#' silently, whatever the observable signs, with a note saying why: the
-#' two-sided `method = "auto"` interval on the anova-mls route of the
-#' fixed-slope design and on the ems-mls route of a nested design with a
-#' within-group covariate, and the two-sided random-slope GPQ interval with
-#' `over = "group_mean"` at confidence 0.95 and above (also [ti_gpq_raw()]
-#' with `c_resid = 0`). The same routes in other designs keep the observable
-#' rule. See `vignette("validation-summary")`, section "Routes reported as
-#' class b throughout a design".
+#' @section Where low coverage cannot be detected from the data:
+#' In a few designs a default tolerance interval had low coverage in the
+#' validation studies, and nothing in the data shows whether a given fit is
+#' concerned, because that depends on the true variances. Every row of the
+#' default in these designs is class b, for the side, target and confidence
+#' concerned. A validation note says why, and no warning is given. The
+#' intervals are:
+#' * the two-sided interval for a fixed time slope with unbalanced lots
+#'   (`anova-mls`);
+#' * the two-sided interval for nested grouping factors with a covariate that
+#'   varies within groups (`ems-mls`);
+#' * the two-sided random-slope GPQ interval with `over = "group_mean"` at
+#'   confidence 0.95 and above (also [ti_gpq_raw()] with `c_resid = 0`).
+#'
+#' In all other designs a default is class b only where the call or the fit
+#' shows that low coverage was found. See `vignette("validation-summary")`,
+#' section "Where low coverage cannot be detected from the data".
 #'
 #' @section Known limitation (two-sided MLS tolerance interval under extrapolation):
 #' On random-intercept models the two-sided `ems-mls` and `anova-mls`

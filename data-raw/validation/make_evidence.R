@@ -1057,7 +1057,49 @@ sha13c <- substr(sha13c_full, 1, 8)
 git_last <- function(f) system2("git", c("-C", shQuote(root), "log", "-1", "--format=%h", "--",
                                          shQuote(f)), stdout = TRUE)
 grid_n <- table(grid13$block)
+## the numbers of groups or lots simulated, per kind of model (the validation
+## summary lists them: a class speaks for the simulated designs)
+or_num <- function(x) {
+  x <- sort(unique(x)); k <- length(x)
+  if (k < 2L) as.character(x) else paste(paste(x[-k], collapse = ", "), "or", x[k])
+}
+g_ <- function(b, sub = NULL) {
+  x <- grid13[grid13$block == b, ]
+  if (is.null(sub)) x else x[x$sub %in% sub, ]
+}
+ab_ <- function(x) or_list(unique(paste(x$size, "x", x$size_b)[order(x$size, x$size_b)]))
+sizes <- rbind(
+  data.frame(block = "G1", model = "one grouping factor, no covariate",
+             sizes = paste(or_num(g_("G1")$size), "groups"), n = nrow(g_("G1"))),
+  data.frame(block = "G2", model = "two nested grouping factors, no covariate",
+             sizes = sprintf("%s top-level groups with %s subgroups each", or_num(g_("G2")$size),
+                             or_num(g_("G2")$b_per_a)), n = nrow(g_("G2"))),
+  data.frame(block = "G3", model = "two crossed grouping factors with their interaction, no covariate",
+             sizes = paste(ab_(g_("G3")), "levels"), n = nrow(g_("G3"))),
+  data.frame(block = "G4", model = "random intercept with a fixed time slope",
+             sizes = sprintf("%s lots; %s lots when some have a single observation",
+                             or_num(g_("G4")$n_lots[g_("G4")$schedule != "single_obs"]),
+                             or_num(g_("G4")$n_lots[g_("G4")$schedule == "single_obs"])),
+             n = nrow(g_("G4"))),
+  data.frame(block = "G5", model = "random intercept and random slope",
+             sizes = paste(or_num(g_("G5")$size), "lots"), n = nrow(g_("G5"))),
+  data.frame(block = "G5-W3", model = "random intercept and random slope, a second set of designs",
+             sizes = paste(or_num(g_("G5-W3")$size), "lots"), n = nrow(g_("G5-W3"))),
+  data.frame(block = "G6", model = c("one grouping factor and a covariate that varies between groups",
+                                     "one grouping factor and a covariate that varies within groups",
+                                     "two nested grouping factors and a covariate that varies within groups",
+                                     "two crossed grouping factors with their interaction and a covariate that varies within groups"),
+             sizes = c(paste(or_num(g_("G6", "between")$size), "groups"),
+                       paste(or_num(g_("G6", "within")$size), "groups"),
+                       sprintf("%s top-level groups with %s subgroups each",
+                               or_num(g_("G6", "nested")$size), or_num(g_("G6", "nested")$b_per_a)),
+                       paste(ab_(g_("G6", "crossed")), "levels")),
+             n = vapply(c("between", "within", "nested", "crossed"),
+                        function(s) nrow(g_("G6", s)), 1L)))
+rownames(sizes) <- NULL
+stopifnot(sum(sizes$n) == nrow(grid13), !anyNA(sizes$sizes), !grepl("NA", sizes$sizes))
 design <- list(
+  sizes = sizes,
   cells = stats::setNames(as.integer(grid_n), names(grid_n)),
   n_cells = nrow(grid13), R = R13, R_rerun = Rr13b, R13b = R13b, M = M13b, margin = margin)
 

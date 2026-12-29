@@ -618,7 +618,7 @@ test_that("claims: generated message wording follows the evidence", {
   ## warnings point to the summary vignette, which has the sections the messages name
   v <- testthat::test_path("..", "..", "vignettes", "validation-summary.Rmd")
   skip_if_not(file.exists(v))
-  expect_true(any(grepl("^#+ Routes reported as class b throughout a design", readLines(v, warn = FALSE))))
+  expect_true(any(grepl("^#+ Where low coverage cannot be detected from the data", readLines(v, warn = FALSE))))
 })
 
 test_that("claims: limitation and not-validated notes carry their stated text", {
@@ -698,4 +698,15 @@ test_that("claims: NEWS and cran-comments name the preview version that DESCRIPT
   expect_true(any(grepl(paste0("preview builds report version ", ver, "."), n, fixed = TRUE)))
   expect_true(any(grepl(paste0("Preview builds before submission report version ", ver, ";"),
                         readLines(cc, warn = FALSE), fixed = TRUE)))
+})
+
+test_that("claims: the validation summary states the recorded environment of the tight-tolerance tests", {
+  v <- testthat::test_path("..", "..", "vignettes", "validation-summary.Rmd")
+  skip_if_not(file.exists(v), "vignette sources are not available")
+  vs <- gsub("[[:space:]]+", " ", paste(readLines(v, warn = FALSE), collapse = " "))
+  e <- read.dcf(testthat::test_path("oq-environment.dcf"))[1, ]
+  expect_identical(unname(e[c("OS.family", "arch", "BLAS")]), c("Darwin", "aarch64", "reference"))
+  expect_true(grepl(paste0("R ", e[["R"]], " on macOS (Apple silicon) with the reference BLAS, lme4 ", e[["lme4"]],
+                           ", pbkrtest ", e[["pbkrtest"]], ", Matrix ", e[["Matrix"]], ", nloptr ", e[["nloptr"]],
+                           " and numDeriv ", e[["numDeriv"]], "."), vs, fixed = TRUE))
 })

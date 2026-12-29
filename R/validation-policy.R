@@ -686,8 +686,8 @@
                        u$levels, .at_nominal(u$lo, .nominal_of(u)), u$where), collapse = "; "),
          ". The data cannot identify such fits, so every two-sided row with ",
          paste(unique(sprintf("%s at confidence %s", over, lg)), collapse = " or "),
-         " is class b; see vignette(\"validation-summary\"), section \"Routes reported as ",
-         "class b throughout a design\"", end)
+         " is class b; see vignette(\"validation-summary\"), section \"Where low coverage ",
+         "cannot be detected from the data\"", end)
 }
 
 ## ---- GPQ limitation flags ------------------------------------------------------
