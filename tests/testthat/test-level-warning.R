@@ -8,7 +8,8 @@
 # a non-default arm is not validated (class c, one
 # reintervals_validation_message per session per verb, option and level),
 # and any other level is not validated (class c, option "level", one message
-# per session per verb and level). ti_lmm() keeps its (P, level) classes.
+# per session per verb and level). The tolerance intervals have the same rule for
+# pairs of content and confidence (test-pair-classes.R).
 
 level_fits <- local({
   ss <- lme4::sleepstudy
@@ -363,7 +364,7 @@ test_that("the level leaves the interval unchanged: same df, half-width scaled b
   }
 })
 
-test_that("lmm_predict() inherits the classes and messages; ti_lmm() keeps its own level logic", {
+test_that("lmm_predict() inherits the classes and messages; ti_lmm() goes by the pair of content and confidence", {
   f <- level_fits$ri_fixed_slope
   expect_level_message(lmm_predict(f$fit, "confidence", newdata = f$nd, level = 0.975), 0.975)
   f3 <- level_fits$ri_fixed_slope_3
@@ -375,6 +376,9 @@ test_that("lmm_predict() inherits the classes and messages; ti_lmm() keeps its o
   expect_false(any(vapply(x$conds, function(w) is_level_message(w) || !is.null(w$level), TRUE)))
   expect_false(any(grepl("not checked by simulation at confidence", x$notes, fixed = TRUE)))
   x <- level_run(lmm_predict(f$fit, "tolerance", newdata = f$nd, level = 0.975))
+  expect_length(x$conds, 1L)
+  expect_identical(x$conds[[1]]$option, "P and level")
+  expect_identical(x$class, "c")
   expect_false(any(vapply(x$conds, is_level_message, TRUE)))
   expect_false(any(grepl("not checked by simulation at confidence", x$notes, fixed = TRUE)))
 })

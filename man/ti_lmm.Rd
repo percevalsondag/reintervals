@@ -24,7 +24,8 @@ supplies the evaluation point(s). \code{NULL} uses the first model-frame row.}
 
 \item{P}{Content proportion (the population fraction covered). Default 0.95
 (pharma stability work typically passes \code{P = 0.99}). A vector of unique
-values (no \code{NA}) gives one block of rows per value (see Value).}
+values (no \code{NA}) gives one block of rows per value (see Value). The studied
+pairs of \code{P} and confidence are in section "Pairs of content and confidence".}
 
 \item{over}{What the interval covers: \code{"observation"} (default; a proportion
 \code{P} of future observations --- the ordinary tolerance interval) or
@@ -273,25 +274,39 @@ from the per-lot OLS fits of the raw data and ignores the fitted
 random-effects structure: on an independent (\code{||}) random-slope fit it is the
 same as on the correlated (unstructured) fit of the same data.
 }
+\section{Pairs of content and confidence}{
+
+The validation studies ran tolerance intervals at these pairs of content \code{P}
+and confidence \code{level}: 0.90/0.95, 0.95/0.90, 0.95/0.95 and 0.99/0.95. At any other pair the
+interval is computed in the same way, but its rows are class c, for every
+method, side and target, with one \code{reintervals_validation_message} per session
+for each function and pair (\code{option = "P and level"}; the condition carries
+\code{P}, \code{level} and the \code{tested_pairs}).
+\code{options(reintervals.validation_messages = FALSE)} silences the message only.
+\code{\link[=ti_anova_raw]{ti_anova_raw()}} and \code{\link[=ti_gpq_raw]{ti_gpq_raw()}} follow the same rule. The classes in the
+next sections are those at the studied pairs.
+}
+
 \section{Known limitation (GPQ limits)}{
 
 GPQ tolerance-interval rows record \code{attr(., "diagnostics")$limitation_flag};
-the flagged rows are class b in \code{validation_class}, and
+at a studied pair the flagged rows are class b in \code{validation_class}, and
 \code{attr(., "validation_notes")} names the designs with low coverage for each flag
 and the lowest coverage (the interval is unchanged). The class of a default is
 not signaled; \code{method = "gpq"} on a random-intercept model, which is not a
 default, signals one \code{reintervals_validation_warning} per session.
 The flags are set only for the side, target and confidence
-group (below 0.95, or 0.95 and above) where the validation studies found low
-coverage:
+where the validation studies found low coverage. At a pair that was not
+studied, a confidence below 0.95 takes the flags of 0.90, any other those of
+0.95, and the row is class c:
 \itemize{
 \item random-slope models and \code{\link[=ti_gpq_raw]{ti_gpq_raw()}}, one-sided rows (validation study 1):
-\code{"gpq_one_sided_lowconf"} (confidence below 0.95, either target),
-\code{"gpq_one_sided_group_mean"} (confidence 0.95 or above,
+\code{"gpq_one_sided_lowconf"} (confidence 0.90, either target),
+\code{"gpq_one_sided_group_mean"} (confidence 0.95,
 \code{over = "group_mean"}, \code{c_resid = 0} in \code{\link[=ti_gpq_raw]{ti_gpq_raw()}}) and
-\code{"gpq_one_sided_observation"} (confidence 0.95 or above, observation
+\code{"gpq_one_sided_observation"} (confidence 0.95, observation
 target: the upper limit only); lowest coverage
-validation study 1: lowest coverage 0.879 at nominal 0.90 and 0.936 at nominal 0.95. Two-sided rows carry no flag, but not every two-sided setting met the validation criteria: in validation study 1 over = "group_mean", P 0.9, confidence 0.95 had lowest coverage 0.943 at nominal 0.95 (random intercept and slope, 10 lots, staggered entry, inside the observed time range). The data cannot identify such fits, so every two-sided row with over = "group_mean" at confidence 0.95 and above is class b; see vignette("validation-summary"), section "Where low coverage cannot be detected from the data";
+validation study 1: lowest coverage 0.879 at nominal 0.90 and 0.936 at nominal 0.95. Two-sided rows carry no flag, but not every two-sided setting met the validation criteria: in validation study 1 over = "group_mean", P 0.9, confidence 0.95 had lowest coverage 0.943 at nominal 0.95 (random intercept and slope, 10 lots, staggered entry, inside the observed time range). The data cannot identify such fits, so every two-sided row with over = "group_mean" at confidence 0.95 is class b; see vignette("validation-summary"), section "Where low coverage cannot be detected from the data";
 \item random-intercept models (\code{method = "gpq"}, validation study 2):
 \code{"gpq_ri_group_mean"} (\code{over = "group_mean"}, every side, both
 \code{gpq_two_sided} values; the one-way design was tested with two
@@ -318,7 +333,7 @@ intervals are:
 \item the two-sided interval for nested grouping factors with a covariate that
 varies within groups (\code{ems-mls});
 \item the two-sided random-slope GPQ interval with \code{over = "group_mean"} at
-confidence 0.95 and above (also \code{\link[=ti_gpq_raw]{ti_gpq_raw()}} with \code{c_resid = 0}).
+confidence 0.95 (also \code{\link[=ti_gpq_raw]{ti_gpq_raw()}} with \code{c_resid = 0}).
 }
 
 In all other designs a default is class b only where the call or the fit

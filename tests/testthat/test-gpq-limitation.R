@@ -3,7 +3,9 @@
 # class b in validation_class, with one note per call and flag
 # (attr(, "validation_notes")) and the per-row diagnostics field
 # limitation_flag, only for the side, target and confidence group (below
-# 0.95 / 0.95 and above) where the evidence has a failing region. The
+# 0.95 / 0.95 and above) where the evidence has a failing region; at a pair of
+# content and confidence that was not studied the flagged rows are class c
+# (test-pair-classes.R). The
 # random-slope route is the default and is silent; the random-intercept route
 # (method = "gpq", a user choice) signals one reintervals_validation_warning
 # per session.
@@ -63,14 +65,16 @@ test_that("random slope, one-sided, confidence below 0.95: class b, one note per
   }
 })
 
-test_that("random slope, one-sided batch mean at 0.95 or above: class b, one note per call", {
+test_that("random slope, one-sided batch mean: class b at 0.95, one note per call; at an unstudied 0.99 the same flag, class c", {
   skip_if_not_installed("lme4")
   fm <- rs_fit()
   for (lv in c(0.95, 0.99)) for (sd in c("lower", "upper")) {
     r <- collect(ti_lmm(fm, nd, over = "group_mean", sides = sd, level = lv, control = ctl))
     info <- paste(lv, sd)
-    expect_identical(r$class, rep("b", 2), info = info)
-    expect_length(r$notes, 1L)
+    ## P = 0.95 at confidence 0.99 is not a studied pair: class c, with its note
+    off <- lv == 0.99
+    expect_identical(r$class, rep(if (off) "c" else "b", 2), info = info)
+    expect_length(r$notes, 1L + off)
     expect_length(r$warnings, 0L)
     for (x in regions_of("gpq_rs:one_sided", sd, "ge95", "group_mean"))   # old: fixed text msg_gm
       expect_match(r$notes[[1]], x, fixed = TRUE, info = info)
@@ -87,7 +91,7 @@ test_that("random slope: two-sided rows carry no flag (class a, except the unfla
   for (ov in c("observation", "group_mean")) for (lv in c(0.90, 0.95)) {
     r <- collect(ti_lmm(fm, nd, over = ov, sides = "two.sided", level = lv, control = ctl))
     expect_identical(dg(r$value)$limitation_flag, rep(NA_character_, 2), info = paste(ov, lv))
-    ## preview 2: the two-sided group-mean rows at 0.95 and above are class b
+    ## preview 2: the two-sided group-mean rows at 0.95 are class b
     ## on every random-slope fit (numbers$unflagged; test-unflagged-routes.R)
     unfl <- ov == "group_mean" && lv >= 0.95
     expect_length(r$notes, as.integer(unfl))
@@ -95,14 +99,15 @@ test_that("random slope: two-sided rows carry no flag (class a, except the unfla
   }
   for (lv in c(0.95, 0.99)) {
     r <- collect(ti_lmm(fm, nd, over = "observation", sides = "lower", level = lv, control = ctl))
-    expect_length(r$notes, 0L)
-    expect_identical(r$class, rep("a", 2))
+    off <- lv == 0.99                      # P = 0.95 at 0.99: not a studied pair, class c
+    expect_length(r$notes, as.integer(off))
+    expect_identical(r$class, rep(if (off) "c" else "a", 2))
     expect_identical(dg(r$value)$limitation_flag, rep(NA_character_, 2), info = lv)
     ## 1.0.0: the upper limit is flagged (step 13: its units fail at P 0.90, 0.95;
     ## old: no flag)
     u <- collect(ti_lmm(fm, nd, over = "observation", sides = "upper", level = lv, control = ctl))
-    expect_length(u$notes, 1L)
-    expect_identical(u$class, rep("b", 2))
+    expect_length(u$notes, 1L + off)
+    expect_identical(u$class, rep(if (off) "c" else "b", 2))
     expect_identical(dg(u$value)$limitation_flag, rep("gpq_one_sided_observation", 2), info = lv)
   }
   ## the closed-form routes carry no flag

@@ -720,7 +720,9 @@
 #'   where the validation studies found low coverage, as documented in [ti_lmm()]
 #'   (section
 #'   "Known limitation (GPQ limits)"; `c_resid = 0` is the batch-mean target);
-#'   `M` below 20000 makes every row class c.
+#'   `M` below 20000 makes every row class c, and so does a pair of `P` and
+#'   confidence that was not studied (see [ti_lmm()], section "Pairs of content and
+#'   confidence").
 #' @references Oliva-Aviles C, Hauser P (2025). Tolerance intervals under a class of unbalanced linear mixed models.
 #'   *Technometrics* 67(2):193-202. \doi{10.1080/00401706.2024.2407324}
 #' @seealso [ti_lmm()] (from a fitted model), [ti_anova_raw()] (the ANOVA raw
@@ -756,6 +758,7 @@ ti_gpq_raw <- function(y, time, batch, t0, P = 0.95, alpha = NULL, level = NULL,
   attr(out, "M") <- as.integer(control$M)
   out$route_reason <- "method"
   .note_M(control$M)
+  .note_untested_pair("ti_gpq_raw", P, conf)
   .vn_finalize(.unify_intervals(out, model = NULL, kind = "ti", P_value = P,
                                 verb = "ti_gpq_raw()"), vn)
 }

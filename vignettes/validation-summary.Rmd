@@ -431,27 +431,34 @@ tab(x[, c("level", "id", "side", "region")],
     col.names = c("Confidence", "Default", "Side", "Designs with low coverage [variance settings]"))
 ```
 
-Two cases are not validated (class c), because no study covers them:
+Three cases are not validated (class c), because no study covers them:
 
 * a non-default option of `ci_lmm()`, `pi_lmm()` or `new_group_mean_lmm()` at any
   confidence other than 0.95;
-* any other confidence, including one between two studied levels, such as 0.975.
+* any other confidence for these three functions, including one between two studied
+  levels, such as 0.975;
+* a tolerance interval at a pair of content and confidence other than the studied
+  pairs, `r and(sprintf("%.2f/%.2f", ev$tested_pairs$P, ev$tested_pairs$level))`. This
+  holds for `ti_lmm()`, `ti_anova_raw()` and `ti_gpq_raw()`, with every method, side
+  and target.
 
-The interval is computed in the same way, and one message for each function,
-option and level is shown per session. Tolerance intervals do not follow this
-table. Their classes are given by content and confidence in the previous
-section.
+The interval is computed in the same way. One message is shown per session for each
+function, option and level, and for each function and pair. At the studied pairs, the
+class of a tolerance interval follows from the option table of the previous section and
+from the limitations below.
 
 ### Known limitations
 
 The next table gives the designs with low coverage at confidence 0.95, and for
-tolerance intervals also below 0.95, for every class b option and default. The
+tolerance intervals also at 0.90, for every class b option and default. The
 ranges and brackets are as in the previous table.
 
 ```{r limits}
 wl <- ev$warn
-wl$confidence <- ifelse(is.na(wl$P), "0.95",
-                        ifelse(wl$level_group == "lt95", "< 0.95", ">= 0.95"))
+wl$confidence <- sprintf("%.2f", as.numeric(wl$levels))
+at_studied <- wl$confidence == "0.95" | (wl$confidence == "0.90" & !is.na(wl$P))
+stopifnot("the limitations are those at confidence 0.95, and 0.90 for tolerance intervals" =
+            all(at_studied))
 wl$P <- ifelse(is.na(wl$P), "", wl$P)
 wl$study <- vapply(strsplit(wl$study, ", "), function(s) paste(study_no[s], collapse = ", "), "")
 wl$target <- gsub("_", " ", wl$target)
@@ -608,9 +615,9 @@ defined for one grouping factor.
   or c.
 * **Defaults never warn about their class.** A default of class b is reported by
   the column, the note and the footer only.
-* **A confidence level that was not studied** gives one message per session for
-  each function, option and level. The same holds for a non-default option at a
-  confidence other than 0.95. `options(reintervals.validation_messages = FALSE)`
+* **The cases without a study under *Confidence levels*, above** (a level, a
+  non-default option at another level than 0.95, or a pair of content and confidence)
+  give one message per session. `options(reintervals.validation_messages = FALSE)`
   silences these messages and nothing else.
 * **A non-default option of class b or c that the call requests** gives one
   warning per session, on the first call that returns a class b or c row for it.

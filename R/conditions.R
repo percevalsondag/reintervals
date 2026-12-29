@@ -46,7 +46,8 @@
 #                                       value)
 #   +- reintervals_design_warning       a design outside the validated allowlist
 #                                       (class c; every call)
-#   reintervals_validation_message      a confidence level outside the tested set,
+#   reintervals_validation_message      a confidence level (tolerance intervals: a
+#                                       pair of P and level) outside the tested set,
 #                                       or a non-default arm away from 0.95 (once
 #                                       per session per verb, option and level)
 # =============================================================================

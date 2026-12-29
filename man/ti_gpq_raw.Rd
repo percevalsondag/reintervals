@@ -52,7 +52,9 @@ diagnostics attribute carries the same fields as the GPQ rows of \code{\link[=ti
 where the validation studies found low coverage, as documented in \code{\link[=ti_lmm]{ti_lmm()}}
 (section
 "Known limitation (GPQ limits)"; \code{c_resid = 0} is the batch-mean target);
-\code{M} below 20000 makes every row class c.
+\code{M} below 20000 makes every row class c, and so does a pair of \code{P} and
+confidence that was not studied (see \code{\link[=ti_lmm]{ti_lmm()}}, section "Pairs of content and
+confidence").
 }
 \description{
 The Oliva-Aviles & Hauser (2025) generalized-pivotal-

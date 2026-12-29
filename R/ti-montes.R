@@ -218,7 +218,9 @@
 #'   (their `H1`, `H2`), and `beta_hat` (with a time covariate);
 #'   `attr(., "validation_notes")` holds the validation notes. The class and
 #'   the notes are those of the [ti_lmm()] call that computes the same interval
-#'   (`method = "anova-mls"` on the random-intercept model of these data).
+#'   (`method = "anova-mls"` on the random-intercept model of these data); a
+#'   pair of `P` and confidence that was not studied is class c (see [ti_lmm()],
+#'   section "Pairs of content and confidence").
 #' @references Hoffman D (2010). One-sided tolerance limits for balanced and
 #'   unbalanced random effects models. *Technometrics* 52(3):303-312.
 #'   \doi{10.1198/TECH.2010.09171}
@@ -262,6 +264,7 @@ ti_anova_raw <- function(y, time, lot, t0 = NULL, P = 0.95, alpha = NULL,
   native <- .montes_core(y, time, lot, t0, content = P, conf = conf, sides = sides)
   if (!is.null(time)) .warn_extrapolation(t0, time, random = FALSE, var = "t0")
   .ti_anova_raw_notes(y, time, lot, t0, sides, conf)
+  .note_untested_pair("ti_anova_raw", P, conf)
   .vn_finalize(.unify_intervals(native, model = NULL, kind = "ti", P_value = P,
                                 verb = "ti_anova_raw()"), vn)
 }

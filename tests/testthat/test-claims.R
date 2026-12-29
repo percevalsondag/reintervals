@@ -759,7 +759,10 @@ test_that("claims: a group-mean tolerance interval is class b at 0.95 on every m
   k <- function(m, nd, P, level, method)
     caught(ti_lmm(m, nd, P = P, level = level, over = "group_mean", method = method,
                   sides = S3, control = ctl))$class
-  for (P in c(0.90, 0.95, 0.99)) for (level in c(0.90, 0.95)) {
+  tp <- .validation_evidence$tested_pairs                       # the studied pairs
+  expect_setequal(tp$level, c(0.90, 0.95))
+  for (i in seq_len(nrow(tp))) {
+    P <- tp$P[i]; level <- tp$level[i]
     expect_identical(k(f$rs, data.frame(month = 12), P, level, "auto"),
                      if (level == 0.90) c("a", "b", "b") else rep("b", 3))
     expect_identical(k(f$fs, data.frame(Month = 12), P, level, "gpq"), rep("b", 3))
@@ -773,4 +776,12 @@ test_that("claims: a prediction interval at level 0.667 is class c", {
   r <- caught(suppressMessages(pi_lmm(which_fits()$hk, level = 0.667)))
   expect_identical(r$class, "c")
   expect_match(r$notes, "was not checked by simulation at confidence 0.667", fixed = TRUE)
+})
+
+test_that("claims: a tolerance interval at P = 0.667 is class c, with one message per session", {
+  local_validation_notices()
+  hk <- which_fits()$hk
+  expect_message(r <- ti_lmm(hk, P = 0.667), "was not studied", class = "reintervals_validation_message")
+  expect_no_message(ti_lmm(hk, P = 0.667))
+  expect_identical(r$validation_class, "c")
 })

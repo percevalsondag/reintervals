@@ -47,7 +47,9 @@ intermediates are in \code{attr(., "diagnostics")}: \code{df}, \code{n_E}, \code
 (their \code{H1}, \code{H2}), and \code{beta_hat} (with a time covariate);
 \code{attr(., "validation_notes")} holds the validation notes. The class and
 the notes are those of the \code{\link[=ti_lmm]{ti_lmm()}} call that computes the same interval
-(\code{method = "anova-mls"} on the random-intercept model of these data).
+(\code{method = "anova-mls"} on the random-intercept model of these data); a
+pair of \code{P} and confidence that was not studied is class c (see \code{\link[=ti_lmm]{ti_lmm()}},
+section "Pairs of content and confidence").
 }
 \description{
 The published closed-form (ANOVA mean-square / modified

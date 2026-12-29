@@ -293,6 +293,15 @@ universe <- rbind(
                        "slope_ngm_method=reml", "slope_ngm_method=broad-inference",
                        "slope_ngm_method=gpq", "slope_pi_method=fv-anova",
                        "slope_pi_method=hybrid", sep = ";")),
+  ## pairs of content and confidence outside the simulated set (evidence
+  ## tested_pairs): the tolerance intervals compute with their own route, class c;
+  ## the classes and the message are test-pair-classes.R
+  u("pair=untested", "P and level (ti_lmm, ti_anova_raw, ti_gpq_raw)",
+    ev$classes$value[ev$classes$option == "P and level (ti_lmm, ti_anova_raw, ti_gpq_raw)"], TRUE,
+    "P and level (ti_lmm, ti_anova_raw, ti_gpq_raw)",
+    ev$classes$value[ev$classes$option == "P and level (ti_lmm, ti_anova_raw, ti_gpq_raw)"],
+    alias_of = "the default tolerance routes",
+    alias_keys = "ti_method=auto:anova-mls;ti_method=auto:ems-mls;ti_method=auto:gpq-rs"),
   u("fn=ti_anova_raw", "ti_anova_raw()", "the exported anova-mls engine", FALSE,
     cls_fixed = "-: not in the class table"),
   u("fn=ti_gpq_raw", "ti_gpq_raw()", "the exported GPQ engine", FALSE,

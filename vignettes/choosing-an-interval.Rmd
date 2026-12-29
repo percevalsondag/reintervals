@@ -19,13 +19,9 @@ cls <- function(o, v) ev$classes$class[ev$classes$option == o & ev$classes$value
 lots <- function(id) max(as.numeric(unlist(strsplit(ev$warn$sizes[ev$warn$id == id], ","))))
 and_list <- function(x) paste(paste(x[-length(x)], collapse = ", "), "and", x[length(x)])
 tested_levels <- and_list(sprintf("%.2f", ev$tested_levels$pi_lmm))
-ti_pairs <- local({
-  x <- ev$classes$tested[ev$classes$option == "method (ti_lmm)" & startsWith(ev$classes$value, "auto: ")]
-  p <- unique(lapply(regmatches(x, gregexpr("\\([0-9.]+, [0-9.]+\\)", x)), sort))
-  stopifnot("the default tolerance intervals share the tested pairs" = length(p) == 1L)
-  and_list(gsub("[()]", "", sub(", ", "/", p[[1]])))
-})
+ti_pairs <- and_list(sprintf("%.2f/%.2f", ev$tested_pairs$P, ev$tested_pairs$level))
 stopifnot("beta = 0.667 is not a tested level" = !any(abs(ev$tested_levels$pi_lmm - 0.667) < 1e-6))
+stopifnot("P = 0.667 is in no tested pair" = !any(abs(ev$tested_pairs$P - 0.667) < 1e-6))
 stopifnot("no option of the random-slope prediction interval is class a" =
             all(ev$classes$class[ev$classes$option == "slope_pi_method"] != "a"))
 stopifnot("the non-default options shown as class b are class b" =
@@ -129,7 +125,8 @@ This is a tolerance interval. It has two settings:
 The choice of P and confidence is a risk decision, not a statistical one. The
 published example of Montes, Burdick & Leblond (2019) uses P = 0.99 and confidence
 0.95. The simulation studies covered these pairs of content and confidence:
-`r ti_pairs`.
+`r ti_pairs`. At any other pair the result is class c, and a message
+says so once per session.
 
 ```{r which-spec}
 at12 <- data.frame(Month = 12)
@@ -191,10 +188,10 @@ The interval concerns the true mean of the batch, without measurement error. The
 average of a few results on that batch varies more.
 
 The tolerance interval of the batch means, `ti_lmm(over = "group_mean")`, covers at
-least a proportion P of all batch means, rather than one batch. At confidence 0.95 it is class b
-for every model that has it: random-slope models, and models with one grouping factor
-with `method = "gpq"`. At confidence 0.90 only the two-sided interval of a
-random-slope model is class a.
+least a proportion P of all batch means, rather than one batch. At the studied pairs with
+confidence 0.95 it is class b for every model that has it: random-slope models, and models with one grouping factor
+with `method = "gpq"`. At the studied pair with confidence 0.90 only the two-sided
+interval of a random-slope model is class a.
 
 ### Total error of an assay method
 
@@ -231,8 +228,9 @@ that passes with the beta-expectation interval can fail with the beta-content
 interval, so the protocol must name the interval type, beta and the confidence.
 
 The simulation studies covered prediction intervals at the levels
-`r tested_levels`. A level of beta = 0.667 was not studied, so the result is
-class c.
+`r tested_levels`, and tolerance intervals at the pairs of content and confidence
+given under *Release and specification limits*. A value of beta = 0.667 was not
+studied, so the result is class c with either interval.
 
 ## Common models
 

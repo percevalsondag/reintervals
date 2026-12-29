@@ -440,21 +440,33 @@
 #' random-effects structure: on an independent (`||`) random-slope fit it is the
 #' same as on the correlated (unstructured) fit of the same data.
 #'
+#' @section Pairs of content and confidence:
+#' The validation studies ran tolerance intervals at these pairs of content `P`
+#' and confidence `level`: `r .tested_pairs_text()`. At any other pair the
+#' interval is computed in the same way, but its rows are class c, for every
+#' method, side and target, with one `reintervals_validation_message` per session
+#' for each function and pair (`option = "P and level"`; the condition carries
+#' `P`, `level` and the `tested_pairs`).
+#' `options(reintervals.validation_messages = FALSE)` silences the message only.
+#' [ti_anova_raw()] and [ti_gpq_raw()] follow the same rule. The classes in the
+#' next sections are those at the studied pairs.
+#'
 #' @section Known limitation (GPQ limits):
 #' GPQ tolerance-interval rows record `attr(., "diagnostics")$limitation_flag`;
-#' the flagged rows are class b in `validation_class`, and
+#' at a studied pair the flagged rows are class b in `validation_class`, and
 #' `attr(., "validation_notes")` names the designs with low coverage for each flag
 #' and the lowest coverage (the interval is unchanged). The class of a default is
 #' not signaled; `method = "gpq"` on a random-intercept model, which is not a
 #' default, signals one `reintervals_validation_warning` per session.
 #' The flags are set only for the side, target and confidence
-#' group (below 0.95, or 0.95 and above) where the validation studies found low
-#' coverage:
+#' where the validation studies found low coverage. At a pair that was not
+#' studied, a confidence below 0.95 takes the flags of 0.90, any other those of
+#' 0.95, and the row is class c:
 #' * random-slope models and [ti_gpq_raw()], one-sided rows (validation study 1):
-#'   `"gpq_one_sided_lowconf"` (confidence below 0.95, either target),
-#'   `"gpq_one_sided_group_mean"` (confidence 0.95 or above,
+#'   `"gpq_one_sided_lowconf"` (confidence 0.90, either target),
+#'   `"gpq_one_sided_group_mean"` (confidence 0.95,
 #'   `over = "group_mean"`, `c_resid = 0` in [ti_gpq_raw()]) and
-#'   `"gpq_one_sided_observation"` (confidence 0.95 or above, observation
+#'   `"gpq_one_sided_observation"` (confidence 0.95, observation
 #'   target: the upper limit only); lowest coverage
 #'   `r .warn_text_example("gpq_rs")`. `r .gpq_rs_two_sided_text(end = "")`;
 #' * random-intercept models (`method = "gpq"`, validation study 2):
@@ -479,7 +491,7 @@
 #' * the two-sided interval for nested grouping factors with a covariate that
 #'   varies within groups (`ems-mls`);
 #' * the two-sided random-slope GPQ interval with `over = "group_mean"` at
-#'   confidence 0.95 and above (also [ti_gpq_raw()] with `c_resid = 0`).
+#'   confidence 0.95 (also [ti_gpq_raw()] with `c_resid = 0`).
 #'
 #' In all other designs a default is class b only where the call or the fit
 #' shows that low coverage was found. See `vignette("validation-summary")`,
@@ -556,7 +568,8 @@
 #'   supplies the evaluation point(s). `NULL` uses the first model-frame row.
 #' @param P Content proportion (the population fraction covered). Default 0.95
 #'   (pharma stability work typically passes `P = 0.99`). A vector of unique
-#'   values (no `NA`) gives one block of rows per value (see Value).
+#'   values (no `NA`) gives one block of rows per value (see Value). The studied
+#'   pairs of `P` and confidence are in section "Pairs of content and confidence".
 #' @param over What the interval covers: `"observation"` (default; a proportion
 #'   `P` of future observations --- the ordinary tolerance interval) or
 #'   `"group_mean"` (a proportion `P` of new group means --- the batch-mean
@@ -666,6 +679,7 @@ ti_lmm <- function(model, newdata = NULL, P = 0.95,
                           two_sided = two_sided)
     out <- .ti_step13b_na(out)
     .note_uncovered_design(model)   # a design outside the simulated set
+    .note_untested_pair("ti_lmm", P, conf)
     return(.vn_finalize(.unify_intervals(out, model, kind = "ti", P_value = out$content), vn))
   }
 
@@ -683,6 +697,7 @@ ti_lmm <- function(model, newdata = NULL, P = 0.95,
                            two_sided = two_sided)
     out <- .ti_step13b_na(out)
     .note_uncovered_design(model)   # a design outside the simulated set
+    .note_untested_pair("ti_lmm", P, conf)
     return(.vn_finalize(.unify_intervals(out, model, kind = "ti", P_value = out$content), vn))
   }
 
@@ -767,6 +782,7 @@ ti_lmm <- function(model, newdata = NULL, P = 0.95,
     out <- .ti_step13b(out, model, newdata, P_row = rep(P, nrow(out)), n_combos = 1L,
                        control = control, target = target)
     .note_uncovered_design(model)
+    .note_untested_pair("ti_lmm", P, conf)
     return(.vn_finalize(.unify_intervals(out, model, kind = "ti", P_value = P,
                                          method_tag = tag), vn))
   }
@@ -780,5 +796,6 @@ ti_lmm <- function(model, newdata = NULL, P = 0.95,
   out <- .ti_step13b(out, model, newdata, P_row = P_row, n_combos = nrow(combos),
                      control = control, target = target)
   .note_uncovered_design(model)
+  .note_untested_pair("ti_lmm", P, conf)
   .vn_finalize(.unify_intervals(out, model, kind = "ti", P_value = P_row, method_tag = tag), vn)
 }

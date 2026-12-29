@@ -685,8 +685,8 @@ cat(sprintf("level classes: %d rows (%d defaults x %d levels x 3 sides), agree w
 ## every default arm of the verb was decided (13c PREREG D5). ci_lmm(),
 ## pi_lmm() and new_group_mean_lmm() report class c for a requested level not
 ## among them, with one reintervals_validation_message per session per verb
-## and level (.note_untested_level(), R/validation-policy.R); ti_lmm() keeps its (P,
-## level) classes.
+## and level (.note_untested_level(), R/validation-policy.R); the tolerance
+## intervals follow the tested (P, level) pairs below.
 verb_of_unit <- c(ci_lmm = "CI", pi_lmm = "PI", new_group_mean_lmm = "NGM")
 tested_levels <- lapply(verb_of_unit, function(v) {
   x <- level_classes[level_classes$verb == v, ]
@@ -712,6 +712,32 @@ cls <- rbind(cls, data.frame(option = "level (non-default arms of ci_lmm, pi_lmm
   default = FALSE, class = "c", tested = "not simulated",
   evidence = paste0("validation study 3 decided the defaults only; the other options ran at confidence ",
                     "0.95 (validation studies 1 and 2); class c, one message per session (reintervals_validation_message)"),
+  stringsAsFactors = FALSE))
+
+## The tested pairs of content and confidence of the tolerance intervals: every
+## tolerance-interval unit group of steps 13 and 13b (study, route, target and
+## side) ran the same pairs (the script stops if one did not). ti_lmm(),
+## ti_anova_raw() and ti_gpq_raw() report class c at any other pair, on every
+## route and target, with one reintervals_validation_message per session per
+## verb and pair (.note_untested_pair(), R/validation-policy.R).
+ti_units <- units[!is.na(units$P), ]
+pairs_of <- function(x) {
+  p <- unique(x[, c("P", "level")]); p <- p[order(p$P, p$level), ]
+  rownames(p) <- NULL
+  p
+}
+tested_pairs <- pairs_of(ti_units)
+stopifnot(nrow(ti_units) > 0L, nrow(tested_pairs) > 0L,
+          all(vapply(split(ti_units, paste(ti_units$study, ti_units$H, ti_units$arm,
+                                           ti_units$target, ti_units$side, sep = "|")),
+                     function(x) isTRUE(all.equal(pairs_of(x), tested_pairs)), TRUE)))
+cls <- rbind(cls, data.frame(option = "P and level (ti_lmm, ti_anova_raw, ti_gpq_raw)",
+  value = paste("content/confidence pair other than",
+                paste(sprintf("%.2f/%.2f", tested_pairs$P, tested_pairs$level), collapse = ", ")),
+  default = TRUE, class = "c", tested = "not simulated",
+  evidence = sprintf(paste0("every tolerance-interval unit ran at these pairs (validation studies 1 and 2, ",
+                            "%d units); class c, one message per session (reintervals_validation_message)"),
+                     nrow(ti_units)),
   stringsAsFactors = FALSE))
 
 ## ---- limitation rows of every class-b value and of the failing defaults --------
@@ -1133,6 +1159,7 @@ stopifnot(setequal(rkey(regions), c(rkey(warn_rows), rkey(level_warn))),
 ev <- list(meta = meta, classes = cls, limits = limits, warn = warn_rows, regions = regions,
            numbers = num,
            covered_designs = covered, tested_levels = tested_levels,
+           tested_pairs = tested_pairs,
            level_classes = level_classes, level_warn = level_warn)
 
 ## ---- outputs -------------------------------------------------------------------------

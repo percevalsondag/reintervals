@@ -15,7 +15,9 @@
 #
 #   a default (class a or b at its tested level and side)     silent
 #   a confidence level outside the tested set, or a
-#     non-default arm away from 0.95 (class c by level)       one message per
+#     non-default arm away from 0.95 (class c by level),
+#     a tolerance interval at a (P, level) pair outside
+#     the tested pairs (class c)                              one message per
 #                                                             session per (verb,
 #                                                             option, level),
 #                                                             class

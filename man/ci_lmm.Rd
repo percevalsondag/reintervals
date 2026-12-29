@@ -202,7 +202,7 @@ interval with the same construction and df; its rows are class c, with
 one \code{reintervals_validation_message} per session for each verb and level
 (\code{option = "level"}; the condition carries the untested \code{level} and the
 \code{tested_levels}). The design warnings do not depend on the level.
-\code{\link[=ti_lmm]{ti_lmm()}} keeps its own classes by content and confidence.
+\code{\link[=ti_lmm]{ti_lmm()}} follows the same rule for pairs of content and confidence.
 
 The validation studies did not simulate these random-intercept designs, for which
 the package has no variance decomposition: two crossed factors without their

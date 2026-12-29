@@ -32,7 +32,7 @@
 #'
 #' A non-default option of class b is class b on every row, whatever the
 #' design, for the sides (and, for tolerance intervals, the target and the
-#' confidence group, below 0.95 or 0.95 and above) where the studies found low
+#' confidence) where the studies found low
 #' coverage. Its warning carries `limitation = "<option>:<value>"`.
 #' Defaults are classed by region: a default is class b only where the studies
 #' found low coverage, and on every row of a design where that region cannot be
@@ -83,6 +83,7 @@
 #' | A default at a tested level, validated there | `"a"` | none |
 #' | A default at a tested level where the studies found low coverage (for example `slope_pi_method = "reml"`, or `ngm_method = "package"` with few lots), or in a design where that region cannot be detected from the data | `"b"` | none |
 #' | A level outside the tested set, or a non-default option at a level other than 0.95 | `"c"` | one message per session for each verb, option and level |
+#' | A tolerance interval at a pair of content and confidence (`P`/`level`) other than the studied pairs `r .tested_pairs_text()` | `"c"` | one message per session for each function and pair |
 #' | A requested non-default option (in `control` or by `method`) that is validated with limitations or not validated | its class | one warning per session for each option and value, on the first call that returns a row of class b or c for it |
 #' | A design outside the simulated set | `"c"` | one warning on every call |
 #' | A refused design or option | --- | an error |
@@ -1083,7 +1084,7 @@ print.lmm_interval <- function(x, ...) {
 #' one `reintervals_validation_message` per session for each verb and level
 #' (`option = "level"`; the condition carries the untested `level` and the
 #' `tested_levels`). The design warnings do not depend on the level.
-#' [ti_lmm()] keeps its own classes by content and confidence.
+#' [ti_lmm()] follows the same rule for pairs of content and confidence.
 #'
 #' The validation studies did not simulate these random-intercept designs, for which
 #' the package has no variance decomposition: two crossed factors without their

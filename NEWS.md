@@ -100,9 +100,10 @@ study decision files by `data-raw/validation/make_evidence.R`.
   printing a result adds a footer line when some row is class b or c. The
   classes come from the same evidence as the warnings of the development
   versions. A default is never signaled, whatever its class. A confidence
-  level outside the tested set, or a non-default option at a level other than
-  0.95, gives one message of class `reintervals_validation_message` per
-  session for each verb, option and level;
+  level outside the tested set, a non-default option at a level other than
+  0.95, or a tolerance interval at a pair of content and confidence outside the
+  tested pairs, gives one message of class `reintervals_validation_message` per
+  session for each verb, option and level (or pair);
   `options(reintervals.validation_messages = FALSE)` silences these messages
   and nothing else. A requested non-default option of class b or c (in `control` or
   by `method`) gives one warning of class
@@ -121,7 +122,7 @@ study decision files by `data-raw/validation/make_evidence.R`.
   `method = "auto"` with `anova-mls` on fixed-slope designs and with `ems-mls` on
   nested designs with a within-group covariate, and the two-sided random-slope GPQ
   group-mean
-  interval at confidence 0.95 and above (also `ti_gpq_raw()` with
+  interval at confidence 0.95 (also `ti_gpq_raw()` with
   `c_resid = 0`). Every row of these defaults in these designs is now class b, for
   the side, target and confidence concerned, silently, with a note saying why; the
   notes of the observable signs are kept. In other designs the same defaults are
@@ -130,7 +131,7 @@ study decision files by `data-raw/validation/make_evidence.R`.
   cannot be detected from the data*. The interval values are unchanged.
 * Every non-default option value is now in one of three classes, computed from the
   study results: **validated** (class a), **validated with limitations** (class b on
-  every row, whatever the design, for the sides, targets and confidence groups where
+  every row, whatever the design, for the sides, targets and confidence levels where
   the studies found low coverage, with a note naming the designs and the lowest
   coverage) and **not validated** (class c: `reroute = TRUE`,
   `pi_df = "ratio-guard"` with `pi_df_ratio` outside [1.25, 1.5], `M` below
@@ -159,7 +160,7 @@ study decision files by `data-raw/validation/make_evidence.R`.
   `"gpq_ri_group_mean"` (random-intercept group-mean target),
   `"gpq_ri_observation"` (two-sided `"approx"`, random intercept) and
   `"gpq_one_sided_observation"` (random-slope upper one-sided limits at
-  confidence 0.95 or above, validation study 1). The random-intercept one-sided
+  confidence 0.95, validation study 1). The random-intercept one-sided
   observation-target limits pass in validation study 2 and carry no flag.
 * **Removed:** the provisional MLS tolerance-interval predicate warning
   (`ti_R > ti_warn_R` and `ti_df_T >= ti_warn_dfT`; validation study 2
@@ -212,8 +213,15 @@ study decision files by `data-raw/validation/make_evidence.R`.
   carries the untested levels and the tested ones, read from the evidence
   (`data-raw/validation/make_evidence.R`, new class-c row "level"). The
   interval values are unchanged: the df does not depend on the level, which
-  enters only through the t quantile. `ti_lmm()` keeps its classes by content
-  and confidence.
+  enters only through the t quantile.
+* **Pairs of content and confidence outside the simulated set are class c.** The
+  validation studies ran tolerance intervals at the pairs (`P`/`level`) 0.90/0.95,
+  0.95/0.90, 0.95/0.95 and 0.99/0.95. `ti_lmm()` (and `lmm_predict()` through it),
+  `ti_anova_raw()` and `ti_gpq_raw()` report class c for the rows at any other pair,
+  for every method, side and target, with one `reintervals_validation_message` per
+  session for each function and pair (option `"P and level"`; the condition carries
+  the pair and the tested pairs, read from the evidence, new class-c row
+  "P and level"). The interval values are unchanged.
 * **Validation at confidence 0.80, 0.90 and 0.99 (validation study 3).** A third
   simulation study tested the six defaults of `ci_lmm()`, `pi_lmm()`
   and `new_group_mean_lmm()` at these levels by recomputing the stored

@@ -337,7 +337,7 @@ applies are class c.
 
 A non-default option of class b is class b on every row, whatever the
 design, for the sides (and, for tolerance intervals, the target and the
-confidence group, below 0.95 or 0.95 and above) where the studies found low
+confidence) where the studies found low
 coverage. Its warning carries \code{limitation = "<option>:<value>"}.
 Defaults are classed by region: a default is class b only where the studies
 found low coverage, and on every row of a design where that region cannot be
@@ -388,6 +388,7 @@ source that applies to it (c, then b, then a).\tabular{lll}{
    A default at a tested level, validated there \tab \code{"a"} \tab none \cr
    A default at a tested level where the studies found low coverage (for example \code{slope_pi_method = "reml"}, or \code{ngm_method = "package"} with few lots), or in a design where that region cannot be detected from the data \tab \code{"b"} \tab none \cr
    A level outside the tested set, or a non-default option at a level other than 0.95 \tab \code{"c"} \tab one message per session for each verb, option and level \cr
+   A tolerance interval at a pair of content and confidence (\code{P}/\code{level}) other than the studied pairs 0.90/0.95, 0.95/0.90, 0.95/0.95 and 0.99/0.95 \tab \code{"c"} \tab one message per session for each function and pair \cr
    A requested non-default option (in \code{control} or by \code{method}) that is validated with limitations or not validated \tab its class \tab one warning per session for each option and value, on the first call that returns a row of class b or c for it \cr
    A design outside the simulated set \tab \code{"c"} \tab one warning on every call \cr
    A refused design or option \tab --- \tab an error \cr

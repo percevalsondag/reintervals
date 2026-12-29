@@ -28,7 +28,9 @@
 # decided the default arms of the coverage verbs at 0.80, 0.90 and 0.99: at
 # those levels a default is reported by its class there (.note_level_classes),
 # the other arms are not validated, and any other level is not validated
-# (.note_untested_level).
+# (.note_untested_level). The tolerance-interval classes hold at the pairs of
+# content and confidence that the studies ran; every other pair is not validated
+# (.note_untested_pair).
 # =============================================================================
 
 ## the confidence group of a tolerance-interval row (the decision grid tested
@@ -346,8 +348,8 @@
 ## steps 13 and 13b, 0.80, 0.90 and 0.99 in step 13c) are class c, with one
 ## reintervals_validation_message per session per verb and level.
 ## The condition carries option "level", the class-c row of the evidence table
-## (`value`), the verb, the untested level and the tested ones. ti_lmm() has
-## its own (P, level) classes and does not use this.
+## (`value`), the verb, the untested level and the tested ones. The tolerance
+## intervals have the same rule for (P, level) pairs (.note_untested_pair).
 .note_untested_level <- function(kind, level) {
   verb <- switch(kind, CI = "ci_lmm", PI = "pi_lmm", new_group_mean = "new_group_mean_lmm")
   tested <- .validation_evidence$tested_levels[[verb]]
@@ -366,6 +368,50 @@
            data = list(option = "level", value = if (length(row)) row[[1L]] else NA_character_,
                        verb = verb, level = l, tested_levels = tested))
   }
+  invisible(NULL)
+}
+
+## A pair of content and confidence in words: "0.99/0.95" (P first).
+.fmt_pairs <- function(P, level) {
+  paste0(vapply(P, .fmt_levels, ""), "/", vapply(level, .fmt_levels, ""))
+}
+
+## The studied pairs of content and confidence, in words, for the messages, the
+## help pages and the vignettes: "0.90/0.95, 0.95/0.90, 0.95/0.95 and 0.99/0.95".
+.tested_pairs_text <- function() {
+  tp <- .validation_evidence$tested_pairs
+  .or_list(.fmt_pairs(tp$P, tp$level), "and")
+}
+
+## Pairs of content and confidence outside the simulated set, on the tolerance
+## intervals (ti_lmm(), ti_anova_raw(), ti_gpq_raw(); every route and target):
+## the rows at a (P, level) pair that is not among the pairs that the
+## validation studies ran (.validation_evidence$tested_pairs, generated from the
+## study rows) are class c, with one reintervals_validation_message per session
+## per verb and pair. The text does not name the verb, so that a raw engine and
+## the ti_lmm() call of the same interval carry the same notes. The condition
+## carries option "P and level", the class-c row of the evidence table
+## (`value`), the verb, the pair and the tested pairs. The notes of the other
+## sources (e.g. a limitation of the route) are kept: a row takes the worst class.
+.note_untested_pair <- function(verb, P, level) {
+  tp <- .validation_evidence$tested_pairs
+  g <- expand.grid(P = unique(P), level = unique(level))
+  off <- g[!mapply(function(p, l) any(abs(tp$P - p) <= 1e-9 & abs(tp$level - l) <= 1e-9),
+                   g$P, g$level), , drop = FALSE]
+  cl <- .validation_evidence$classes
+  row <- cl$value[cl$option == "P and level (ti_lmm, ti_anova_raw, ti_gpq_raw)"]
+  for (i in seq_len(nrow(off))) local({
+    p <- off$P[i]; l <- off$level[i]; pair <- .fmt_pairs(p, l)
+    .vnote(paste0("The validation studies ran tolerance intervals only at content and ",
+                  "confidence pairs (P/level) ", .tested_pairs_text(), ". The pair ", pair,
+                  " was not studied, so rows at this pair are ", .class_phrase[["c"]], ". ",
+                  .details_text),
+           class = "c",
+           rows = function(o) abs(o$P - p) <= 1e-9 & abs(o$level - l) <= 1e-9,
+           signal = "message", key = c(verb, "P and level", pair),
+           data = list(option = "P and level", value = if (length(row)) row[[1L]] else NA_character_,
+                       verb = verb, P = p, level = l, tested_pairs = tp))
+  })
   invisible(NULL)
 }
 
@@ -601,7 +647,8 @@
 .note_unflagged <- function(route, blocks, target, rows) {
   for (u in .unflagged_groups(route, blocks, target)) {
     lg <- u$level_group[1]; sd <- u$side[1]
-    conf_txt <- if (lg == "lt95") "below 0.95" else "0.95 and above"
+    ## the studied confidence of the group (0.90 or 0.95)
+    conf_txt <- .or_list(sprintf("%.2f", sort(unique(.nominal_of(u)))), "and")
     tx <- .unflagged_text[[paste(route, u$block[1], sep = "|")]]
     if (is.null(tx)) .abort_internal("no text for ", route, " on ", u$block[1])
     x <- u[which.min(u$lo), ]
@@ -679,7 +726,7 @@
   u <- u[u$route == "gpq_rs:two_sided", , drop = FALSE]
   if (!nrow(u)) return(paste0("Two-sided rows met the validation criteria and carry no flag", end))
   over <- ifelse(u$target == "group_mean", "over = \"group_mean\"", "over = \"observation\"")
-  lg <- ifelse(u$level_group == "lt95", "below 0.95", "0.95 and above")
+  lg <- sprintf("%.2f", .nominal_of(u))
   paste0("Two-sided rows carry no flag, but not every two-sided setting met the ",
          "validation criteria: in ", .study_label(u), " ",
          paste(sprintf("%s, P %s, confidence %s had lowest coverage %s (%s)", over, u$P,
