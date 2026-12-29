@@ -3,6 +3,7 @@ BG
 BIP
 Biometrics
 Biopharmaceutical
+Boulanger
 Burdick
 CInew
 DGP
@@ -21,9 +22,12 @@ GPQ
 Graybill
 GxP
 HK
+Harmonisation
 Hauser
 Hessians
 Hoyer
+Huu
+ICH
 Iyer
 JH
 JPT
@@ -38,8 +42,11 @@ NIST
 ORCID
 Oliva
 PDA
+Ph
+Pharmacopeia
 RK
 RO
+SFSTP
 SG
 Satterthwaite
 Shao
@@ -72,6 +79,7 @@ et
 fallbacks
 fv
 intraclass
+jpba
 lme
 lmerMod
 lmerTest
@@ -86,6 +94,7 @@ numDeriv's
 pbkrtest
 pdajpst
 pharma
+poolability
 pre
 selectable
 th

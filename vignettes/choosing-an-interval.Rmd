@@ -17,6 +17,17 @@ old <- options(width = 90)
 ev <- utils::getFromNamespace(".validation_evidence", "reintervals")
 cls <- function(o, v) ev$classes$class[ev$classes$option == o & ev$classes$value == v]
 lots <- function(id) max(as.numeric(unlist(strsplit(ev$warn$sizes[ev$warn$id == id], ","))))
+and_list <- function(x) paste(paste(x[-length(x)], collapse = ", "), "and", x[length(x)])
+tested_levels <- and_list(sprintf("%.2f", ev$tested_levels$pi_lmm))
+ti_pairs <- local({
+  x <- ev$classes$tested[ev$classes$option == "method (ti_lmm)" & startsWith(ev$classes$value, "auto: ")]
+  p <- unique(lapply(regmatches(x, gregexpr("\\([0-9.]+, [0-9.]+\\)", x)), sort))
+  stopifnot("the default tolerance intervals share the tested pairs" = length(p) == 1L)
+  and_list(gsub("[()]", "", sub(", ", "/", p[[1]])))
+})
+stopifnot("beta = 0.667 is not a tested level" = !any(abs(ev$tested_levels$pi_lmm - 0.667) < 1e-6))
+stopifnot("no option of the random-slope prediction interval is class a" =
+            all(ev$classes$class[ev$classes$option == "slope_pi_method"] != "a"))
 stopifnot("the non-default options shown as class b are class b" =
             cls("ci_df", "satterthwaite") == "b" &&
             cls("method (ti_lmm)", "gpq (random intercept)") == "b" &&
@@ -29,14 +40,197 @@ stopifnot("the options shown as class c are class c" =
 ```
 
 `reintervals` picks the method of each interval from the fitted model. This
-vignette lists the method used for each model, the options that change it, and
-the models that are refused or not validated. For an introduction to the four
-intervals, see `vignette("getting-started")`.
+vignette starts with the question that each interval answers. It then lists the
+method used for each model, the options that change it, and the models that are
+refused or not validated. For an introduction to the four intervals, see `vignette("getting-started")`.
 
 ```{r packages, message = FALSE}
 library(reintervals)
 library(lme4)
 ```
+
+## Which interval answers which question?
+
+Each case below starts from a question, names the interval that answers it, and
+gives the call. The `validation_class` column shows how well the interval performed
+in the simulation studies. Class a means that the studies found no low coverage for
+this interval. Class b means that coverage was too low in some designs, and
+`attr(x, "validation_notes")` says which.
+
+The examples use three fits: `r nlevels(factor(mbl_appendix_a$Lot))` lots with a
+common slope (Montes, Burdick & Leblond 2019), `r nlevels(factor(stability_rs$lot))`
+simulated lots with one slope per lot, and `r nlevels(factor(hk_assay$run))` assay runs
+with `r max(hk_assay$replicate)` replicates each (Hoffman & Kringle 2007).
+
+```{r which-fits}
+fit    <- lmer(Y ~ Month + (1 | Lot), data = mbl_appendix_a)
+fit_rs <- lmer(assay ~ month + (month | lot), data = stability_rs)
+fit_hk <- lmer(conc ~ 1 + (1 | run), data = hk_assay)
+```
+
+| Question | Interval | Function |
+|---|---|---|
+| Is the mean of the process still within the limit at month t? | one-sided confidence bound | `ci_lmm()` |
+| Is the mean of a future lot still within the limit at month t? | one-sided new-group-mean bound | `new_group_mean_lmm()` |
+| Which limits contain most future results? | tolerance interval | `ti_lmm()` |
+| Where will the next single result fall? | prediction interval | `pi_lmm()` |
+| Where will the mean of the next batch fall? | new-group-mean interval | `new_group_mean_lmm()` |
+| Will the assay return results close enough to the truth? | prediction or tolerance interval | `pi_lmm()`, `ti_lmm()` |
+
+### Shelf life
+
+**Question.** Until which month does the mean stay within the acceptance limit?
+
+ICH Q1E (2003) compares a 95% confidence limit for the mean with the acceptance
+criterion. The limit is one-sided for an attribute known to increase or to decrease,
+and two-sided when the attribute may change in either direction. The shelf life is
+supported up to the month where the confidence limit meets the criterion. For an
+attribute that decreases, this is the lower limit:
+
+```{r which-shelf-ci}
+ci_lmm(fit_rs, newdata = data.frame(month = 24), sides = "lower")
+```
+
+This limit concerns the mean over all lots. In this model the lots are a random
+sample of the process. The evaluation in ICH Q1E treats the batches as fixed. The two
+analyses answer slightly different questions. Under ICH Q1E, batches are pooled only
+if a poolability test at the 0.25 significance level supports it.
+
+**The mean of a new lot.** The mean of the process can stay above the limit while
+the mean of one future lot does not. The new-group-mean bound covers one new lot:
+
+```{r which-shelf-ngm}
+new_group_mean_lmm(fit_rs, newdata = data.frame(month = 24), sides = "lower")
+```
+
+The second limit is lower, because it includes the variation between lots. At
+confidence 0.95 the classes are:
+
+| Model | Confidence bound | New-group-mean bound |
+|---|---|---|
+| Random slope | class `r cls("slope_ci_df", "k-minus-1")` | class `r cls("slope_ngm_method", "fv-anova")` |
+| Random intercept and fixed slope | class `r cls("ci_df", "capped-kr")` | class a; class b for some limits with `r lots("ngm_method:package")` lots or fewer (the result reports which) |
+
+* The limits hold at one month at a time. They are not a band for the whole curve.
+* A month after the last measurement is an extrapolation, and the call warns. ICH
+  Q1E restricts how far a shelf life may be extrapolated.
+
+### Release and specification limits
+
+**Question.** Which limits will contain at least a proportion P of future results?
+
+This is a tolerance interval. It has two settings:
+
+* **`P`, the content**: the proportion of results that the limits must contain. A
+  higher P gives wider limits.
+* **`level`, the confidence**: how sure the statement must be, given that the
+  variances are estimated from few lots. A higher confidence gives wider limits.
+
+The choice of P and confidence is a risk decision, not a statistical one. The
+published example of Montes, Burdick & Leblond (2019) uses P = 0.99 and confidence
+0.95. The simulation studies covered these pairs of content and confidence:
+`r ti_pairs`.
+
+```{r which-spec}
+at12 <- data.frame(Month = 12)
+ti_lmm(fit, newdata = at12, P = 0.99, sides = c("two.sided", "lower"))
+```
+
+The two-sided default is class b here because the lots have different schedules. In
+such designs low coverage occurred for some variance settings, and the data do not
+show whether they apply. The GPQ content interval is an alternative that met the
+validation criteria for single results:
+
+```{r which-spec-gpq}
+ti_lmm(fit, newdata = at12, P = 0.99, method = "gpq",
+       control = lmm_interval_control(seed = 1, gpq_two_sided = "content"))
+```
+
+It is a Monte Carlo method. Fix the seed for a reproducible limit, and keep the
+default `r lmm_interval_control()$M` draws (`M`).
+
+The class can also differ between the sides, as on the random-slope example:
+
+```{r which-spec-rs}
+ti_lmm(fit_rs, newdata = data.frame(month = 12), P = 0.95,
+       sides = c("two.sided", "lower", "upper"), control = lmm_interval_control(seed = 1))
+```
+
+A tolerance interval describes what the process delivers. Whether these limits are
+acceptable for the patient is a separate question.
+
+### One future measurement
+
+**Question.** Where will the next result fall?
+
+This is a prediction interval. It covers one future result, not all of them. It is
+narrower than a tolerance interval with a high content.
+
+```{r which-pi}
+pi_lmm(fit, newdata = data.frame(Month = 12))
+pi_lmm(fit_rs, newdata = data.frame(month = 12))
+```
+
+With a random slope the prediction interval is class b on every fit at confidence
+0.95. No method studied met the criteria for this case.
+
+Typical uses are a check of whether a new result agrees with past data, and the
+planning of a single test. If many future results must fall within the limits, use
+a tolerance interval.
+
+### The mean of a future batch
+
+**Question.** Where will the true mean of the next batch fall?
+
+```{r which-ngm}
+new_group_mean_lmm(fit, newdata = data.frame(Month = 12))
+new_group_mean_lmm(fit_rs, newdata = data.frame(month = 12))
+```
+
+The interval concerns the true mean of the batch, without measurement error. The
+average of a few results on that batch varies more.
+
+The tolerance interval of the batch means, `ti_lmm(over = "group_mean")`, covers at
+least a proportion P of all batch means, rather than one batch. At confidence 0.95 it is class b
+for every model that has it: random-slope models, and models with one grouping factor
+with `method = "gpq"`. At confidence 0.90 only the two-sided interval of a
+random-slope model is class a.
+
+### Total error of an assay method
+
+**Question.** Will future results of the method be close enough to the true value?
+
+The total-error approach compares an interval for future results with acceptance
+limits around the true value (Hubert et al. 2004; Hoffman & Kringle 2007; USP
+\<1210\>). Two versions exist:
+
+* **beta-expectation**: the interval contains a proportion beta of future results
+  *on average*. This is the prediction interval with `level` equal to beta.
+* **beta-content**: the interval contains at least a proportion beta of future
+  results, *with a stated confidence*. This is the tolerance interval with `P` equal
+  to beta. It is wider for the same beta.
+
+```{r which-total-error}
+pi_lmm(fit_hk)              # beta-expectation, beta = 0.95
+ti_lmm(fit_hk, P = 0.90)    # beta-content, beta = 0.90, confidence 0.95
+```
+
+Relative potency is analyzed on the log scale (USP \<1033\>, \<1210\>), and the limits
+are transformed back.
+
+```{r which-todo, include = FALSE, purl = FALSE}
+## TODO (author): check in the full text of USP <1033> and <1210> that both state the
+## log-scale analysis of relative potency, and add the edition of each chapter to the
+## references. The full chapters are open to subscribers only.
+```
+
+The method is accepted when the interval lies within the acceptance limits. A method
+that passes with the beta-expectation interval can fail with the beta-content
+interval, so the protocol must name the interval type, beta and the confidence.
+
+The simulation studies covered prediction intervals at the levels
+`r tested_levels`. A level of beta = 0.667 was not studied, so the result is
+class c.
 
 ## Common models
 
@@ -286,6 +480,15 @@ options(old)
 - Hoffman D, Kringle R (2005). Two-sided tolerance intervals for balanced and
   unbalanced random effects models. *Journal of Biopharmaceutical Statistics*
   15(2):283-293. doi:10.1081/BIP-200048826
+- Hoffman D, Kringle R (2007). A total error approach for the validation of
+  quantitative analytical methods. *Pharmaceutical Research* 24(6):1157-1164.
+  doi:10.1007/s11095-007-9242-3
+- Hubert Ph, Nguyen-Huu J-J, Boulanger B, et al. (2004). Harmonization of
+  strategies for the validation of quantitative analytical procedures: a SFSTP
+  proposal, part I. *Journal of Pharmaceutical and Biomedical Analysis*
+  36(3):579-586. doi:10.1016/j.jpba.2004.07.027
+- ICH Q1E (2003). Evaluation for Stability Data. International Conference on
+  Harmonisation, Step 4, 6 February 2003.
 - Kenward MG, Roger JH (1997). Small sample inference for fixed effects from
   restricted maximum likelihood. *Biometrics* 53(3):983-997.
   doi:10.2307/2533558
@@ -297,3 +500,7 @@ options(old)
 - Oliva-Aviles C, Hauser P (2025). Tolerance intervals under a class of
   unbalanced linear mixed models. *Technometrics* 67(2):193-202.
   doi:10.1080/00401706.2024.2407324
+- United States Pharmacopeia. General chapter \<1033\> Biological Assay
+  Validation. *USP-NF*.
+- United States Pharmacopeia. General chapter \<1210\> Statistical Tools for
+  Procedure Validation. *USP-NF*.

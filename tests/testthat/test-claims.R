@@ -710,3 +710,67 @@ test_that("claims: the validation summary states the recorded environment of the
                            ", pbkrtest ", e[["pbkrtest"]], ", Matrix ", e[["Matrix"]], ", nloptr ", e[["nloptr"]],
                            " and numDeriv ", e[["numDeriv"]], "."), vs, fixed = TRUE))
 })
+
+## the three fits of the section "Which interval answers which question?" of
+## vignette choosing-an-interval
+which_fits <- function() list(
+  fs = lmer_q(Y ~ Month + (1 | Lot), mbl_appendix_a),
+  rs = lmer_q(assay ~ month + (month | lot), stability_rs),
+  hk = lmer_q(conc ~ 1 + (1 | run), hk_assay))
+S3 <- c("two.sided", "lower", "upper")
+
+test_that("claims: the examples of 'Which interval answers which question?' are silent and have the stated classes", {
+  f <- which_fits(); m12 <- data.frame(Month = 12); r12 <- data.frame(month = 12); r24 <- data.frame(month = 24)
+  gpq <- lmm_interval_control(seed = 1)
+  silent <- function(expr) { r <- NULL; expect_no_message(expect_no_warning(r <- expr)); r }
+  local_validation_notices()
+  expect_equal(r24$month, max(stability_rs$month))              # the last observed month
+  ci  <- silent(ci_lmm(f$rs, r24, sides = "lower"))
+  ngm <- silent(new_group_mean_lmm(f$rs, r24, sides = "lower"))
+  expect_identical(c(ci$validation_class, ngm$validation_class), c("a", "a"))
+  expect_lt(ngm$lower, ci$lower)                                # lower: between-lot variation
+  ti <- silent(ti_lmm(f$fs, m12, P = 0.99, sides = c("two.sided", "lower")))
+  expect_identical(ti$validation_class, c("b", "a"))
+  expect_match(attr(ti, "validation_notes"), "the data cannot reveal", fixed = TRUE)
+  tc <- silent(ti_lmm(f$fs, m12, P = 0.99, method = "gpq",
+                      control = lmm_interval_control(seed = 1, gpq_two_sided = "content")))
+  expect_identical(tc$validation_class, "a")
+  trs <- silent(ti_lmm(f$rs, r12, P = 0.95, sides = S3, control = gpq))
+  expect_identical(trs$validation_class, c("a", "a", "b"))
+  p1 <- silent(pi_lmm(f$fs, m12)); p2 <- silent(pi_lmm(f$rs, r12))
+  expect_identical(c(p1$validation_class, p2$validation_class), c("a", "b"))
+  n1 <- silent(new_group_mean_lmm(f$fs, m12)); n2 <- silent(new_group_mean_lmm(f$rs, r12))
+  expect_identical(c(n1$validation_class, n2$validation_class), c("a", "a"))
+  p3 <- silent(pi_lmm(f$hk)); t3 <- silent(ti_lmm(f$hk, P = 0.90))
+  expect_identical(c(p3$validation_class, t3$validation_class), c("a", "a"))
+})
+
+test_that("claims: a tolerance interval widens with P and confidence, and is wider than the prediction interval at level P", {
+  f <- which_fits(); m12 <- data.frame(Month = 12)
+  w <- function(x) x$upper - x$lower
+  expect_lt(w(ti_lmm(f$fs, m12, P = 0.95)), w(ti_lmm(f$fs, m12, P = 0.99)))
+  expect_lt(w(ti_lmm(f$fs, m12, P = 0.95, level = 0.90)), w(ti_lmm(f$fs, m12, P = 0.95, level = 0.95)))
+  expect_lt(w(pi_lmm(f$fs, m12)), w(ti_lmm(f$fs, m12, P = 0.99)))
+  expect_lt(w(pi_lmm(f$hk, level = 0.90)), w(ti_lmm(f$hk, P = 0.90)))
+})
+
+test_that("claims: a group-mean tolerance interval is class b at 0.95 on every model that has it; at 0.90 only the two-sided random-slope one is class a", {
+  f <- which_fits(); ctl <- lmm_interval_control(seed = 1)
+  k <- function(m, nd, P, level, method)
+    caught(ti_lmm(m, nd, P = P, level = level, over = "group_mean", method = method,
+                  sides = S3, control = ctl))$class
+  for (P in c(0.90, 0.95, 0.99)) for (level in c(0.90, 0.95)) {
+    expect_identical(k(f$rs, data.frame(month = 12), P, level, "auto"),
+                     if (level == 0.90) c("a", "b", "b") else rep("b", 3))
+    expect_identical(k(f$fs, data.frame(Month = 12), P, level, "gpq"), rep("b", 3))
+    expect_identical(k(f$hk, NULL, P, level, "gpq"), rep("b", 3))
+  }
+  expect_error(ti_lmm(f$fs, data.frame(Month = 12), over = "group_mean"),
+               class = "reintervals_error")
+})
+
+test_that("claims: a prediction interval at level 0.667 is class c", {
+  r <- caught(suppressMessages(pi_lmm(which_fits()$hk, level = 0.667)))
+  expect_identical(r$class, "c")
+  expect_match(r$notes, "was not checked by simulation at confidence 0.667", fixed = TRUE)
+})
