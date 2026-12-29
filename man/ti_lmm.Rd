@@ -111,7 +111,11 @@ it is \code{TRUE} when some random-effect variance is below
 (the intercept variance, the slope variance times the population
 variance of the observed times, and the residual variance), so it does
 not depend on the units of the response or of time; it is \code{FALSE} or
-\code{NA} on the other routes.
+\code{NA} on the other rows. \code{vg_floored} is \code{TRUE} when the between-lot
+variance at the evaluation point was computed as negative and set to
+zero. This variance cannot be negative on a valid fit, so the column
+is a guard against a numerically degenerate fit; it is \code{FALSE} or
+\code{NA} otherwise.
 }
 \code{attr(., "diagnostics")} is a list of engine-specific extras (degrees of
 freedom \code{df}; for the random-intercept confidence interval its source

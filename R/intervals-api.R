@@ -987,7 +987,11 @@ print.lmm_interval <- function(x, ...) {
 #'       (the intercept variance, the slope variance times the population
 #'       variance of the observed times, and the residual variance), so it does
 #'       not depend on the units of the response or of time; it is `FALSE` or
-#'       `NA` on the other routes.
+#'       `NA` on the other rows. `vg_floored` is `TRUE` when the between-lot
+#'       variance at the evaluation point was computed as negative and set to
+#'       zero. This variance cannot be negative on a valid fit, so the column
+#'       is a guard against a numerically degenerate fit; it is `FALSE` or
+#'       `NA` otherwise.
 #'   }
 #'   `attr(., "diagnostics")` is a list of engine-specific extras (degrees of
 #'   freedom `df`; for the random-intercept confidence interval its source
