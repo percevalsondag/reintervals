@@ -201,28 +201,30 @@ random-slope model is class a.
 **Question.** Will future results of the method be close enough to the true value?
 
 The total-error approach compares an interval for future results with acceptance
-limits around the true value (Hubert et al. 2004; Hoffman & Kringle 2007; USP
-\<1210\>). Two versions exist:
+limits around the true value (Hubert et al. 2004; Hoffman & Kringle 2007). For
+bioassays, USP \<1033\> (section 3.1.4) describes the combined approach with a
+prediction or a tolerance interval. Two versions exist (USP \<1210\>, section 3.2;
+Hubert et al. 2004):
 
 * **beta-expectation**: the interval contains a proportion beta of future results
-  *on average*. This is the prediction interval with `level` equal to beta.
+  *on average*. This is the prediction interval with `level` equal to beta. USP
+  \<1210\> also calls it an expectation tolerance interval.
 * **beta-content**: the interval contains at least a proportion beta of future
   results, *with a stated confidence*. This is the tolerance interval with `P` equal
-  to beta. It is wider for the same beta.
+  to beta, the content tolerance interval of USP \<1210\>. USP \<1210\> notes that it
+  is always wider than the prediction interval for the same beta.
 
 ```{r which-total-error}
 pi_lmm(fit_hk)              # beta-expectation, beta = 0.95
 ti_lmm(fit_hk, P = 0.90)    # beta-content, beta = 0.90, confidence 0.95
 ```
 
-Relative potency is analyzed on the log scale (USP \<1033\>, \<1210\>), and the limits
-are transformed back.
+For a validation with replicates within runs, the prediction and tolerance intervals
+must account for both the between-run and the within-run variance components.
+`reintervals` computes them from a model with a random run effect, `y ~ 1 + (1 | run)`.
 
-```{r which-todo, include = FALSE, purl = FALSE}
-## TODO (author): check in the full text of USP <1033> and <1210> that both state the
-## log-scale analysis of relative potency, and add the edition of each chapter to the
-## references. The full chapters are open to subscribers only.
-```
+Relative potency is analyzed on the log scale, where it is assumed to be normal (USP
+\<1033\>, section 3 and Appendix D1), and the limits are transformed back.
 
 The method is accepted when the interval lies within the acceptance limits. A method
 that passes with the beta-expectation interval can fail with the beta-content
@@ -500,7 +502,7 @@ options(old)
 - Oliva-Aviles C, Hauser P (2025). Tolerance intervals under a class of
   unbalanced linear mixed models. *Technometrics* 67(2):193-202.
   doi:10.1080/00401706.2024.2407324
-- United States Pharmacopeia. General chapter \<1033\> Biological Assay
-  Validation. *USP-NF*.
-- United States Pharmacopeia. General chapter \<1210\> Statistical Tools for
-  Procedure Validation. *USP-NF*.
+- USP-NF \<1033\> Biological Assay Validation. Official 1 December 2026.
+  doi:10.31003/USPNF_M912_02_01
+- USP-NF \<1210\> Statistical Tools for Procedure Validation. Official 1 May 2018.
+  doi:10.31003/USPNF_M8646_07_01
