@@ -55,8 +55,10 @@ Three questions were asked of every interval in the package.
   exact combination of checked values (section 2).
 * **Where does the method come from?** Every formula is traced to a
   publication or marked as a construction of this package (section 3).
-* **Does the interval cover as often as it says?** Three simulation studies
-  measured coverage on `r m$design$n_cells` simulated designs (section 4).
+* **Does the interval cover as often as it says?** Coverage was measured on
+  `r m$design$n_cells` simulated designs (section 4) in three simulation studies, each
+  with its design and pass rule fixed in writing before its results were seen; studies 2
+  and 3 were designed after the results of study 1.
 
 The studies gave every option a **validation class**:
 

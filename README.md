@@ -156,7 +156,9 @@ sections 5.1 to 5.3, with the corrected Table 2), Hoffman & Kringle
 (2005, 2007), Montes, Burdick & Leblond (2019), Liao, Lin & Iyer (2005),
 Krishnamoorthy & Mathew (2004) and Oliva-Aviles & Hauser (2025).
 
-Coverage was studied by simulation in three pre-registered studies.
+Coverage was measured in three simulation studies, each with its design
+and pass rule fixed in writing before its results were seen; studies 2
+and 3 were designed after the results of study 1.
 `vignette("validation-summary")` gives the results and the class of
 every option.
 

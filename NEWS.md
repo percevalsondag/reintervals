@@ -2,10 +2,10 @@
 
 Development version, not yet on CRAN; preview builds report version 0.2.0.9000.
 
-The 1.0.0 defaults and validation classes follow the pre-registered validation
-studies: study 1 (the methods as published), study 2 (the 1.0.0 defaults on fresh
-data) and study 3 (confidence levels). Studies 2 and 3 were planned after the
-results of study 1 were known.
+The 1.0.0 defaults and validation classes follow three simulation studies, each with
+its design and pass rule fixed in writing before its results were seen; studies 2 and
+3 were designed after the results of study 1. Study 1 covers the methods as published,
+study 2 the 1.0.0 defaults on fresh data, and study 3 the confidence levels.
 `vignette("validation-summary")` gives the designs, the decision rule, the
 class of every option and the measured coverage of every limitation; its
 numbers, the numbers below and those in the validation notes are computed from the
@@ -214,8 +214,8 @@ study decision files by `data-raw/validation/make_evidence.R`.
   interval values are unchanged: the df does not depend on the level, which
   enters only through the t quantile. `ti_lmm()` keeps its classes by content
   and confidence.
-* **Validation at confidence 0.80, 0.90 and 0.99 (validation study 3).** A third,
-  pre-registered study tested the six defaults of `ci_lmm()`, `pi_lmm()`
+* **Validation at confidence 0.80, 0.90 and 0.99 (validation study 3).** A third
+  simulation study tested the six defaults of `ci_lmm()`, `pi_lmm()`
   and `new_group_mean_lmm()` at these levels by recomputing the stored
   validation study 1 and validation study 2 replicates (with new reruns where the decision needed
   them). These levels are now tested and are not class c by level.
