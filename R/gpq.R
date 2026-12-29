@@ -733,6 +733,9 @@
 ti_gpq_raw <- function(y, time, batch, t0, P = 0.95, alpha = NULL, level = NULL,
                        sides = c("two.sided", "lower", "upper"),
                        c_resid = 1, control = lmm_interval_control()) {
+  old_verb <- .verb_enter("ti_gpq_raw")
+  on.exit(.verb_leave(old_verb), add = TRUE)
+  .assert_control(control)
   sides <- .match_choice(sides, c("two.sided", "lower", "upper"), "sides")
   ## the validation notes of this call (validation-notices.R)
   vn <- .vn_open()

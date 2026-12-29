@@ -1,11 +1,62 @@
-# Invalid choices are classed input errors; the once-per-session warning of a
-# non-default option waits for a row of class b or c; the text of the notes.
+# Errors name the exported function the user called, whichever internal
+# function raised them; invalid choices and an invalid `control` are classed
+# input errors; the once-per-session warning of a non-default option waits for
+# a row of class b or c.
 
 cc_q <- function(e) suppressWarnings(suppressMessages(e))
 cc_rs <- function() cc_q(lme4::lmer(Reaction ~ Days + (1 + Days | Subject), lme4::sleepstudy))
 cc_ri <- function() cc_q(lme4::lmer(Reaction ~ Days + (1 | Subject), lme4::sleepstudy))
 err_of <- function(expr) tryCatch(cc_q(expr), error = identity)
 nd5 <- data.frame(Days = 5)
+
+test_that("an error names the function the user called, not the engine that raised it", {
+  s <- lme4::sleepstudy
+  one <- s[!(s$Subject == "308" & s$Days > 0), ]        # a lot with one time point
+  m1 <- cc_q(lme4::lmer(Reaction ~ Days + (1 + Days | Subject), one))
+  ri <- cc_ri()
+  cases <- list(
+    ti_lmm = err_of(ti_lmm(m1, nd5)),                                 # raised in the GPQ engine
+    lmm_predict = err_of(lmm_predict(m1, "tolerance", nd5)),
+    new_group_mean_lmm = err_of(new_group_mean_lmm(m1, nd5)),         # in the per-lot engine
+    pi_lmm = err_of(pi_lmm(m1, nd5, control = lmm_interval_control(slope_pi_method = "fv-anova"))),
+    ci_lmm = err_of(ci_lmm(ri, data.frame(x = 1))),
+    ti_gpq_raw = err_of(ti_gpq_raw(one$Reaction, one$Days, one$Subject, t0 = 5)),
+    ti_anova_raw = err_of(ti_anova_raw(1:3, 0:2, rep("A", 3), t0 = 1)),
+    lmm_interval_control = err_of(ci_lmm(ri, nd5, control = lmm_interval_control(M = 5))))
+  verbs <- c("ci_lmm", "pi_lmm", "ti_lmm", "new_group_mean_lmm", "lmm_predict", "ti_gpq_raw",
+             "ti_anova_raw", "lmm_interval_control", "vfun_extract", "ti_francq")
+  for (v in names(cases)) {
+    e <- cases[[v]]
+    expect_s3_class(e, "reintervals_error")
+    expect_identical(conditionCall(e), call(v), info = v)
+    ## no function name in front of the message
+    expect_false(grepl(paste0("^(", paste(verbs, collapse = "|"), ")\\(\\)"), conditionMessage(e)),
+                 info = v)
+  }
+  ## nothing is remembered after the call: an engine run on its own has no call
+  expect_null(.reintervals_state$verb)
+  expect_null(conditionCall(err_of(vfun_extract(1, t0 = 1))))
+})
+
+test_that("a control that is not an lmm_interval_control object is a reintervals_error_input in every function", {
+  rs <- cc_rs(); ri <- cc_ri(); s <- lme4::sleepstudy
+  plain <- unclass(lmm_interval_control())
+  for (bad in list(list(1), list(), NULL, "gpq", 1, plain)) {
+    calls <- list(ci_lmm = err_of(ci_lmm(ri, nd5, control = bad)),
+                  pi_lmm = err_of(pi_lmm(ri, nd5, control = bad)),
+                  new_group_mean_lmm = err_of(new_group_mean_lmm(ri, nd5, control = bad)),
+                  ti_lmm = err_of(ti_lmm(rs, nd5, control = bad)),
+                  lmm_predict = err_of(lmm_predict(ri, "confidence", nd5, control = bad)),
+                  ti_gpq_raw = err_of(ti_gpq_raw(s$Reaction, s$Days, s$Subject, 5, control = bad)))
+    for (v in names(calls)) {
+      e <- calls[[v]]
+      expect_s3_class(e, "reintervals_error_input")
+      expect_match(conditionMessage(e), "`control` must be created with lmm_interval_control()",
+                   fixed = TRUE, info = v)
+      expect_identical(conditionCall(e), call(v), info = v)
+    }
+  }
+})
 
 test_that("invalid sides, over, method and interval are classed input errors listing the valid values", {
   ri <- cc_ri(); s <- lme4::sleepstudy

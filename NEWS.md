@@ -71,6 +71,19 @@ study decision files by `data-raw/validation/make_evidence.R`.
 * **An invalid `sides`, `over`, `method` or `interval` is now an error of
   class `reintervals_error_input`** that names the argument and its valid
   values (it was an unclassed error of `match.arg()`).
+* **A `control` that was not created with `lmm_interval_control()` is an error
+  of class `reintervals_error_input`** in every function that takes one; a
+  plain list was accepted before.
+* **Errors name the function the user called**, for example
+  `Error in ti_lmm()`, whichever internal computation raised them.
+* **`ti_anova_raw()` reports the validation class and notes of the matching
+  `ti_lmm()` call**: the two-sided interval on fixed-slope data and any
+  two-sided interval beyond the observed time range are class b, and one-sided
+  limits on clean balanced fixed-slope data are class c. It returned class a
+  on every row before. `ti_gpq_raw()` already followed `ti_lmm()`.
+* The note on two-sided tolerance intervals beyond the observed range of the
+  covariate now takes its lowest coverage from the settings evaluated beyond
+  the range only.
 
 ## Validation classes and warnings
 

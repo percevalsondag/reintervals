@@ -539,7 +539,7 @@
 ## not name the covariate.
 .note_ti_mls_extrapolation <- function(at, pts, rows) {
   ev <- .validation_evidence$numbers
-  ex <- ev$ti_auto_g4
+  ex <- ev$ti_auto_extrap
   gc <- ev$gpq_content_obs
   .vnote(paste0("This two-sided tolerance interval lies beyond the observed range of the ",
                 "covariate (", at, ") and is ", .class_phrase[["b"]], ". There the default ",
@@ -878,7 +878,7 @@
     },
     gpq_rs = low(w[w$id == "gpq_rs:one_sided", ]),
     ti_auto = {
-      ex <- .validation_evidence$numbers$ti_auto_g4
+      ex <- .validation_evidence$numbers$ti_auto_extrap
       paste0("validation study 2: ", .worst_by_group(ex$lo, ex$level))
     },
     ngm_range = low(w[w$id == "ngm_method:package", ]),

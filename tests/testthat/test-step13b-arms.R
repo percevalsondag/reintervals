@@ -362,8 +362,8 @@ test_that("the TI extrapolation note: once per call, two-sided rows beyond the o
   x <- r$value
   expect_identical(r$vclass, ifelse(x$sides == "two.sided" & x$time == 30, "b", "a"))
   ## the numbers quoted come from the evidence table (13b auto arm, failing G4 cells)
-  ## the lowest coverage of each level
-  ex <- .validation_evidence$numbers$ti_auto_g4
+  ## evaluated beyond the range: the lowest coverage of each level
+  ex <- .validation_evidence$numbers$ti_auto_extrap
   expect_setequal(ex$level, c(0.9, 0.95))
   for (i in seq_len(nrow(ex)))
     expect_match(msg, sprintf("%.3f at nominal %.2f", ex$lo[i], ex$level[i]), fixed = TRUE)

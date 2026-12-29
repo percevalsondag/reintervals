@@ -823,6 +823,14 @@ num$ti_auto_g4 <- do.call(rbind, lapply(split(ta, ta$level), function(x)
   data.frame(level = x$level[1], n_cells = nrow(x), lo = min(x$coverage), hi = max(x$coverage),
              n_extrap = sum(x$extrap), n_within = sum(!x$extrap),
              P = paste(sort(unique(x$P)), collapse = ","), stringsAsFactors = FALSE)))
+## its lowest coverage beyond the observed range, per level: the failing cells
+## evaluated beyond it only (the note on tolerance intervals beyond the range)
+tx <- ta[ta$extrap, ]
+num$ti_auto_extrap <- do.call(rbind, lapply(split(tx, tx$level), function(x)
+  data.frame(level = x$level[1], n_cells = nrow(x), lo = min(x$coverage),
+             stringsAsFactors = FALSE)))
+rownames(num$ti_auto_extrap) <- NULL
+stopifnot(setequal(num$ti_auto_extrap$level, num$ti_auto_g4$level))
 gc_all <- units[units$study == "13b" & grepl("^TI-gpq-ri.*gpq-content$", units$H) &
                   units$target == "observation", ]
 ## per confidence group (below 0.95 / 0.95 and above), each against its own

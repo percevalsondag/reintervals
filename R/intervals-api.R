@@ -458,6 +458,8 @@ lmm_interval_control <- function(seed = NULL, M = 20000L,
   ## each choice argument as match.arg (default = first choice, partial
   ## matching), with an invalid value an error of class reintervals_error_input
   ## naming the argument and its allowed values
+  old_verb <- .verb_enter("lmm_interval_control", own = TRUE)
+  on.exit(.verb_leave(old_verb), add = TRUE)
   ch <- formals(sys.function())
   ci_df       <- .match_control_arg(ci_df, eval(ch$ci_df), "ci_df")
   slope_ci_df <- .match_control_arg(slope_ci_df, eval(ch$slope_ci_df), "slope_ci_df")
@@ -788,7 +790,8 @@ lmm_interval_control <- function(seed = NULL, M = 20000L,
              paste(bad, collapse = ", "), ", so no interval is returned. Check the fit for ",
              "variance components at zero and for extreme values of the response or time.",
              class = "reintervals_error_numerical",
-             data = list(verb = verb, column = col, rows = bad))
+             data = list(verb = verb, column = col, rows = bad),
+             named = FALSE)
     }
   }
   ## eval-point columns (predictors); rename the generic "time" to the covariate
@@ -1105,7 +1108,10 @@ print.lmm_interval <- function(x, ...) {
 ci_lmm <- function(model, newdata = NULL, alpha = NULL, level = NULL,
                    sides = "two.sided",
                    method = "auto", control = lmm_interval_control()) {
+  old_verb <- .verb_enter("ci_lmm")
+  on.exit(.verb_leave(old_verb), add = TRUE)
   .assert_lmm(model)
+  .assert_control(control)
   ## B3: level / alpha and sides may be vectors (full cross product with the
   ## evaluation points)
   sides <- .resolve_sides(sides)
@@ -1165,7 +1171,10 @@ ci_lmm <- function(model, newdata = NULL, alpha = NULL, level = NULL,
 pi_lmm <- function(model, newdata = NULL, alpha = NULL, level = NULL,
                    sides = "two.sided",
                    method = "auto", control = lmm_interval_control()) {
+  old_verb <- .verb_enter("pi_lmm")
+  on.exit(.verb_leave(old_verb), add = TRUE)
   .assert_lmm(model)
+  .assert_control(control)
   ## B3: level / alpha and sides may be vectors (full cross product with the
   ## evaluation points)
   sides <- .resolve_sides(sides)
@@ -1274,7 +1283,10 @@ new_group_mean_lmm <- function(model, newdata = NULL, alpha = NULL, level = NULL
                                sides = "two.sided",
                                method = "auto",
                                control = lmm_interval_control()) {
+  old_verb <- .verb_enter("new_group_mean_lmm")
+  on.exit(.verb_leave(old_verb), add = TRUE)
   .assert_lmm(model)
+  .assert_control(control)
   ## B3: level / alpha and sides may be vectors (full cross product with the
   ## evaluation points)
   sides <- .resolve_sides(sides)
@@ -1442,7 +1454,10 @@ lmm_predict <- function(model,
                         alpha = NULL, level = NULL,
                         sides = "two.sided",
                         method = "auto", control = lmm_interval_control()) {
+  old_verb <- .verb_enter("lmm_predict")
+  on.exit(.verb_leave(old_verb), add = TRUE)
   .assert_lmm(model)
+  .assert_control(control)
   interval <- .match_choice(interval, eval(formals(sys.function())$interval), "interval")
   sides    <- .resolve_sides(sides)
   over     <- .match_choice(over, c("observation", "group_mean"), "over")

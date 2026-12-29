@@ -45,7 +45,9 @@ An \code{lmm_interval} data frame (one row per \code{t0}, or one row when
 intermediates are in \code{attr(., "diagnostics")}: \code{df}, \code{n_E}, \code{U}, \code{Vhat_Y}
 (Hoffman-Kringle's \code{N_e} and \code{sTOT2} when \code{time = NULL}), \code{C1}, \code{C2}
 (their \code{H1}, \code{H2}), and \code{beta_hat} (with a time covariate);
-\code{attr(., "validation_notes")} holds the validation notes.
+\code{attr(., "validation_notes")} holds the validation notes. The class and
+the notes are those of the \code{\link[=ti_lmm]{ti_lmm()}} call that computes the same interval
+(\code{method = "anova-mls"} on the random-intercept model of these data).
 }
 \description{
 Tier-2 direct engine: the published closed-form (ANOVA mean-square / modified

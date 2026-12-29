@@ -620,7 +620,10 @@ ti_lmm <- function(model, newdata = NULL, P = 0.95,
                    alpha = NULL, level = NULL,
                    sides = "two.sided",
                    method = "auto", control = lmm_interval_control()) {
+  old_verb <- .verb_enter("ti_lmm")
+  on.exit(.verb_leave(old_verb), add = TRUE)
   .assert_lmm(model)
+  .assert_control(control)
   over   <- .match_choice(over, c("observation", "group_mean"), "over")
   ## the validation notes of this call (validation-notices.R)
   vn <- .vn_open()

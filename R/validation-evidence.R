@@ -1567,11 +1567,13 @@ TRUE, NA, TRUE)), row.names = c(NA, -117L), class = "data.frame"),
         14L), lo = c(0.8664, 0.859), hi = c(0.8898, 0.9394), 
             n_extrap = c(2L, 12L), n_within = 1:2, P = c("0.95", 
             "0.9,0.95,0.99")), row.names = c("0.9", "0.95"), class = "data.frame"), 
-        gpq_content_obs = structure(list(level_group = c("ge95", 
-        "lt95"), levels = c("0.95", "0.9"), n_units = c(6L, 2L
-        ), n_pass = c(6L, 2L), worst_lo = c(0.9415, 0.8925), 
-            blocks = c("G1, G4, G6-within", "G1, G4, G6-within"
-            )), row.names = c(NA, -2L), class = "data.frame"), 
+        ti_auto_extrap = structure(list(level = c(0.9, 0.95), 
+            n_cells = c(2L, 12L), lo = c(0.8664, 0.859)), row.names = c(NA, 
+        -2L), class = "data.frame"), gpq_content_obs = structure(list(
+            level_group = c("ge95", "lt95"), levels = c("0.95", 
+            "0.9"), n_units = c(6L, 2L), n_pass = c(6L, 2L), 
+            worst_lo = c(0.9415, 0.8925), blocks = c("G1, G4, G6-within", 
+            "G1, G4, G6-within")), row.names = c(NA, -2L), class = "data.frame"), 
         forced_ems_stag = structure(list(level_group = c("ge95", 
         "lt95"), levels = c("0.95", "0.9"), n_cells = c(216L, 
         72L), lo = c(0.8585, 0.85), n_confirmed = c(40L, 13L)), row.names = c(NA, 

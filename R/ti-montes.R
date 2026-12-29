@@ -216,7 +216,9 @@
 #'   intermediates are in `attr(., "diagnostics")`: `df`, `n_E`, `U`, `Vhat_Y`
 #'   (Hoffman-Kringle's `N_e` and `sTOT2` when `time = NULL`), `C1`, `C2`
 #'   (their `H1`, `H2`), and `beta_hat` (with a time covariate);
-#'   `attr(., "validation_notes")` holds the validation notes.
+#'   `attr(., "validation_notes")` holds the validation notes. The class and
+#'   the notes are those of the [ti_lmm()] call that computes the same interval
+#'   (`method = "anova-mls"` on the random-intercept model of these data).
 #' @references Hoffman D (2010). One-sided tolerance limits for balanced and
 #'   unbalanced random effects models. *Technometrics* 52(3):303-312.
 #'   \doi{10.1198/TECH.2010.09171}
@@ -249,11 +251,47 @@
 #' @export
 ti_anova_raw <- function(y, time, lot, t0 = NULL, P = 0.95, alpha = NULL,
                          level = NULL, sides = c("two.sided", "lower", "upper")) {
+  old_verb <- .verb_enter("ti_anova_raw")
+  on.exit(.verb_leave(old_verb), add = TRUE)
   sides <- .match_choice(sides, c("two.sided", "lower", "upper"), "sides")
+  ## the validation notes of this call (validation-notices.R)
+  vn <- .vn_open()
+  on.exit(.vn_close(vn), add = TRUE)
   ## boundary: public alpha/level -> internal `conf`; public `P` -> `content`.
   conf  <- 1 - .resolve_alpha(alpha, level)
   native <- .montes_core(y, time, lot, t0, content = P, conf = conf, sides = sides)
   if (!is.null(time)) .warn_extrapolation(t0, time, random = FALSE, var = "t0")
-  .unify_intervals(native, model = NULL, kind = "ti", P_value = P,
-                   verb = "ti_anova_raw()")
+  .ti_anova_raw_notes(y, time, lot, t0, sides, conf)
+  .vn_finalize(.unify_intervals(native, model = NULL, kind = "ti", P_value = P,
+                                verb = "ti_anova_raw()"), vn)
+}
+
+## The validation notes of ti_anova_raw(): those of the ti_lmm() call that
+## computes the same interval (method = "anova-mls" on the random-intercept
+## model of these data), in the same order: the engine requested where "auto"
+## uses another one (clean balanced fixed-slope data), the limitation of the
+## auto route that no sign identifies, the evaluation points beyond the range.
+.ti_anova_raw_notes <- function(y, time, lot, t0, sides, conf) {
+  if (is.null(time)) {
+    key <- "random intercept, one grouping factor | intercept only | "
+    clean <- FALSE
+  } else {
+    ok <- !is.na(y) & !is.na(time) & !is.na(lot)
+    clean <- .clean_balanced(lot[ok], as.numeric(time[ok]))
+    key <- paste0("random intercept, one grouping factor | fixed time slope | ",
+                  if (clean) "clean balanced" else "not clean balanced")
+  }
+  if (clean) {
+    .note_ti_forced("anova-mls", "ems-mls", sides, conf, fixed_slope_unbalanced = FALSE)
+  } else {
+    .note_unflagged("ti_auto:anova-mls", .design_blocks_of_key(key), "observation",
+                    rows = function(sd, lg, tg) function(o) o$sides == sd & .level_group(o$level) == lg)
+  }
+  if (!is.null(time) && sides == "two.sided") {
+    rng <- range(time[ok & is.finite(time)])
+    ext <- which(is.finite(t0) & (t0 < rng[1] | t0 > rng[2]))
+    if (length(ext)) .note_ti_mls_extrapolation(.eval_text(t0[ext]), ext,
+                                                rows = seq_along(t0) %in% ext)
+  }
+  invisible(NULL)
 }

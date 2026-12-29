@@ -115,10 +115,17 @@
 
 ## Signal a classed error. `...` is pasted like stop()'s message arguments;
 ## `data` adds fields to the condition object.
-.abort <- function(..., class = "reintervals_error", data = list()) {
+##
+## The call of the condition names the exported function the user called, as a
+## bare call ("Error in ti_lmm() : ..."), whatever internal function raised the
+## error; its arguments are left out (a deparsed model or data vector would
+## bury the message). Outside an exported function there is no call. With
+## `named = FALSE` no call is recorded: for the messages that name the function
+## themselves.
+.abort <- function(..., class = "reintervals_error", data = list(), named = TRUE) {
   cnd <- do.call(errorCondition,
                  c(list(.makeMessage(...), class = .condition_chain(class),
-                        call = NULL), data), quote = TRUE)
+                        call = if (named) .verb_call()), data), quote = TRUE)
   stop(cnd)
 }
 
@@ -127,6 +134,26 @@
   .abort("Internal error: ", ..., ". This is a bug in reintervals. Please report it ",
          "with the call that produced it.", class = "reintervals_error_internal",
          data = data)
+}
+
+## The exported function the user called: the outermost one running, so that
+## lmm_predict() is named when it calls ti_lmm(). An exported function starts
+## with
+##   old <- .verb_enter("ti_lmm"); on.exit(.verb_leave(old), add = TRUE)
+## and lmm_interval_control(), usually evaluated inside another call as its
+## `control` argument, sets its own name (`own = TRUE`).
+.verb_enter <- function(verb, own = FALSE) {
+  old <- .reintervals_state$verb
+  if (is.null(old) || own) .reintervals_state$verb <- verb
+  old
+}
+.verb_leave <- function(old) {
+  .reintervals_state$verb <- old
+  invisible(NULL)
+}
+.verb_call <- function() {
+  v <- .reintervals_state$verb
+  if (is.null(v)) NULL else call(v)
 }
 
 ## match.arg() with a classed error that names the argument and its valid
@@ -141,6 +168,16 @@
     .abort(sprintf("`%s` must be %s.", name, what), class = "reintervals_error_input",
            data = list(argument = name, choices = listed))
   })
+}
+
+## `control` of an exported function: an object of lmm_interval_control().
+.assert_control <- function(control) {
+  if (!inherits(control, "lmm_interval_control") || !is.list(control)) {
+    .abort("`control` must be created with lmm_interval_control(), not an object of ",
+           "class ", class(control)[1L], ".", class = "reintervals_error_input",
+           data = list(argument = "control"))
+  }
+  invisible(control)
 }
 
 ## Signal a classed warning (warning(call. = FALSE) equivalent).
