@@ -343,6 +343,7 @@ test_that(".nd_deriv back-transforms exactly: gradient / s, Hessian / s^2", {
 
 test_that("the half-step stability guard: a disagreeing half-step Hessian makes Cov unavailable, with its reason", {
   skip_if_not_installed("lme4")
+  skip_on_cran()   # numerical-Hessian intervals; test-vc-cov-reason.R covers the reason on CRAN
   ## random slope: force the guard on (as if some |psi_j| < 1.78e-5) and the
   ## two Hessians' dfs to disagree
   fm <- lmer_q(Reaction ~ Days + (Days | Subject), lme4::sleepstudy)
@@ -357,10 +358,6 @@ test_that("the half-step stability guard: a disagreeing half-step Hessian makes 
   expect_null(cp$cov)
   expect_identical(attr(cp, "vc_cov_route"), "unavailable")
   expect_identical(attr(cp, "vc_cov_reason"), "the uncertainty of the variance components could not be computed reliably")
-  expect_warning(x <- quiet_limitation_only(new_group_mean_lmm(fm, nd, control = reml)),
-                 "the uncertainty of the variance components could not be computed reliably", class = "reintervals_warning_df_fallback")
-  expect_identical(attr(x, "diagnostics")$df_rule, c("containment", "containment"))
-  expect_identical(attr(x, "diagnostics")$vc_cov_route, c("unavailable", "unavailable"))
   ## random intercept: the PI df falls back with the same reason
   fr <- lmer_q(Reaction ~ Days + (1 | Subject), lme4::sleepstudy)
   th <- .theta_cov(fr, L = .fixed(fr, nd)$L)
@@ -370,6 +367,10 @@ test_that("the half-step stability guard: a disagreeing half-step Hessian makes 
   expect_warning(p <- quiet_limitation_only(pi_lmm(fr, nd, control = reml)),
                  "the uncertainty of the variance components could not be computed reliably", class = "reintervals_warning_df_fallback")
   expect_true(isTRUE(attr(p, "diagnostics")$pi_df_fallback))
+  expect_warning(x <- quiet_limitation_only(new_group_mean_lmm(fm, nd, control = reml)),
+                 "the uncertainty of the variance components could not be computed reliably", class = "reintervals_warning_df_fallback")
+  expect_identical(attr(x, "diagnostics")$df_rule, c("containment", "containment"))
+  expect_identical(attr(x, "diagnostics")$vc_cov_route, c("unavailable", "unavailable"))
 })
 
 test_that(".nd_unstable_psi and .df_stable", {
@@ -465,6 +466,7 @@ test_that("ti_lmm(method = 'gpq') on a random-intercept fit is equivariant under
       info <- sprintf("gpq-ri %s y x %g", ov, c)
       expect_identical(s$warnings, b$warnings, info = info)
       expect_equivariant(b$value, s$value, c, info, kind = "y")
+      skip_on_cran()   # CRAN runs the first scale only
     }
     for (c in t_scales) {
       s <- run(transform(d, time = time * c), transform(nd, time = time * c), ov)
@@ -477,6 +479,7 @@ test_that("ti_lmm(method = 'gpq') on a random-intercept fit is equivariant under
 
 test_that("gpq_two_sided = 'content' is equivariant under y -> c y and invariant under t -> c t (random slope and random intercept, same seed)", {
   skip_if_not_installed("lme4")
+  skip_on_cran()   # 4 cases x 10 scales of the "content" GPQ
   ## the GPQ uses only (y, X, lot), never the REML fit, so genuine refits are used
   ctl <- lmm_interval_control(seed = 13L, M = 2000L, gpq_two_sided = "content")
   ss <- lme4::sleepstudy
@@ -527,6 +530,11 @@ test_that("the boundary flag is invariant under y -> c y and t -> c t (flagged f
     lmer_q(Reaction ~ Days + (Days || Subject), d, start = list(theta = th * c(1, 1 / ct)),
            control = lme4::lmerControl(optimizer = NULL))
   }
+  ## the definition: slope variance times the variance of the observed times
+  p <- .vfun_parse(fit_at(1, 1e-2))
+  expect_equal(p$time_var, mean((ss$Days - mean(ss$Days))^2) * 1e-4, tolerance = 1e-12)
+  expect_true(.vfun_is_boundary(p$phi, 1e-4, p$time_var))
+  expect_false(.vfun_is_boundary(p$phi, 1e-4, 1))     # the old, unit-dependent rule
   f1 <- fit_at(1, 1)
   expect_false(isTRUE(lme4::isSingular(f1)))
   flag <- function(fm, ct) {
@@ -538,12 +546,8 @@ test_that("the boundary flag is invariant under y -> c y and t -> c t (flagged f
                   function(v) quiet_limitation(v(fm, nd, control = reml))$boundary)
     unlist(out, use.names = FALSE)
   }
+  skip_on_cran()   # 20 sets of numerical-Hessian intervals
   expect_true(all(flag(f1, 1)))
   for (c in y_scales) expect_identical(flag(fit_at(c, 1), 1), flag(f1, 1), info = paste("y x", c))
   for (c in t_scales) expect_identical(flag(fit_at(1, c), c), flag(f1, 1), info = paste("t x", c))
-  ## the definition: slope variance times the variance of the observed times
-  p <- .vfun_parse(fit_at(1, 1e-2))
-  expect_equal(p$time_var, mean((ss$Days - mean(ss$Days))^2) * 1e-4, tolerance = 1e-12)
-  expect_true(.vfun_is_boundary(p$phi, 1e-4, p$time_var))
-  expect_false(.vfun_is_boundary(p$phi, 1e-4, 1))     # the old, unit-dependent rule
 })

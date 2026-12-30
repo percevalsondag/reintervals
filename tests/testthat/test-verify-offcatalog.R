@@ -39,6 +39,7 @@ ver_designs <- function(control = lme4::lmerControl()) {
 test_that("off-catalog designs: the default CI equals pbkrtest's KR interval capped at the independent containment df", {
   nd <- data.frame(x = 1); L <- matrix(1, 1)
   for (k in names(ver_designs())) {
+    if (k != names(ver_designs())[1]) skip_on_cran()   # CRAN runs the first design
     cs <- ver_designs()[[k]]
     m <- ind_fit(cs[[1]], cs[[2]])
     expect_false(lme4::isSingular(m))
@@ -60,6 +61,7 @@ test_that("off-catalog designs: the default CI equals pbkrtest's KR interval cap
 test_that("off-catalog designs: the default PI equals the independent Francq interval capped at the containment df", {
   nd <- data.frame(x = 1)
   for (k in names(ver_designs())) {
+    if (k != names(ver_designs())[1]) skip_on_cran()   # CRAN runs the first design
     cs <- ver_designs()[[k]]
     m <- ind_fit(cs[[1]], cs[[2]])
     pi <- ind_quiet(pi_lmm(m, newdata = nd))
@@ -80,6 +82,7 @@ test_that("off-catalog designs: the Satterthwaite CI arm equals lmerTest at tigh
   nd <- data.frame(x = 1); L <- matrix(1, 1)
   ctl <- lmm_interval_control(ci_df = "satterthwaite")
   for (k in names(ver_designs())) {
+    if (k != names(ver_designs())[1]) skip_on_cran()   # CRAN runs the first design
     cs <- ver_designs()[[k]]
     m <- ind_fit(cs[[1]], cs[[2]], control = ind_tight)
     mt <- suppressMessages(lmerTest::lmer(cs[[1]], data = cs[[2]], control = ind_tight))

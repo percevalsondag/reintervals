@@ -9,7 +9,8 @@
 
 ## Two tiers. The small identity set (one fit per engine, default arms,
 ## P = c(0.90, 0.99), level = c(0.90, 0.95), all three sides, two t0) runs
-## everywhere, CRAN included. The all-arms loop and the full grids
+## the fixed-slope coverage intervals and the one-way tolerance interval
+## everywhere, CRAN included, and the rest off CRAN. The all-arms loop and the full grids
 ## (P = c(0.90, 0.95, 0.99), three t0, 11 TI route cases) are skip_on_cran():
 ## they run in local and evidence runs (NOT_CRAN = "true").
 vec_P     <- c(0.90, 0.95, 0.99)
@@ -133,7 +134,7 @@ test_that("identity (small set): one fit per engine, default arms", {
   ## CI / PI / NGM, default arms: EMS (one-way, nested, crossed), the fixed-slope
   ## single-obs fit, and the random-slope REML engine (rs_un; the || fit runs
   ## the same engine and is in the full grid below)
-  for (nm in c("oneway", "nested", "crossed", "fs_single", "rs_un")) {
+  check_coverage <- function(nm) {
     m <- fits[[nm]]$fit; nd <- sm_nd(nm)
     for (verb_nm in c("ci", "pi", "ngm")) {
       verb <- switch(verb_nm, ci = ci_lmm, pi = pi_lmm, ngm = new_group_mean_lmm)
@@ -153,7 +154,7 @@ test_that("identity (small set): one fit per engine, default arms", {
     list(nm = "rs_un",     over = "observation"),
     list(nm = "rs_un",     over = "group_mean"),
     list(nm = "rs_ind",    over = "observation"))
-  for (cs in cases) {
+  check_ti <- function(cs) {
     m <- fits[[cs$nm]]$fit; nd <- sm_nd(cs$nm)
     nb <- expect_vec_identity(function(P, level, sides)
       ti_lmm(m, newdata = nd, P = P, over = cs$over, level = level, sides = sides,
@@ -161,6 +162,12 @@ test_that("identity (small set): one fit per engine, default arms", {
       P = sm_P, level = sm_level, label = sprintf("small ti %s %s", cs$nm, cs$over))
     expect_identical(nb, 12L)
   }
+  fast <- vapply(cases, function(cs) cs$nm == "oneway", TRUE)
+  check_coverage("fs_single")
+  for (cs in cases[fast]) check_ti(cs)
+  skip_on_cran()   # the other fits
+  for (nm in c("oneway", "nested", "crossed", "rs_un")) check_coverage(nm)
+  for (cs in cases[!fast]) check_ti(cs)
 })
 
 test_that("identity: ci / pi / new_group_mean, every fit x every arm value", {
@@ -243,8 +250,15 @@ test_that("identity: lmm_predict forwards vector level / sides / P", {
 
 test_that("row order: t0 fastest, then sides, then P, then level", {
   skip_if_not_installed("lme4")
+  skip_on_cran()   # the identity test above checks the order of the blocks on CRAN
   m <- vec_fits()$rs_un$fit
   nd <- data.frame(Days = c(0, 5, 9))
+  ## the order follows the order the values are given in
+  ## (the random-slope CI default is class b at 0.90 on the lower side, step 13c)
+  w <- expect_level_limitation(ci_lmm(m, nd, level = c(0.95, 0.90), sides = c("upper", "lower")),
+                               0.90)
+  expect_identical(w$sides, rep(rep(c("upper", "lower"), each = 3), 2))
+  expect_identical(w$level, rep(c(0.95, 0.90), each = 6))
   v <- ti_lmm(m, nd, P = vec_P, level = vec_level, sides = vec_sides,
               control = lmm_interval_control(seed = 1L, M = 2000L))
   g <- expand.grid(Days = nd$Days, sides = vec_sides, P = vec_P, level = vec_level,
@@ -254,12 +268,6 @@ test_that("row order: t0 fastest, then sides, then P, then level", {
   expect_identical(v$sides, g$sides)
   expect_identical(v$P, g$P)
   expect_identical(v$level, g$level)
-  ## the order follows the order the values are given in
-  ## (the random-slope CI default is class b at 0.90 on the lower side, step 13c)
-  w <- expect_level_limitation(ci_lmm(m, nd, level = c(0.95, 0.90), sides = c("upper", "lower")),
-                               0.90)
-  expect_identical(w$sides, rep(rep(c("upper", "lower"), each = 3), 2))
-  expect_identical(w$level, rep(c(0.95, 0.90), each = 6))
 })
 
 test_that("sides: the result depends only on the value passed", {
@@ -293,6 +301,7 @@ test_that("scalar defaults: sides default is two-sided; all three is explicit", 
 
 test_that("GPQ: one draw set per call; per-call seed, rng kind and MC sections", {
   skip_if_not_installed("lme4")
+  skip_on_cran()   # about ten GPQ calls; test-gpq-hardening.R checks the seed on CRAN
   fits <- vec_fits()
   m <- fits$rs_un$fit; nd <- fits$rs_un$nd
   ## seed = NULL: a vectorised call draws ONE seed (one draw set) for every
@@ -355,25 +364,6 @@ test_that("warnings are signalled once per call, not once per combination", {
   rs <- fits$rs_un$fit
   far <- data.frame(Days = c(0, 15))                     # 15 is outside [0, 9]
   ctl <- lmm_interval_control(seed = 1L, M = 2000L)
-  expect_identical(count(ti_lmm(rs, far, P = vec_P, level = vec_level,
-                                sides = vec_sides, control = ctl),
-                         "reintervals_warning_extrapolation"), 1L)
-  expect_identical(count(ci_lmm(rs, far, level = vec_level, sides = vec_sides),
-                         "reintervals_warning_extrapolation"), 1L)
-  ## an arm validated with limitations at 0.95 and away from 0.95: one
-  ## validation warning (0.95) and one validation message (0.90) per call
-  ## (1.0.0: fv-anova is the default; "reml" is class b; old: one limitation
-  ## warning per call)
-  reml_call <- function() new_group_mean_lmm(rs, fits$rs_un$nd, level = vec_level,
-                                             sides = vec_sides,
-                                             control = lmm_interval_control(
-                                               slope_ngm_method = "reml"))
-  expect_identical(count(reml_call(), "reintervals_validation_warning"), 1L)
-  expect_identical(count(reml_call(), "reintervals_validation_message"), 1L)
-  ## the GPQ arm with M below 20000 at 0.90 and 0.95: one validation warning
-  ## for M, one for the class-b arm at 0.95 and one message for the arm away
-  ## from 0.95 (option slope_ngm_method, step 13c decided the default arms
-  ## only), each once per call; no level message (both levels are tested)
   count_opt <- function(expr, option, class = "reintervals_validation_warning") {
     old <- .validation_state$seen
     .reset_validation_notices()
@@ -388,18 +378,6 @@ test_that("warnings are signalled once per call, not once per combination", {
     })
     n
   }
-  gpq_call <- function() new_group_mean_lmm(rs, fits$rs_un$nd, level = vec_level,
-                                            sides = vec_sides,
-                                            control = lmm_interval_control(
-                                              M = 2000L, slope_ngm_method = "gpq"))
-  expect_identical(count(gpq_call(), "reintervals_validation_warning"), 2L)
-  expect_identical(count_opt(gpq_call(), "M"), 1L)
-  expect_identical(count_opt(gpq_call(), "slope_ngm_method"), 1L)
-  expect_identical(count_opt(gpq_call(), "slope_ngm_method", "reintervals_validation_message"), 1L)
-  expect_identical(count_opt(gpq_call(), "level", "reintervals_validation_message"), 0L)
-  ## an untested level: one level message per untested level (0.975, 0.85)
-  expect_identical(count_opt(ci_lmm(rs, far, level = c(0.975, 0.95, 0.85), sides = vec_sides),
-                             "level", "reintervals_validation_message"), 2L)
   ## limitation (fixed slope with single-observation lots, the 0.2.0 CI arm;
   ## old: the default, which no longer warns there): once per call
   fs1 <- fits$fs_single
@@ -419,6 +397,38 @@ test_that("warnings are signalled once per call, not once per combination", {
   expect_identical(count(ci_lmm(sg, level = vec_level, sides = vec_sides,
                                 control = lmm_interval_control(ci_df = "satterthwaite")),
                          "reintervals_warning_df_fallback"), 1L)
+  skip_on_cran()   # the random-slope calls
+  expect_identical(count(ci_lmm(rs, far, level = vec_level, sides = vec_sides),
+                         "reintervals_warning_extrapolation"), 1L)
+  ## an untested level: one level message per untested level (0.975, 0.85)
+  expect_identical(count_opt(ci_lmm(rs, far, level = c(0.975, 0.95, 0.85), sides = vec_sides),
+                             "level", "reintervals_validation_message"), 2L)
+  expect_identical(count(ti_lmm(rs, far, P = vec_P, level = vec_level,
+                                sides = vec_sides, control = ctl),
+                         "reintervals_warning_extrapolation"), 1L)
+  ## an arm validated with limitations at 0.95 and away from 0.95: one
+  ## validation warning (0.95) and one validation message (0.90) per call
+  ## (1.0.0: fv-anova is the default; "reml" is class b; old: one limitation
+  ## warning per call)
+  reml_call <- function() new_group_mean_lmm(rs, fits$rs_un$nd, level = vec_level,
+                                             sides = vec_sides,
+                                             control = lmm_interval_control(
+                                               slope_ngm_method = "reml"))
+  expect_identical(count(reml_call(), "reintervals_validation_warning"), 1L)
+  expect_identical(count(reml_call(), "reintervals_validation_message"), 1L)
+  ## the GPQ arm with M below 20000 at 0.90 and 0.95: one validation warning
+  ## for M, one for the class-b arm at 0.95 and one message for the arm away
+  ## from 0.95 (option slope_ngm_method, step 13c decided the default arms
+  ## only), each once per call; no level message (both levels are tested)
+  gpq_call <- function() new_group_mean_lmm(rs, fits$rs_un$nd, level = vec_level,
+                                            sides = vec_sides,
+                                            control = lmm_interval_control(
+                                              M = 2000L, slope_ngm_method = "gpq"))
+  expect_identical(count(gpq_call(), "reintervals_validation_warning"), 2L)
+  expect_identical(count_opt(gpq_call(), "M"), 1L)
+  expect_identical(count_opt(gpq_call(), "slope_ngm_method"), 1L)
+  expect_identical(count_opt(gpq_call(), "slope_ngm_method", "reintervals_validation_message"), 1L)
+  expect_identical(count_opt(gpq_call(), "level", "reintervals_validation_message"), 0L)
 })
 
 test_that("input validation for vector P / level / alpha / sides", {

@@ -85,6 +85,7 @@ kr_balanced_pins <- list(
 
 test_that("Satterthwaite CI on the simulated designs: regression pins (estimate, SE, df)", {
   skip_if_not_installed("lme4")
+  skip_on_cran()   # test-ci-satterthwaite-lmertest.R checks the option on CRAN
   for (tag in names(sim_specs)) {
     pin <- satterth_pins[[tag]]
     p  <- pkg_ci(sim_fit(tag), sim_t0(tag), "satterthwaite")

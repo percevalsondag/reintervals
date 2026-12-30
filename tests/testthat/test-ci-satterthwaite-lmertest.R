@@ -51,6 +51,7 @@ test_that("Satterthwaite CI df and SE match lmerTest on non-singular random-inte
   skip_if_not_installed("lmerTest")
   fits <- lmertest_fits()
   for (tag in names(fits)) {
+    if (tag %in% names(fits)[-(1:3)]) skip_on_cran()   # CRAN runs the first three fits
     f <- fits[[tag]]
     fm <- lme4::lmer(f[[1]], data = f[[2]], REML = TRUE)
     expect_false(lme4::isSingular(fm), info = tag)

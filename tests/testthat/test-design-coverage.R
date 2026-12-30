@@ -123,6 +123,7 @@ test_that("every covered design class gives no unvalidated-design warning on any
   ## the fixtures exercise every covered class, and only covered classes
   expect_setequal(unname(keys), cov$design)
   for (nm in names(dfx$covered)) for (v in names(verbs)) {
+    if (nm != names(dfx$covered)[1]) skip_on_cran()   # CRAN runs the first design
     r <- run_verb(v, dfx$covered[[nm]])
     expect_null(r$error, info = paste(nm, v))
     expect_length(r$design_warnings, 0L)
@@ -131,7 +132,19 @@ test_that("every covered design class gives no unvalidated-design warning on any
 
 test_that("designs outside the covered list warn exactly once per call, naming the design", {
   cov <- .validation_evidence$covered_designs$design
-  for (nm in names(dfx$uncovered)) {
+  ## the case named in the stage-D inventory: a random intercept with a
+  ## within-group covariate and another covariate
+  expect_warning(ci_lmm(dfx$uncovered$oneway_within_plus$fit, data.frame(t = 6, z = 5)),
+                 "2 fixed-effect terms (`t` varies within groups, `z` is constant within groups)", fixed = TRUE,
+                 class = "reintervals_design_warning")
+  ## lmm_predict carries the warning of its verb
+  expect_warning(lmm_predict(dfx$uncovered$nested_between$fit, newdata = data.frame(z = 1),
+                             interval = "tolerance"),
+                 class = "reintervals_design_warning")
+  ## the designs that some verb refuses come first
+  refused <- vapply(dfx$uncovered, function(x) !all(names(verbs) %in% x$computes), TRUE)
+  for (nm in names(dfx$uncovered)[order(!refused)]) {
+    if (!refused[[nm]]) skip_on_cran()   # CRAN runs the designs with a refusal
     x <- dfx$uncovered[[nm]]
     dc <- .design_class_of(x$fit)
     expect_false(dc$key %in% cov, info = nm)
@@ -157,15 +170,6 @@ test_that("designs outside the covered list warn exactly once per call, naming t
       }
     }
   }
-  ## the case named in the stage-D inventory: a random intercept with a
-  ## within-group covariate and another covariate
-  expect_warning(ci_lmm(dfx$uncovered$oneway_within_plus$fit, data.frame(t = 6, z = 5)),
-                 "2 fixed-effect terms (`t` varies within groups, `z` is constant within groups)", fixed = TRUE,
-                 class = "reintervals_design_warning")
-  ## lmm_predict carries the warning of its verb
-  expect_warning(lmm_predict(dfx$uncovered$nested_between$fit, newdata = data.frame(z = 1),
-                             interval = "tolerance"),
-                 class = "reintervals_design_warning")
 })
 
 test_that("every class-c design row of the evidence is exercised, and the covered list is the evidence's", {

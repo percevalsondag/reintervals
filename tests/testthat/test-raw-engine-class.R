@@ -47,7 +47,7 @@ test_that("ti_gpq_raw() reports what the random-slope ti_lmm() reports (sides, t
   d <- lme4::sleepstudy
   fm <- re_q(lme4::lmer(Reaction ~ Days + (1 + Days | Subject), d))
   seen <- character(0)
-  for (M in c(20000, 2000)) for (s in SD) for (ov in c("observation", "group_mean")) for (lv in c(0.90, 0.95)) {
+  for (M in c(2000, 20000)) for (s in SD) for (ov in c("observation", "group_mean")) for (lv in c(0.90, 0.95)) {
     ctl <- lmm_interval_control(seed = 1, M = M)
     raw <- re_q(ti_gpq_raw(d$Reaction, d$Days, d$Subject, t0 = c(5, 14), sides = s, level = lv,
                            c_resid = if (ov == "observation") 1 else 0, control = ctl))
@@ -55,6 +55,7 @@ test_that("ti_gpq_raw() reports what the random-slope ti_lmm() reports (sides, t
     same_report(raw, verb, paste(M, s, ov, lv))
     if (M < 20000) expect_identical(raw$validation_class, c("c", "c"))
     seen <- c(seen, raw$validation_class)
+    skip_on_cran()   # CRAN runs the first case only
   }
   expect_setequal(seen, c("a", "b", "c"))                     # every class is exercised
 })

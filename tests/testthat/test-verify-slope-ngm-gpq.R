@@ -31,6 +31,7 @@ test_that("slope_ngm_method = 'gpq' equals the independent implementation on the
                        sides = s)
       expect_equal(c(x$lower[i], x$upper[i]), c(r$lower, r$upper), tolerance = 1e-8,
                    info = paste(s, t0s[i]))
+      skip_on_cran()   # CRAN runs the first side and time point only
     }
   }
 })
@@ -44,6 +45,7 @@ test_that("slope_ngm_method = 'gpq' equals the independent implementation on the
 test_that("slope_ngm_method = 'gpq' agrees with the independent implementation on independent draws within 4 Monte-Carlo SE", {
   d <- lme4::sleepstudy
   m <- ind_fit(Reaction ~ Days + (1 + Days | Subject), d)
+  skip_on_cran()   # 100000 draws, twice
   K <- nlevels(d$Subject); n <- nrow(d); M <- 1e5
   t0s <- c(0, 15)
   x <- ngm_gpq(m, t0s, seed = 1, M = M)

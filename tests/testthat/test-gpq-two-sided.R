@@ -87,6 +87,7 @@ test_that("'content' agrees with an independent implementation on the same draws
     dg <- attr(r, "diagnostics")
     expect_equal(c(dg$mc_se_lower, dg$mc_se_upper), ref$mc_se, tolerance = 1e-8, info = info)
     expect_identical(dg$gpq_two_sided, "content")
+    if (t0 == 4.5) skip_on_cran()   # CRAN runs the first two cases
   }
   ## random intercept with a fixed slope (unbalanced, single-observation lots)
   set.seed(5)
@@ -143,6 +144,7 @@ test_that("the per-draw solver: correct content, monotone in beta, the bracket, 
 
 test_that("'content' vectorised calls equal scalar calls; seed reproducibility", {
   skip_if_not_installed("lme4")
+  skip_on_cran()   # GPQ calls; test-vectorised.R checks the identity on CRAN
   fm <- suppressWarnings(lme4::lmer(Reaction ~ Days + (1 + Days | Subject), ss))
   nd <- data.frame(Days = c(2, 12))
   ctl <- lmm_interval_control(seed = 99, M = 2000, gpq_two_sided = "content")

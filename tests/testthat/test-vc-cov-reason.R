@@ -68,6 +68,7 @@ test_that("a singular || random-slope fit: no covariance, reason 'singular fit',
 
 test_that("a singular random-slope fit evaluates no Hessian (numDeriv / .nd_deriv mocked to error)", {
   skip_if_not_installed("lme4")
+  skip_on_cran()   # the next test checks the same on CRAN
   fm <- sing_rs()
   skip_if_not(isTRUE(lme4::isSingular(fm)), "fit did not land singular in this environment")
   ref <- rs_calls(fm, rs_nd)
@@ -105,6 +106,7 @@ test_that("a singular random-slope fit succeeds when every numerical derivative 
 
 test_that("vc_cov_reason is NA when a covariance was obtained (sleepstudy, default route)", {
   skip_if_not_installed("lme4")
+  skip_on_cran()   # numerical-Hessian intervals
   fs <- lmer_q(Reaction ~ Days + (Days | Subject), lme4::sleepstudy)
   expect_reason(rs_calls(fs, data.frame(Days = c(2, 5))), "default", NA_character_)
 })
@@ -116,6 +118,7 @@ test_that("vc_cov_reason 'singularity check failed; treated as singular' (isSing
   cp <- vfun_extract(fs, t0 = 5)
   expect_null(cp$cov)
   expect_identical(attr(cp, "vc_cov_reason"), "lme4::isSingular() failed, so the fit is treated as singular")
+  skip_on_cran()   # the intervals of every random-slope verb
   r <- rs_calls(fs, data.frame(Days = c(2, 5)))
   expect_reason(r, "unavailable", "lme4::isSingular() failed, so the fit is treated as singular")
   expect_identical(dg(r$ngm)$df_rule, rep("containment", 2))
@@ -127,12 +130,6 @@ test_that("vc_cov_reason 'Hessian not PD or not invertible' (mocked: no PD inver
   fs <- lmer_q(Reaction ~ Days + (Days | Subject), lme4::sleepstudy)
   nd <- data.frame(Days = c(2, 5))
   local({
-    local_mocked_bindings(.is_pd_cov = function(M, tol = 1e-8) FALSE)
-    r <- rs_calls(fs, nd)
-    expect_reason(r, "unavailable", "the uncertainty of the variance components could not be computed")
-    expect_identical(dg(r$pi)$df_rule, rep("containment", 2))
-  })
-  local({
     real <- .nd_deriv
     local_mocked_bindings(.nd_deriv = function(type, ...)
       if (type == "hessian") stop("no Hessian") else real(type, ...))
@@ -140,11 +137,19 @@ test_that("vc_cov_reason 'Hessian not PD or not invertible' (mocked: no PD inver
     expect_null(cp$cov)
     expect_identical(attr(cp, "vc_cov_reason"), "the uncertainty of the variance components could not be computed")
   })
+  skip_on_cran()   # the intervals of every random-slope verb
+  local({
+    local_mocked_bindings(.is_pd_cov = function(M, tol = 1e-8) FALSE)
+    r <- rs_calls(fs, nd)
+    expect_reason(r, "unavailable", "the uncertainty of the variance components could not be computed")
+    expect_identical(dg(r$pi)$df_rule, rep("containment", 2))
+  })
 })
 
 test_that("vc_cov_reason 'sentinel': default and retried Hessians both leave the valid region", {
   local_default_convergence()   # exception to tight fixtures: the default fit's Hessian is the subject
   skip_if_not_installed("lme4")
+  skip_on_cran()   # numerical-Hessian intervals; test-dispatch.R covers it on CRAN
   ## the |rho| > 0.9999 fixture of test-dispatch.R
   set.seed(13); K <- 12; tt <- c(0, 3, 6, 9, 12, 18, 24)
   d <- expand.grid(time = tt, lot = factor(1:K))
@@ -192,8 +197,24 @@ test_that("a near-boundary fit whose Hessian gives no valid covariance reports '
   ## invertible" (random slope) / "non-PD covariance of the variance
   ## components" (random intercept); the route, the dfs and the limits are the
   ## same either way.
-  fs <- lmer_q(Reaction ~ Days + (Days | Subject), lme4::sleepstudy)
   nd <- data.frame(Days = c(2, 5))
+  fr <- lmer_q(Reaction ~ Days + (1 | Subject), lme4::sleepstudy)
+  L <- .fixed(fr, nd)$L
+  th_plain <- local({
+    local_mocked_bindings(.is_pd_cov = function(M, tol = 1e-8) FALSE)
+    .theta_cov(fr, L = L)
+  })
+  th_near <- local({
+    local_mocked_bindings(.is_pd_cov = function(M, tol = 1e-8) FALSE,
+                          .nd_unstable_psi = function(x, s) TRUE)
+    .theta_cov(fr, L = L)
+  })
+  expect_identical(th_plain$fallback_reason, "the uncertainty of the variance components could not be computed")
+  expect_identical(th_near$fallback_reason, "the uncertainty of the variance components could not be computed reliably")
+  expect_identical(th_near$df_pi, th_plain$df_pi)
+  expect_null(th_near$cov_theta)
+  skip_on_cran()   # the intervals of every random-slope verb, twice
+  fs <- lmer_q(Reaction ~ Days + (Days | Subject), lme4::sleepstudy)
   plain <- local({
     local_mocked_bindings(.is_pd_cov = function(M, tol = 1e-8) FALSE)
     rs_calls(fs, nd)
@@ -210,21 +231,6 @@ test_that("a near-boundary fit whose Hessian gives no valid covariance reports '
     expect_identical(near[[v]]$upper, plain[[v]]$upper, info = v)
     expect_identical(dg(near[[v]])$df, dg(plain[[v]])$df, info = v)
   }
-  fr <- lmer_q(Reaction ~ Days + (1 | Subject), lme4::sleepstudy)
-  L <- .fixed(fr, nd)$L
-  th_plain <- local({
-    local_mocked_bindings(.is_pd_cov = function(M, tol = 1e-8) FALSE)
-    .theta_cov(fr, L = L)
-  })
-  th_near <- local({
-    local_mocked_bindings(.is_pd_cov = function(M, tol = 1e-8) FALSE,
-                          .nd_unstable_psi = function(x, s) TRUE)
-    .theta_cov(fr, L = L)
-  })
-  expect_identical(th_plain$fallback_reason, "the uncertainty of the variance components could not be computed")
-  expect_identical(th_near$fallback_reason, "the uncertainty of the variance components could not be computed reliably")
-  expect_identical(th_near$df_pi, th_plain$df_pi)
-  expect_null(th_near$cov_theta)
 })
 
 ## ---- random intercept: df_fallback_reason per row --------------------------

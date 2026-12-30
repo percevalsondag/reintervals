@@ -52,6 +52,7 @@ test_that("random-slope CI rows carry df_fallback_reason on every slope_ci_df ar
                    rep(NA_character_, 4))
   expect_identical(dg(quiet_rs(ci_lmm(fs, sing_nd, control = ci_arm("kenward-roger"))))$df_fallback_reason,
                    rep(NA_character_, 4))
+  skip_on_cran()   # numerical-Hessian intervals
   ## interior fit: NA on every arm
   fm <- ss_fit()
   for (a in c("hessian-satterthwaite", "kenward-roger", "k-minus-1"))
@@ -69,6 +70,7 @@ test_that("random-slope new-group-mean rows carry df_fallback_reason on every sl
   for (a in c("broad-inference", "gpq", "fv-anova"))
     expect_identical(dg(quiet_rs(new_group_mean_lmm(fs, sing_nd, control = ngm_arm(a))))$df_fallback_reason,
                      rep(NA_character_, 4), info = a)
+  skip_on_cran()   # numerical-Hessian intervals
   fm <- ss_fit()
   for (a in c("reml", "broad-inference", "gpq", "fv-anova"))
     expect_identical(dg(quiet_rs(new_group_mean_lmm(fm, ss_nd, control = ngm_arm(a))))$df_fallback_reason,
@@ -84,6 +86,7 @@ test_that("random-slope new-group-mean rows carry df_fallback_reason on every sl
 
 test_that("random-slope CI and NGM df_fallback_reason: the other reasons", {
   skip_if_not_installed("lme4")
+  skip_on_cran()   # numerical-Hessian intervals with mocked failures
   fm <- ss_fit()
   reason <- function(v) dg(quiet_rs(v(fm, ss_nd, control = hs)))$df_fallback_reason
   ## a non-singular fit without a covariance: the covariance reason
@@ -114,6 +117,7 @@ test_that("random-slope CI and NGM df_fallback_reason: the other reasons", {
 
 test_that("M is in the diagnostics of every GPQ row", {
   skip_if_not_installed("lme4")
+  skip_on_cran()   # GPQ calls; test-gpq-ri.R checks the field on CRAN
   fm <- ss_fit()
   ctl <- lmm_interval_control(seed = 1, M = 2000)
   for (ov in c("observation", "group_mean")) {

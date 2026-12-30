@@ -95,6 +95,7 @@ test_that("B1 (a): the 0.2.0 df arms are unchanged -- explicit 0.2.0 arm == pre-
   new_default <- lmm_interval_control(ci_df = "capped-kr", slope_ci_df = "k-minus-1",
                                       pi_df = "capped")
   for (nm in names(F_b1)) for (vb in c("ci", "pi")) {
+    if (nm != "oneway") skip_on_cran()   # CRAN runs the one-way fit
     f <- if (vb == "ci") ci_lmm else pi_lmm
     fx <- F_b1[[nm]]; info <- paste(nm, vb)
     expect_no_warning(d <- quiet(f(fx$fit, newdata = fx$nd)))      # the default does not warn
@@ -125,6 +126,7 @@ test_that("B1 (b): containment arms use the rank-rule df / K - 1 and recompute f
   expected <- c(oneway = 5, nested = 4, crossed = 3, fixed_slope = 17)
   q <- stats::qt(0.975, 1:200)
   for (nm in ri_designs) {
+    if (nm == "fixed_slope") skip_on_cran()   # CRAN runs the one-way, nested and crossed fits
     fx <- F_b1[[nm]]; fit <- fx$fit
     expect_identical(.ddf_containment(fit), expected[[nm]], info = nm)
     fxd <- .fixed(fit, fx$nd)
@@ -165,6 +167,7 @@ test_that("B1 (b): containment arms use the rank-rule df / K - 1 and recompute f
 })
 
 test_that("B1 (c): slope_ci_df = 'kenward-roger' on random-slope fits; phase-0 equalities (UN only)", {
+  skip_on_cran()   # Kenward-Roger on 180-observation fits; the refusal test below runs the arm on CRAN
   t0 <- c(0, 5, 9, 20); nd <- data.frame(Days = t0)
   kr  <- lmm_interval_control(slope_ci_df = "kenward-roger")
   km1 <- lmm_interval_control(slope_ci_df = "k-minus-1")
@@ -246,10 +249,6 @@ test_that("B1 (d): a non-default arm is reported by its validation class, with o
   ## pi_df = "containment": class a (was unvalidated)
   r <- run(pi_lmm(fx$fit, newdata = fx$nd, control = lmm_interval_control(pi_df = "containment")))
   expect_identical(r$class, "a"); expect_identical(r$n, 0L); expect_length(r$notes, 0L)
-  ## slope_ci_df = "hessian-satterthwaite" (the 0.2.0 default): class a
-  r <- run(ci_lmm(fs$fit, newdata = fs$nd,
-                  control = lmm_interval_control(slope_ci_df = "hessian-satterthwaite")))
-  expect_identical(r$class, "a"); expect_identical(r$n, 0L)
   ## pi_df = "ratio-guard" outside [1.25, 1.5]: class c on every call, one
   ## warning per session
   rg <- lmm_interval_control(pi_df = "ratio-guard", pi_df_ratio = 2)
@@ -276,9 +275,6 @@ test_that("B1 (d): a non-default arm is reported by its validation class, with o
   ## ci_df = "kenward-roger" on a random intercept: class b (was: no warning)
   r <- run(ci_lmm(fx$fit, newdata = fx$nd, control = lmm_interval_control(ci_df = "kenward-roger")))
   expect_identical(r$class, "b"); expect_identical(r$n, 1L)
-  ## slope_ci_df = "kenward-roger": class a (was unvalidated)
-  r <- run(ci_lmm(fs$fit, newdata = fs$nd, control = lmm_interval_control(slope_ci_df = "kenward-roger")))
-  expect_identical(r$class, "a"); expect_identical(r$n, 0L)
   ## class b applies only to the sides where the study found a stratum below
   ## nominal: ci_df = "kenward-roger" passes one-sided lower in step 13b but
   ## not in step 13, so the lower side is class b too
@@ -286,6 +282,14 @@ test_that("B1 (d): a non-default arm is reported by its validation class, with o
               control = lmm_interval_control(ci_df = "kenward-roger"))
   expect_identical(unique(x$validation_class), "b")
   expect_match(attr(x, "validation_notes"), "Lower one-sided", fixed = TRUE)
+  skip_on_cran()   # the random-slope arms
+  ## slope_ci_df = "hessian-satterthwaite" (the 0.2.0 default): class a
+  r <- run(ci_lmm(fs$fit, newdata = fs$nd,
+                  control = lmm_interval_control(slope_ci_df = "hessian-satterthwaite")))
+  expect_identical(r$class, "a"); expect_identical(r$n, 0L)
+  ## slope_ci_df = "kenward-roger": class a (was unvalidated)
+  r <- run(ci_lmm(fs$fit, newdata = fs$nd, control = lmm_interval_control(slope_ci_df = "kenward-roger")))
+  expect_identical(r$class, "a"); expect_identical(r$n, 0L)
 })
 
 test_that("B1 (e): an option where it does not apply is a no-op, recorded as not_applicable", {
@@ -296,20 +300,21 @@ test_that("B1 (e): an option where it does not apply is a no-op, recorded as not
     expect_identical(c(a$lower, a$upper), c(b$lower, b$upper), info = info)
     expect_identical(attr(a, "diagnostics")$df, attr(b, "diagnostics")$df, info = info)
   }
+  ## slope_ci_df on a random-intercept CI; ci_df on a random-slope CI
+  expect_no_warning(a <- quiet(ci_lmm(fx$fit, newdata = fx$nd,
+                    control = lmm_interval_control(slope_ci_df = "k-minus-1"))))
+  chk(a, quiet(ci_lmm(fx$fit, newdata = fx$nd)), "ri CI")
+  expect_identical(attr(a, "diagnostics")$slope_ci_df_rule, "not_applicable")
+  skip_on_cran()   # the random-slope intervals
+  expect_no_warning(a <- ci_lmm(fs$fit, newdata = fs$nd,
+                                control = lmm_interval_control(ci_df = "containment")))
+  chk(a, ci_lmm(fs$fit, newdata = fs$nd), "rs CI")
   ## non-default pi_df on a random-slope PI: same numbers, not_applicable, no
   ## warning of its own (only the 0.95 limitation of the default slope_pi_method)
   expect_no_warning(a <- expect_reml_limitation(pi_lmm(fs$fit, newdata = fs$nd,
                                 control = lmm_interval_control(pi_df = "containment"))))
   chk(a, expect_reml_limitation(pi_lmm(fs$fit, newdata = fs$nd)), "rs PI")
   expect_identical(unique(attr(a, "diagnostics")$pi_df_rule), "not_applicable")
-  ## slope_ci_df on a random-intercept CI; ci_df on a random-slope CI
-  expect_no_warning(a <- quiet(ci_lmm(fx$fit, newdata = fx$nd,
-                    control = lmm_interval_control(slope_ci_df = "k-minus-1"))))
-  chk(a, quiet(ci_lmm(fx$fit, newdata = fx$nd)), "ri CI")
-  expect_identical(attr(a, "diagnostics")$slope_ci_df_rule, "not_applicable")
-  expect_no_warning(a <- ci_lmm(fs$fit, newdata = fs$nd,
-                                control = lmm_interval_control(ci_df = "containment")))
-  chk(a, ci_lmm(fs$fit, newdata = fs$nd), "rs CI")
   ## every arm at once on the new-group mean (no df arm in B1) and on the PI of
   ## a random-slope model
   for (m in list(fx, fs)) {

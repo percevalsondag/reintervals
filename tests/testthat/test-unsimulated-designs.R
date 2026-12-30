@@ -84,6 +84,7 @@ test_that("three grouping factors other than crossed with interaction warn (CI a
 })
 
 test_that("four or more grouping factors warn (CI and PI)", {
+  skip_on_cran()   # the next test checks the same warning on CRAN
   expect_warning(ci_lmm(ud$four, newdata = nd), class = "reintervals_design_warning")
   expect_warning(pi_lmm(ud$four, newdata = nd), class = "reintervals_design_warning")
   expect_warning(ci_lmm(ud$four, newdata = nd), "four or more grouping factors")
@@ -123,6 +124,7 @@ test_that("interval values are unchanged from 515ed90", {
     crossed_int = list(ci = c(8.775207424260, 15.995883821513),
                        pi = c(3.105077542812, 21.666013702962)))
   for (k in names(pins)) {
+    if (k != names(pins)[1]) skip_on_cran()   # CRAN runs the first design
     ci <- warn_classes(ci_lmm(ud[[k]], newdata = nd))$value
     pi <- warn_classes(pi_lmm(ud[[k]], newdata = nd))$value
     expect_pin(c(ci$lower, ci$upper), pins[[k]]$ci, tight = 1e-6, info = k, halfwidth = rep(half_width(ci), 2))

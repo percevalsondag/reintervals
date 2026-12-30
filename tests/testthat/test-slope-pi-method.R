@@ -81,6 +81,7 @@ test_that("default and explicit slope_pi_method = 'reml' are identical() (singul
   fits <- list(singular = list(fs, sing_nd), interior = list(ss_fit(), ss_nd))
   for (nm in names(fits)) {
     fm <- fits[[nm]][[1]]; nd <- fits[[nm]][[2]]
+    if (nm == "interior") skip_on_cran()   # CRAN runs the singular fit
     for (sd in list("two.sided", c("lower", "upper"))) {
       a <- quiet_pi(pi_lmm(fm, nd, sides = sd))
       b <- expect_no_warning(quiet_pi(pi_lmm(fm, nd, sides = sd, control = ctl("reml"))))
@@ -101,6 +102,7 @@ test_that("random-slope PI rows carry df_fallback_reason (singular: 'singular fi
   ## the reason is also the one the df-fallback warning reports
   w <- tryCatch(pi_lmm(fs, sing_nd), reintervals_warning_df_fallback = function(w) w)
   expect_identical(w$reason, "singular fit: a variance component is estimated as zero")
+  skip_on_cran()   # the non-singular fit
   q <- quiet_pi(pi_lmm(ss_fit(), ss_nd))
   expect_identical(dg(q)$df_fallback_reason, rep(NA_character_, 3))
   ## vectorised: row-aligned
@@ -158,6 +160,7 @@ test_that("singular fit: 'hybrid' equals 'fv-anova', tagged 'fv-anova', finite, 
 
 test_that("non-singular fit: 'hybrid' equals 'reml' (also without a covariance: containment kept)", {
   skip_if_not_installed("lme4")
+  skip_on_cran()   # numerical-Hessian intervals; the singular fit runs on CRAN
   fm <- ss_fit()
   expect_false(lme4::isSingular(fm))
   strip <- function(x) {
@@ -203,6 +206,7 @@ test_that("'fv-anova' recomputes from its formula (sides, levels, balanced and u
   ss <- lme4::sleepstudy
   ub <- ss[!(ss$Subject %in% c("308", "309", "310") & ss$Days > 5), ]
   for (d in list(ss, ub)) {
+    if (nrow(d) < nrow(ss)) skip_on_cran()   # CRAN runs the balanced data
     fm <- lmer_q(Reaction ~ Days + (Days | Subject), d)
     for (lv in c(0.9, 0.95)) for (sd in c("two.sided", "lower", "upper")) {
       p <- quiet_pi(pi_lmm(fm, ss_nd, level = lv, sides = sd, control = ctl("fv-anova")))
@@ -236,6 +240,7 @@ test_that("non-default slope_pi_method is class b, with one warning per session;
   ## (old: reintervals_warning_unvalidated on every call)
   local_validation_notices()
   for (m in c("fv-anova", "hybrid")) {
+    if (m == "hybrid") skip_on_cran()   # CRAN runs "fv-anova"
     expect_warning(x <- pi_lmm(fm, ss_nd, control = ctl(m)), m, fixed = TRUE,
                    class = "reintervals_validation_warning")
     expect_identical(x$validation_class, rep("b", 3))
@@ -286,6 +291,7 @@ unbal_rs <- function(seed = 3) {
 }
 test_that("balanced designs: fv_df_lots is K - 1 and the df is the b8ee4e6 expression, bit for bit", {
   skip_if_not_installed("lme4")
+  skip_on_cran()   # 'fv-anova' is recomputed on CRAN in the test above
   fits <- list(list(ss_fit(), ss_nd, lme4::sleepstudy$Reaction, lme4::sleepstudy$Days,
                     lme4::sleepstudy$Subject))
   fs <- sing_rs()

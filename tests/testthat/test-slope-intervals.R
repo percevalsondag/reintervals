@@ -90,6 +90,7 @@ test_that(".interval_lmm routes random-slope models to the slope ports", {
     direct <- .vfun_interval(comp, kind = k)
     expect_equal(out$lower[2], direct$lower)
     expect_equal(out$upper[2], direct$upper)
+    skip_on_cran()   # CRAN runs the confidence interval
   }
 })
 

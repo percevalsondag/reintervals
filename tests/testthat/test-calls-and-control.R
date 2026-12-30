@@ -120,6 +120,7 @@ test_that("no message or note names a simulated variance setting or a study fold
                 "design block|G[1-6]\\b|unit[s]? (pass|fail)|stratum|strata")
   r <- .validation_evidence$regions
   expect_false(any(grepl(bad, c(r$where, r$short, .validation_evidence$numbers$unflagged$where))))
+  skip_on_cran()   # seven interval calls
   local_validation_notices()
   rs <- cc_rs(); ri <- cc_ri(); s <- lme4::sleepstudy[-c(1:3, 15, 40:44), ]
   st <- cc_q(lme4::lmer(Reaction ~ Days + (1 | Subject), s)); far <- data.frame(Days = c(5, 14))

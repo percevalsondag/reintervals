@@ -116,6 +116,7 @@ test_that("with pbkrtest masked: the non-KR arms are unchanged; the KR arms erro
 ## random-slope KR arm is slope_ci_df = "kenward-roger" (test-df-arms.R).
 test_that("ci_df = 'kenward-roger' is a no-op on random-slope models", {
   skip_if_not_installed("lme4")
+  skip_on_cran()   # the random-slope intervals
   fs <- fit(Reaction ~ Days + (Days | Subject), lme4::sleepstudy)
   nd <- data.frame(Days = 5)
   expect_no_warning(a <- ci_lmm(fs, newdata = nd,

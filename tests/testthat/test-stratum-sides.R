@@ -94,6 +94,7 @@ test_that("one-sided 0.95 bound == two-sided 0.90 bound for CI / PI / new-group 
 
 test_that("one-sided TI routing: random slope -> gpq on every fit, singular included", {
   skip_if_not_installed("lme4")
+  skip_on_cran()   # test-dispatch.R checks the routing on CRAN
   fs <- fit_q(Reaction ~ Days + (Days | Subject), lme4::sleepstudy)
   nd <- data.frame(Days = c(2, 5))
   ctl <- lmm_interval_control(seed = 1, M = 2000)     # routing test, not an oracle

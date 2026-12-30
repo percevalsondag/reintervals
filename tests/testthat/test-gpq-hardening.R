@@ -27,6 +27,7 @@ test_that("A2 (a): set.seed() before the call controls a seed = NULL GPQ result"
 })
 
 test_that("A2 (b): seed = gpq_seed from the diagnostics reproduces the limits exactly", {
+  skip_on_cran()   # the seed test of test-verify-controls.R runs on CRAN
   fs <- fs_a2(); nd <- data.frame(Days = c(0, 5, 9))
   set.seed(42); a <- ti_lmm(fs, newdata = nd, sides = "lower", control = ctl2k)
   d <- attr(a, "diagnostics")
@@ -44,6 +45,7 @@ test_that("A2 (b): seed = gpq_seed from the diagnostics reproduces the limits ex
 })
 
 test_that("A2 (c): CRN -- the t0 = 5 limits do not depend on the other requested time points", {
+  skip_on_cran()   # 18 GPQ calls
   fs <- fs_a2()
   ctl <- lmm_interval_control(seed = 20261107, M = 2000)
   nds <- list(data.frame(Days = 5), data.frame(Days = c(0, 5, 9)),
@@ -76,6 +78,7 @@ test_that("A2 (d): MC SE is finite/positive on finite sides, NA on infinite side
     if (sd == "lower") expect_true(all(is.na(dg$mc_se_upper)), info = sd)
     else expect_true(all(is.finite(dg$mc_se_upper) & dg$mc_se_upper > 0), info = sd)
   }
+  skip_on_cran()   # 10 more GPQ calls
   # 4x the draws -> about half the MC SE (two-sided, observation, Days = 5).
   # The MC SE is itself noisy (an sd over 20 MC sections, ~16% relative error),
   # so a single-seed ratio falls outside [1.3, 3.0] about 10-20% of the time
@@ -154,6 +157,7 @@ test_that("A2 (f): a lot with < 2 distinct time points aborts (raw engine and ti
 })
 
 test_that("A2 (g): ti_gpq_raw() returns the same diagnostics as the ti_lmm() GPQ route", {
+  skip_on_cran()   # test-raw-engine-class.R compares the two on CRAN
   fs <- fs_a2(); d <- lme4::sleepstudy
   ctl <- lmm_interval_control(seed = 3, M = 2000)
   for (sd in c("two.sided", "lower")) {

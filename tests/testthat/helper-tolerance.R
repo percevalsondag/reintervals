@@ -40,7 +40,8 @@
 #
 # TWO TIERS OF PINS
 #   Cross-environment tier: every pin, compared under the rule above; runs
-#     everywhere, CRAN included (expect_pin(), expect_printed(pin = TRUE)).
+#     everywhere, except that the slow tests skip on CRAN (expect_pin(),
+#     expect_printed(pin = TRUE)).
 #   Validated-environment tier, the OQ check: the same pins at their tight
 #     tolerance, on the tight fixtures. expect_pin() records each pin;
 #     oq_pin_check() at the end of the file adds one test, "OQ: <file> pins at

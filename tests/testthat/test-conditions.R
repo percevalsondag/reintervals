@@ -178,16 +178,17 @@ test_that("random-slope CI / PI / NGM report their df source as df_rule", {
                    "satterthwaite")
   expect_identical(attr(new_group_mean_lmm(fs, newdata = nd), "diagnostics")$df_rule, "k-minus-1")
   sat <- lmm_interval_control(slope_ci_df = "hessian-satterthwaite", slope_ngm_method = "reml")
-  for (v in list(ci_lmm, pi_lmm, new_group_mean_lmm)) {
-    expect_identical(attr(quiet_limitation(v(fs, newdata = nd, control = sat)), "diagnostics")$df_rule,
-                     "satterthwaite")
-  }
   set.seed(11); d <- expand.grid(time = c(0, 3, 6, 9, 12), batch = factor(1:6))
   d$y <- 100 - 2 * d$time + rnorm(nrow(d))
   fz <- lmer_q(y ~ time + (time | batch), d)
   skip_if_not(lme4::isSingular(fz))
   expect_identical(attr(quiet_df_fallback(ci_lmm(fz, newdata = data.frame(time = 6), control = sat)),
                         "diagnostics")$df_rule, "containment")
+  skip_on_cran()   # numerical-Hessian intervals
+  for (v in list(ci_lmm, pi_lmm, new_group_mean_lmm)) {
+    expect_identical(attr(quiet_limitation(v(fs, newdata = nd, control = sat)), "diagnostics")$df_rule,
+                     "satterthwaite")
+  }
 })
 
 test_that("a non-finite slope df takes the slope engine's containment df (B - 2), not 1e6", {

@@ -128,6 +128,7 @@ default_cases <- list(
 
 test_that("each default at a tested level other than 0.95 is class b in validation_class iff it is class b there (every side), silently", {
   for (o in names(default_cases)) for (lv in c(0.80, 0.90, 0.99)) for (s in sides3) {
+    if (o != "ci_df") skip_on_cran()   # CRAN runs the first default
     cs <- default_cases[[o]]; f <- level_fits[[cs$fit]]
     info <- paste(o, lv, s)
     r <- level_run(level_verbs[[cs$verb]](f$fit, f$nd, level = lv, sides = s))
@@ -221,7 +222,20 @@ test_that("the 0.95 class-b notes of the defaults are not applied at the other l
 })
 
 test_that("each default at an untested level is class c: one level message per session (every side)", {
+  ## once per session per (verb, option, level): a second identical call is
+  ## silent and still class c; another level or verb gets its own message
+  local_validation_notices()
+  f <- level_fits$ri_fixed_slope
+  expect_message(x <- ci_lmm(f$fit, f$nd, level = 0.85), class = "reintervals_validation_message")
+  expect_no_message(y <- ci_lmm(f$fit, f$nd, level = 0.85))
+  expect_identical(y$validation_class, x$validation_class)
+  expect_identical(attr(y, "validation_notes"), attr(x, "validation_notes"))
+  expect_message(ci_lmm(f$fit, f$nd, level = 0.86), class = "reintervals_validation_message")
+  expect_message(pi_lmm(f$fit, f$nd, level = 0.85), class = "reintervals_validation_message")
+  .reset_validation_notices()
+  expect_message(ci_lmm(f$fit, f$nd, level = 0.85), class = "reintervals_validation_message")
   for (o in names(default_cases)) for (lv in c(0.85, 0.975)) for (s in sides3) {
+    if (o != "ci_df") skip_on_cran()   # CRAN runs the first default
     cs <- default_cases[[o]]; f <- level_fits[[cs$fit]]
     info <- paste(o, lv, s)
     r <- level_run(level_verbs[[cs$verb]](f$fit, f$nd, level = lv, sides = s))
@@ -238,18 +252,6 @@ test_that("each default at an untested level is class c: one level message per s
                                               cs$verb, format(lv)), fixed = TRUE, info = info)
     expect_identical(r$notes, sub("\n$", "", conditionMessage(m)), info = info)
   }
-  ## once per session per (verb, option, level): a second identical call is
-  ## silent and still class c; another level or verb gets its own message
-  local_validation_notices()
-  f <- level_fits$ri_fixed_slope
-  expect_message(x <- ci_lmm(f$fit, f$nd, level = 0.85), class = "reintervals_validation_message")
-  expect_no_message(y <- ci_lmm(f$fit, f$nd, level = 0.85))
-  expect_identical(y$validation_class, x$validation_class)
-  expect_identical(attr(y, "validation_notes"), attr(x, "validation_notes"))
-  expect_message(ci_lmm(f$fit, f$nd, level = 0.86), class = "reintervals_validation_message")
-  expect_message(pi_lmm(f$fit, f$nd, level = 0.85), class = "reintervals_validation_message")
-  .reset_validation_notices()
-  expect_message(ci_lmm(f$fit, f$nd, level = 0.85), class = "reintervals_validation_message")
 })
 
 test_that("non-default arms are not validated away from 0.95; their 0.95 class is unchanged", {
@@ -271,6 +273,7 @@ test_that("non-default arms are not validated away from 0.95; their 0.95 class i
     expect_match(conditionMessage(m), sprintf(
       "slope_ci_df = \"hessian-satterthwaite\" was not checked by simulation at confidence %.2f", lv), fixed = TRUE)
   }
+  skip_on_cran()   # numerical-Hessian intervals
   ## several levels: one arm message per level away from 0.95; an untested
   ## level adds the level message; the 0.95 row keeps the arm's class there
   x <- level_run(ci_lmm(f$fit, f$nd, level = c(0.90, 0.95, 0.975), control = ctl))
@@ -296,6 +299,7 @@ test_that("non-default arms are not validated away from 0.95; their 0.95 class i
 })
 
 test_that("a call with several levels reports each level by its own class and note (distinct notes)", {
+  skip_on_cran()   # numerical-Hessian intervals
   f <- level_fits$rs
   x <- level_run(pi_lmm(f$fit, f$nd, level = c(0.80, 0.90, 0.95, 0.99), sides = sides3))
   expect_length(x$conds, 0L)                                  # defaults: silent
@@ -350,6 +354,7 @@ test_that("the level leaves the interval unchanged: same df, half-width scaled b
   quiet <- function(expr) suppressMessages(suppressWarnings(expr, classes = "reintervals_warning"),
                                            classes = "reintervals_validation_message")
   for (fn in c("ri_oneway", "ri_fixed_slope", "rs")) for (v in names(level_verbs)) {
+    if (fn != "ri_oneway") skip_on_cran()   # CRAN runs the one-way fit
     f <- level_fits[[fn]]
     r95 <- quiet(level_verbs[[v]](f$fit, f$nd, level = 0.95))
     for (lv in c(0.80, 0.99, 0.975)) {

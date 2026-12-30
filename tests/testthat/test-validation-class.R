@@ -41,9 +41,18 @@ vc_all <- function() {
     raw_anova = ti_anova_raw(hk_assay$conc, time = NULL, lot = hk_assay$run)))
 }
 
+## computed once: two tests read the same results
+vc_results <- local({
+  cache <- NULL
+  function() {
+    if (is.null(cache)) cache <<- vc_all()
+    cache
+  }
+})
+
 test_that("validation_class: present with the same name, type and allowed values on every verb and engine", {
   local_validation_notices()
-  res <- vc_all()
+  res <- vc_results()
   for (nm in names(res)) {
     x <- res[[nm]]
     expect_true("validation_class" %in% names(x), info = nm)
@@ -67,7 +76,7 @@ test_that("validation_class: present with the same name, type and allowed values
 
 test_that("validation_notes is empty iff every row is class a", {
   local_validation_notices()
-  res <- vc_all()
+  res <- vc_results()
   for (nm in names(res)) {
     x <- res[[nm]]
     expect_identical(length(attr(x, "validation_notes")) == 0L, all(x$validation_class == "a"),

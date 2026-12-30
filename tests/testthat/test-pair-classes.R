@@ -79,6 +79,7 @@ test_that("the evidence records the tested pairs and their class-c row", {
 test_that("ti_lmm(): an unstudied pair is class c with one message per session, on every route, side and target", {
   for (nm in names(pc_routes)) {
     r <- pc_routes[[nm]]
+    if (nm != names(pc_routes)[1]) skip_on_cran()   # CRAN runs the first route
     local_validation_notices()
     for (i in seq_len(nrow(pc_off))) {
       p <- pc_off$P[i]; l <- pc_off$level[i]; info <- paste(nm, p, l)
@@ -112,6 +113,7 @@ test_that("ti_lmm(): a studied pair is unchanged on every route, side and target
   Ps <- c(0.667, 0.80, 0.90, 0.95, 0.99, 0.999); lv <- c(0.90, 0.95, 0.99)
   for (nm in names(pc_routes)) {
     r <- pc_routes[[nm]]
+    if (nm != names(pc_routes)[1]) skip_on_cran()   # CRAN runs the first route
     local_validation_notices()
     x <- pc_run(pc_call(r, Ps, lv))
     ok <- pc_studied(x$out$P, x$out$level)
@@ -144,6 +146,7 @@ test_that("ti_lmm(): a studied pair is unchanged on every route, side and target
 test_that("ti_anova_raw() and ti_gpq_raw() follow the same rule, each with its own message per session", {
   for (nm in names(pc_raw)) {
     f <- pc_raw[[nm]]; verb <- sub(",.*", "", nm)
+    if (nm != names(pc_raw)[1]) skip_on_cran()   # CRAN runs the first raw call
     local_validation_notices()
     for (i in seq_len(nrow(pc_off))) {
       p <- pc_off$P[i]; l <- pc_off$level[i]; info <- paste(nm, p, l)

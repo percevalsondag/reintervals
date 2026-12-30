@@ -46,9 +46,10 @@ verbs <- list(
 ## ---- 1. extrapolation ----------------------------------------------------------
 test_that("extrapolation warns at t0 = 48 on random- and fixed-slope fits, every verb", {
   skip_if_not_installed("lme4")
-  for (nm in c("rs", "fs")) {
+  for (nm in c("fs", "rs")) {
     m <- if (nm == "rs") fit_rs() else fit_fs()
     for (v in names(verbs)) {
+      if (nm == "rs" && v != "ci") skip_on_cran()   # CRAN runs the confidence interval of the random-slope fit
       info <- paste(nm, v)
       out <- catch_warnings(verbs[[v]](m, data.frame(Days = 48)))
       expect_identical(n_class(out, "reintervals_warning_extrapolation"), 1L, info = info)
@@ -66,7 +67,8 @@ test_that("extrapolation warns at t0 = 48 on random- and fixed-slope fits, every
 
 test_that("extrapolation warns ONCE per call with several out-of-range t0, naming them all", {
   skip_if_not_installed("lme4")
-  for (m in list(fit_rs(), fit_fs())) {
+  for (m in list(fit_fs(), fit_rs())) {
+    if (ncol(lme4::ranef(m)[[1]]) == 2L) skip_on_cran()   # CRAN runs the fixed-slope fit
     for (v in names(verbs)) {
       out <- catch_warnings(verbs[[v]](m, data.frame(Days = c(-2, 5, 48, 60))))
       expect_identical(n_class(out, "reintervals_warning_extrapolation"), 1L, info = v)
@@ -81,6 +83,7 @@ test_that("extrapolation warns ONCE per call with several out-of-range t0, namin
 
 test_that("the warning does not change the interval", {
   skip_if_not_installed("lme4")
+  skip_on_cran()   # numerical-Hessian intervals
   m <- fit_rs()
   a <- quiet_extrapolation(ci_lmm(m, newdata = data.frame(Days = c(5, 48))))
   b <- ci_lmm(m, newdata = data.frame(Days = 5))
@@ -149,6 +152,7 @@ test_that("df_fallback fires once on a singular random-intercept CI and PI", {
 
 test_that("df_fallback does not fire on a healthy fit or under a containment arm", {
   skip_if_not_installed("lme4")
+  skip_on_cran()   # the random-slope intervals
   for (v in c("ci", "pi", "ngm")) {
     out <- catch_warnings(verbs_sat[[v]](fit_fs(), data.frame(Days = 5)))
     expect_identical(n_class(out, "reintervals_warning_df_fallback"), 0L, info = v)
@@ -202,6 +206,7 @@ test_that("df_fallback fires on a random-slope fit whose Hessian-Satterthwaite d
 
 test_that("a random-slope Hessian-Satterthwaite df below 1 falls back to containment (mocked 0.004)", {
   skip_if_not_installed("lme4")
+  skip_on_cran()   # numerical-Hessian intervals
   fm <- fit_rs()
   nd <- data.frame(Days = c(2, 5))
   ref <- quiet_df_fallback(new_group_mean_lmm(fm, nd, control = sat))

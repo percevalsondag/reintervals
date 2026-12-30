@@ -27,6 +27,7 @@ test_that("slope_pi_method = 'reml' equals the independent implementation on non
     m <- ind_fit(cases[[k]], lme4::sleepstudy)
     expect_false(lme4::isSingular(m))
     for (s in c("two.sided", "lower", "upper")) {
+      if (s != "two.sided") skip_on_cran()   # CRAN runs the correlated fit, two-sided
       x <- ind_quiet(pi_lmm(m, newdata = data.frame(Days = t0s), sides = s))
       expect_identical(ind_dg(x)$df_rule, rep("satterthwaite", 3), info = k)
       for (i in seq_along(t0s)) {

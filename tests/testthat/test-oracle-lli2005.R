@@ -154,6 +154,7 @@ test_that("liao2005-sulfur: two-sided (0.99, 0.95) GPQ TI for N(mu, sigma_alpha^
 })
 
 test_that("the package GPQ equals an independent implementation of the paper's algorithm on the same draws (q = 0 and q > 0)", {
+  skip_on_cran()   # a cross-check on the same draws; the published values run on CRAN
   ## q = 0: the one-way sulfur data (C diagonal, the existing arithmetic)
   d <- sulfur_data()
   pre <- .gpq_prepare_ri(d$sulfur, matrix(0, nrow(d), 0), d$bottle)

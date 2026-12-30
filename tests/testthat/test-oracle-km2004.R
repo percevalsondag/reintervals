@@ -91,6 +91,7 @@ test_that("km2004-ex2-sulfur: the (0.99, 0.95) upper GPQ limit for N(mu, sigma_t
 })
 
 test_that("km2004-ex2-sulfur: the package limit equals an independent simulation of KM 2004 eq. (17) within Monte-Carlo error", {
+  skip_on_cran()   # Monte Carlo cross-check; the published value runs on CRAN
   ## T3 = xbar - Z / sqrt(U_tau) sqrt(ss_tau / (k n))
   ##      + z_p / sqrt(n) [ss_tau / U_tau - ss_e / U_e]_+^(1/2),
   ## Z ~ N(0, 1), U_tau ~ chi2(k - 1), U_e ~ chi2(k (n - 1)) (eq. 4); G3 is its

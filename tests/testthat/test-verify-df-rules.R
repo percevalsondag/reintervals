@@ -153,6 +153,7 @@ test_that("ci_df = 'capped-kr' (default) equals pbkrtest's KR interval with df =
 ## (Richardson extrapolation): tolerance 1e-6.
 test_that("slope_ci_df = 'hessian-satterthwaite': df and limits match lmerTest and the analytic-information df (balanced, unbalanced, independent slopes)", {
   skip_if_not_installed("lmerTest")
+  skip_on_cran()   # test-oracle-chow-shao.R checks the option on CRAN
   set.seed(3); ss_unbal <- lme4::sleepstudy[-sample(nrow(lme4::sleepstudy), 40), ]
   cases <- list(corr = list(Reaction ~ Days + (1 + Days | Subject), lme4::sleepstudy),
                 unbal = list(Reaction ~ Days + (1 + Days | Subject), ss_unbal),

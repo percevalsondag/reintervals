@@ -29,6 +29,7 @@ gpq_calls <- function() {
 
 test_that("seed: the same seed reproduces the output bit for bit; different seeds differ; seed = NULL is reproducible from set.seed() and from gpq_seed", {
   for (k in names(gpq_calls())) {
+    if (k != "ti_rs") skip_on_cran()   # CRAN runs the random-slope route
     f <- gpq_calls()[[k]]
     a <- f(lmm_interval_control(seed = 101, M = 2000))
     b <- f(lmm_interval_control(seed = 101, M = 2000))
@@ -45,6 +46,7 @@ test_that("seed: the same seed reproduces the output bit for bit; different seed
 })
 
 test_that("M: the GPQ limits at M = 5000, 20000 and 50000 agree with M = 200000 within 4 Monte-Carlo SE", {
+  skip_on_cran()   # up to 200000 draws per call
   sides <- c("two.sided", "lower")            # one draw set per call for both sides
   for (k in names(gpq_calls())) {
     f <- gpq_calls()[[k]]

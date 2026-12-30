@@ -135,6 +135,7 @@ test_that("pi_cap_binds = (df_C < df_F) on 'capped' / 'ratio-guard' rows: both w
   expect_identical(dg(x)$pi_cap_binds, rep(TRUE, 6))
   expect_identical(dg(x)$pi_guard_fired, rep(FALSE, 6))
   expect_identical(x$lower, base$lower); expect_identical(x$upper, base$upper)
+  skip_on_cran()   # the cases where the cap does not bind
   ## does not bind: df_C > df_F, and the equality case df_C = df_F; the
   ## Francq interval either way
   for (dc in c(1000, df_F)) {
@@ -444,6 +445,7 @@ test_that("reroute = TRUE: qualifying two-sided rows equal the explicit method =
 })
 
 test_that("reroute = TRUE with seed = NULL: one seed from the caller's stream, reproducible from gpq_seed", {
+  skip_on_cran()   # GPQ calls; the reroute test above runs on CRAN
   fm <- lmer_q(Reaction ~ Days + (1 | Subject), lme4::sleepstudy)
   nd <- data.frame(Days = c(0, 30))
   ctl <- lmm_interval_control(M = 2000, reroute = TRUE, ti_reroute_R = 0, ti_reroute_dfT = 0)

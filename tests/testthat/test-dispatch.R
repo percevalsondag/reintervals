@@ -330,6 +330,7 @@ test_that("a constructed UN random-slope fit with |rho| in 0.90-0.98: default He
   vc <- .vfun_vc_cov(p)
   expect_identical(vc$vc_cov_route, "retry-d1e-3")
   expect_true(.is_pd_cov(vc$cov))
+  skip_on_cran()   # numerical-Hessian intervals
   nd <- data.frame(time = c(12, 24))
   bi <- suppressWarnings(new_group_mean_lmm(fm, nd,
           control = lmm_interval_control(slope_ngm_method = "broad-inference")))

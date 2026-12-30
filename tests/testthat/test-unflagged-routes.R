@@ -64,6 +64,7 @@ test_that("every step-13c per-level failure of a default: a representative call 
   lw <- .validation_evidence$level_warn
   expect_gt(nrow(lw), 0L)
   for (i in seq_len(nrow(lw))) {
+    if (i > 3L) skip_on_cran()   # CRAN runs the first three
     x <- lw[i, ]; info <- paste(x$id, x$block, x$side, x$level)
     opt <- sub(":.*", "", x$id)
     if (opt == "ngm_method") {
@@ -94,6 +95,7 @@ test_that("the same routes elsewhere keep the observable rule: class a without a
   r <- uf_q(ti_lmm(uf_fx$G4$fit, uf_fx$G4$nd, sides = c("lower", "upper")))
   expect_identical(r$validation_class, c("a", "a"))
   ## random-slope GPQ: observation target two-sided, group mean below 0.95
+  skip_on_cran()   # GPQ calls
   r <- uf_q(ti_lmm(uf_fx$G5$fit, uf_fx$G5$nd, control = uf_ctl))
   expect_identical(r$validation_class, "a")
   r <- uf_q(ti_lmm(uf_fx$G5$fit, uf_fx$G5$nd, over = "group_mean", level = 0.90, control = uf_ctl))

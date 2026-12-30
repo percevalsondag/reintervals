@@ -37,6 +37,7 @@ test_that("A1: the GPQ engine recovers tau^2 = 8.439 in expectation (seeded reps
 })
 
 test_that("A6: GPQ is reproducible under an ambient set.seed() before the call (raw engine)", {
+  skip_on_cran()   # the ti_lmm() version of this test runs on CRAN
   d <- vfun_sim(B = 12, times = c(0, 3, 6, 9, 12, 18), beta0 = 100, beta1 = -0.03,
                 s2_0 = 1.5, s2_1 = 0.01, s01 = 0.07, s2e = 1, seed = 3)
   set.seed(123); a <- quiet_extrapolation(ti_gpq_raw(d$y, d$time, d$batch, t0 = 20, c_resid = 0))
@@ -89,6 +90,7 @@ test_that("REGRESSION PIN (not an oracle): random-slope GPQ TI limits, sleepstud
       upper     = list(lower = c(-Inf, -Inf, -Inf),
                        upper = c(340.6157438629, 438.1431594977, 549.7941022778))))
   for (ov in names(pin)) for (sd in names(pin[[ov]])) {
+    if (ov == "group_mean") skip_on_cran()   # CRAN runs the observation target
     r <- ti_lmm(fs, newdata = nd, P = 0.99, level = 0.95, over = ov, sides = sd,
                 control = ctl)
     info <- paste(ov, sd)

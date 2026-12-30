@@ -169,6 +169,7 @@ test_that("random-slope reml (default) and broad-inference NGM match the indepen
     RS_UN_V2  = list(y ~ month + (1 + month | lot), sd_read("stab_unbal_v2_a.csv"),
                      "month", "lot", TRUE, mo))
   for (tag in names(fits)) {
+    if (tag != "SLEEP_UN") skip_on_cran()   # CRAN runs the first fit
     f <- fits[[tag]]
     fm <- lme4::lmer(f[[1]], data = f[[2]], REML = TRUE)
     expect_false(lme4::isSingular(fm), info = tag)

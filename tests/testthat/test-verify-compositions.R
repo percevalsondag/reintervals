@@ -33,6 +33,7 @@ ver_ratio_fit <- function(seed) {
 test_that("pi_df = 'capped' and 'ratio-guard' (every tested pi_df_ratio and values outside 1.25-1.5) are exact selections of their components", {
   ratios <- c(1.1, 1.25, 1.375, 1.5, 2, 3)
   for (seed in c(7, 8, 1)) {
+    if (seed != 7) skip_on_cran()   # CRAN runs the first fit
     m <- ver_ratio_fit(seed)
     expect_false(lme4::isSingular(m))
     fq <- pi_arm(m, "francq-satterthwaite"); co <- pi_arm(m, "containment")
@@ -67,6 +68,7 @@ test_that("pi_df = 'capped' / 'ratio-guard' with df_F <= df_C (singular fit: the
 ## fires on some fit and not on another; plus 0 and Inf, and ti_reroute_R 0.1,
 ## the default 0.25 and Inf. Evaluation points 0 and 30 (R below / above 0.1).
 test_that("reroute = TRUE (ti_reroute_dfT 15, 20, 30, 0, Inf; several ti_reroute_R) is an exact selection of the GPQ content row and the auto MLS row", {
+  skip_on_cran()   # 60 calls with a GPQ route; the one-way fit below runs on CRAN
   fs <- function(K) {
     set.seed(1); d <- expand.grid(time = c(0, 3, 6, 9, 12), lot = factor(seq_len(K)))
     d$y <- 100 - 0.4 * d$time + stats::rnorm(K, 0, 1.5)[d$lot] + stats::rnorm(nrow(d), 0, 0.8)
@@ -116,6 +118,7 @@ test_that("reroute = TRUE on one-way fits (auto anova-mls) is an exact selection
   fits <- list(hk = ind_fit(conc ~ 1 + (1 | run), hk_assay), g12 = ind_fit(y ~ 1 + (1 | g), d12))
   sides <- c("two.sided", "lower", "upper"); seed <- 7; M <- 2000
   for (k in names(fits)) {
+    if (k != "hk") skip_on_cran()   # CRAN runs the first fit
     m <- fits[[k]]
     base <- ind_quiet(ti_lmm(m, sides = sides))
     expect_identical(base$method, rep("anova-mls", 3))
@@ -141,10 +144,6 @@ test_that("slope_pi_method = 'hybrid' equals 'fv-anova' on a singular fit and 'r
   sides <- c("two.sided", "lower", "upper")
   hyb <- function(m, arm, nd) ind_quiet(pi_lmm(m, newdata = nd, sides = sides,
     control = lmm_interval_control(slope_pi_method = arm)))
-  ## non-singular (sleepstudy) -> reml
-  m <- ind_fit(Reaction ~ Days + (1 + Days | Subject), lme4::sleepstudy)
-  nd <- data.frame(Days = c(0, 4.5, 15))
-  expect_identical(rows_of(hyb(m, "hybrid", nd)), rows_of(hyb(m, "reml", nd)))
   ## singular -> fv-anova
   set.seed(1); K <- 6
   d <- expand.grid(time = c(0, 3, 6, 9, 12), lot = factor(1:K))
@@ -153,4 +152,9 @@ test_that("slope_pi_method = 'hybrid' equals 'fv-anova' on a singular fit and 'r
   expect_true(lme4::isSingular(ms))
   nd <- data.frame(time = c(0, 6, 24))
   expect_identical(rows_of(hyb(ms, "hybrid", nd)), rows_of(hyb(ms, "fv-anova", nd)))
+  skip_on_cran()   # the numerical-Hessian intervals
+  ## non-singular (sleepstudy) -> reml
+  m <- ind_fit(Reaction ~ Days + (1 + Days | Subject), lme4::sleepstudy)
+  nd <- data.frame(Days = c(0, 4.5, 15))
+  expect_identical(rows_of(hyb(m, "hybrid", nd)), rows_of(hyb(m, "reml", nd)))
 })

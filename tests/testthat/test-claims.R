@@ -68,6 +68,7 @@ test_that("claims: the default random-slope PI at 0.95 is class b (slope_pi_meth
   s <- reintervals:::.validation_evidence$numbers$slope_pi_singular
   for (fit in list(list(m = fs, nd = data.frame(time = c(0, 6))),
                    list(m = fn, nd = data.frame(Days = 5)))) for (sd in names(side_word)) {
+    if (identical(fit$m, fn)) skip_on_cran()   # CRAN runs the singular fit
     r <- caught(pi_lmm(fit$m, fit$nd, sides = sd))
     expect_false(inherits(r$val, "error"))
     ## a default: no validation warning, every row class b, one note
@@ -214,6 +215,7 @@ test_that("claims: ci_lmm() and pi_lmm() refuse a TI-only engine on a random-int
 })
 
 test_that("claims: slope_ngm_method = 'gpq' rows report method and construction 'gpq'", {
+  skip_on_cran()   # test-verify-slope-ngm-gpq.R runs the option on CRAN
   r <- caught(new_group_mean_lmm(ss_rs(), data.frame(Days = 5),
                                  control = lmm_interval_control(slope_ngm_method = "gpq", seed = 1)))
   expect_identical(r$val$method, "gpq")
@@ -305,6 +307,7 @@ test_that("claims: random-intercept new-group means report ngm_arm 'package' and
 })
 
 test_that("claims: slope_ngm_method 'reml' and 'broad-inference' rows carry method 'reml'", {
+  skip_on_cran()   # numerical-Hessian intervals
   for (a in c("reml", "broad-inference"))
     expect_identical(suppressWarnings(new_group_mean_lmm(ss_rs(), data.frame(Days = 5),
       control = lmm_interval_control(slope_ngm_method = a)))$method, "reml")
@@ -431,6 +434,7 @@ test_that("claims: fv-anova NGM ignores the random-effects structure (correlated
 })
 
 test_that("claims: fv-anova NGM and PI over-state the target variance by sigma^2 h(t0) in a balanced design (exact moments)", {
+  skip_on_cran()   # 400000 simulated designs
   set.seed(7)
   K <- 6; tt <- c(0, 3, 6, 9, 12); t0 <- 12; nrep <- 400000
   vI <- 4; vS <- 0.04; s2 <- 1
@@ -477,6 +481,7 @@ test_that("claims: newdata = NULL uses the first model-frame row", {
 })
 
 test_that("claims: the random-slope boundary flag does not change the interval", {
+  skip_on_cran()   # numerical-Hessian intervals
   nd <- data.frame(Days = 5)
   get <- function() suppressWarnings(list(ci_lmm(ss_rs(), nd), pi_lmm(ss_rs(), nd),
     new_group_mean_lmm(ss_rs(), nd, control = lmm_interval_control(slope_ngm_method = "reml"))))
@@ -492,6 +497,7 @@ test_that("claims: the random-slope boundary flag does not change the interval",
 })
 
 test_that("claims: df_fallback_reason on a singular random-slope fit: the reason on reml / hessian-satterthwaite rows, NA on the arms with no fallback", {
+  skip_on_cran()   # test-rs-diagnostics.R checks the reasons on CRAN
   set.seed(3); d <- lme4::sleepstudy
   d$Reaction <- 250 + 10 * d$Days + rep(rnorm(18, 0, 20), each = 10) + rnorm(180, 0, 25)
   m <- lmer_q(Reaction ~ Days + (Days | Subject), d)
@@ -784,6 +790,9 @@ test_that("claims: a group-mean tolerance interval is class b at 0.95 on every m
                   sides = S3, control = ctl))$class
   tp <- .validation_evidence$tested_pairs                       # the studied pairs
   expect_setequal(tp$level, c(0.90, 0.95))
+  expect_error(ti_lmm(f$fs, data.frame(Month = 12), over = "group_mean"),
+               class = "reintervals_error")
+  skip_on_cran()   # GPQ calls at every pair
   for (i in seq_len(nrow(tp))) {
     P <- tp$P[i]; level <- tp$level[i]
     expect_identical(k(f$rs, data.frame(month = 12), P, level, "auto"),
@@ -791,8 +800,6 @@ test_that("claims: a group-mean tolerance interval is class b at 0.95 on every m
     expect_identical(k(f$fs, data.frame(Month = 12), P, level, "gpq"), rep("b", 3))
     expect_identical(k(f$hk, NULL, P, level, "gpq"), rep("b", 3))
   }
-  expect_error(ti_lmm(f$fs, data.frame(Month = 12), over = "group_mean"),
-               class = "reintervals_error")
 })
 
 test_that("claims: a prediction interval at level 0.667 is class c", {

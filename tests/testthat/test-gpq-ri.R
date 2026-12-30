@@ -40,6 +40,7 @@ test_that("gpq on an eligible random-intercept fit: all sides, both targets, GPQ
   fm <- gri_q(lme4::lmer(y ~ time + (1 | lot), data = d))
   nd <- data.frame(time = c(0, 12, 36))
   for (ov in c("observation", "group_mean")) for (s in c("two.sided", "lower", "upper")) {
+    if (ov == "group_mean") skip_on_cran()   # CRAN runs the observation target
     info <- paste(ov, s)
     rw <- gri_warn(ti_lmm(fm, nd, over = ov, sides = s, method = "gpq", control = gri_ctl))
     r <- rw$value
@@ -150,6 +151,7 @@ test_that("gpq random intercept: the same seed gives identical() results; a scal
   set.seed(9); n2 <- gri_q(ti_lmm(fm, nd, method = "gpq", control = ctl0))
   expect_identical(n1, n2)
   ## vectorised: rows t0 fastest, then sides, then P, then level
+  skip_on_cran()   # the rows one by one
   P <- c(0.9, 0.99); lev <- c(0.9, 0.95); sd <- c("two.sided", "lower", "upper")
   for (ov in c("observation", "group_mean")) {
     v <- gri_q(ti_lmm(fm, nd, P = P, level = lev, sides = sd, over = ov, method = "gpq",
@@ -169,7 +171,7 @@ test_that("gpq random intercept: the same seed gives identical() results; a scal
                        c(sc$estimate, sc$lower, sc$upper), info = info)
       expect_identical(c(vd$mc_se_lower[i], vd$mc_se_upper[i]),
                        c(sdg$mc_se_lower, sdg$mc_se_upper), info = info)
-    }
+                     }
   }
 })
 

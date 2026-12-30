@@ -48,6 +48,7 @@ nd <- data.frame(Days = c(0, 5))
 
 test_that("random slope, one-sided, confidence below 0.95: class b, one note per call, both targets, evidence regions", {
   skip_if_not_installed("lme4")
+  skip_on_cran()   # GPQ calls; test-gpq-two-sided-claims.R checks this note on CRAN
   fm <- rs_fit()
   for (ov in c("observation", "group_mean")) for (sd in c("lower", "upper")) {
     r <- collect(ti_lmm(fm, nd, over = ov, sides = sd, level = 0.90, control = ctl))
@@ -67,6 +68,7 @@ test_that("random slope, one-sided, confidence below 0.95: class b, one note per
 
 test_that("random slope, one-sided batch mean: class b at 0.95, one note per call; at an unstudied 0.99 the same flag, class c", {
   skip_if_not_installed("lme4")
+  skip_on_cran()   # GPQ calls
   fm <- rs_fit()
   for (lv in c(0.95, 0.99)) for (sd in c("lower", "upper")) {
     r <- collect(ti_lmm(fm, nd, over = "group_mean", sides = sd, level = lv, control = ctl))
@@ -87,6 +89,13 @@ test_that("random slope, one-sided batch mean: class b at 0.95, one note per cal
 
 test_that("random slope: two-sided rows carry no flag (class a, except the unflaggable group mean at 0.95: b); the lower observation limit at 0.95 is class a; the upper one is class b", {
   skip_if_not_installed("lme4")
+  ## the closed-form routes carry no flag
+  fi <- lmer_q(Reaction ~ Days + (1 | Subject), lme4::sleepstudy)
+  r <- collect(ti_lmm(fi, nd, sides = "lower", level = 0.90))
+  expect_length(r$notes, 0L)
+  expect_identical(r$class, rep("a", 2))
+  expect_null(dg(r$value)$limitation_flag)
+  skip_on_cran()   # GPQ calls
   fm <- rs_fit()
   for (ov in c("observation", "group_mean")) for (lv in c(0.90, 0.95)) {
     r <- collect(ti_lmm(fm, nd, over = ov, sides = "two.sided", level = lv, control = ctl))
@@ -110,16 +119,11 @@ test_that("random slope: two-sided rows carry no flag (class a, except the unfla
     expect_identical(u$class, rep(if (off) "c" else "b", 2))
     expect_identical(dg(u$value)$limitation_flag, rep("gpq_one_sided_observation", 2), info = lv)
   }
-  ## the closed-form routes carry no flag
-  fi <- lmer_q(Reaction ~ Days + (1 | Subject), lme4::sleepstudy)
-  r <- collect(ti_lmm(fi, nd, sides = "lower", level = 0.90))
-  expect_length(r$notes, 0L)
-  expect_identical(r$class, rep("a", 2))
-  expect_null(dg(r$value)$limitation_flag)
 })
 
 test_that("vectorised call: the flag and the class are per row, with one note per flag", {
   skip_if_not_installed("lme4")
+  skip_on_cran()   # GPQ calls
   fm <- rs_fit()
   r <- collect(ti_lmm(fm, nd, over = "group_mean", sides = c("two.sided", "lower"),
                       level = c(0.90, 0.95), control = ctl))
@@ -173,6 +177,7 @@ test_that("random-intercept GPQ route: validated with limitations, flags from st
   r1 <- .validation_evidence$regions
   r1 <- r1[r1$id == "gpq_ri:group_mean:approx" & r1$side == "upper" & r1$level_group == "ge95", ]
   expect_match(w1, sprintf("%.3f at nominal 0.95", min(r1$lo)), fixed = TRUE)
+  skip_on_cran()   # the other GPQ calls
   ## two-sided observation target, "approx": flagged; "content": validated
   t <- collect(ti_lmm(fi, data.frame(Days = 0), method = "gpq", control = ctl))
   expect_identical(dg(t$value)$limitation_flag, "gpq_ri_observation") # old NA
@@ -193,6 +198,7 @@ test_that("random-intercept GPQ route: validated with limitations, flags from st
 })
 
 test_that("ti_gpq_raw(): the random-slope rule, c_resid = 0 being the batch-mean target", {
+  skip_on_cran()   # GPQ calls; test-raw-engine-class.R compares ti_gpq_raw() with ti_lmm() on CRAN
   d <- lme4::sleepstudy
   raw <- function(...) collect(ti_gpq_raw(d$Reaction, d$Days, d$Subject, t0 = 5, control = ctl, ...))
   expect_identical(dg(raw(sides = "lower", level = 0.90)$value)$limitation_flag, "gpq_one_sided_lowconf")
@@ -227,22 +233,23 @@ test_that("M: below 20000 is class c with one validation warning per session; 20
   d <- lme4::sleepstudy
   run <- function(M) collect(ti_gpq_raw(d$Reaction, d$Days, d$Subject, t0 = 5,
                                         control = lmm_interval_control(seed = 1, M = M)))
-  for (M in c(2000, 19999)) {
-    r <- run(M)
-    expect_length(r$warnings, 1L)
-    expect_identical(r$warnings[[1]]$option, "M")
-    expect_identical(r$class, "c")
-    expect_match(r$notes, sprintf("M = %d Monte-Carlo draws and is class c (not validated)", M), fixed = TRUE)
-  }
-  for (M in c(20000, 40000)) {
-    r <- run(M)
-    expect_length(r$warnings, 0L)
-    expect_identical(r$class, "a")
-  }
   ## once per session per value of M
   local_validation_notices()
   ctl2 <- lmm_interval_control(seed = 1, M = 2000)
   expect_warning(ti_gpq_raw(d$Reaction, d$Days, d$Subject, t0 = 5, control = ctl2),
                  class = "reintervals_validation_warning")
   expect_no_warning(ti_gpq_raw(d$Reaction, d$Days, d$Subject, t0 = 5, control = ctl2))
+  for (M in c(2000, 19999)) {
+    r <- run(M)
+    expect_length(r$warnings, 1L)
+    expect_identical(r$warnings[[1]]$option, "M")
+    expect_identical(r$class, "c")
+    expect_match(r$notes, sprintf("M = %d Monte-Carlo draws and is class c (not validated)", M), fixed = TRUE)
+    skip_on_cran()   # CRAN runs M = 2000
+  }
+  for (M in c(20000, 40000)) {
+    r <- run(M)
+    expect_length(r$warnings, 0L)
+    expect_identical(r$class, "a")
+  }
 })

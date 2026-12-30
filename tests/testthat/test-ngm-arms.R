@@ -183,6 +183,7 @@ test_that("B2 (a): the 0.2.0 NGM constructions are unchanged (pinned before the 
   reml <- lmm_interval_control(slope_ngm_method = "reml")
   for (key in names(ngm_default_pins)) {
     nm <- sub("\\..*$", "", key); sd <- sub("^[^.]*\\.", "", key)
+    if (startsWith(nm, "rs_")) skip_on_cran()   # CRAN runs the random-intercept pins
     p <- ngm_default_pins[[key]]
     r <- quiet(new_group_mean_lmm(F_b2[[nm]]$fit, newdata = F_b2[[nm]]$nd, sides = sd,
                                   control = reml))
@@ -228,6 +229,7 @@ test_that("B2 (b): broad-inference recomputes from W and its Satterthwaite df", 
   lo <- ngm(F_b2$oneway_unbal, ngm_method = "broad-inference", sides = "lower")
   expect_equal(lo$lower, p$mu - stats::qt(0.95, d$df) * sqrt(W), tolerance = 1e-12)
   expect_identical(lo$upper, Inf)
+  skip_on_cran()   # CRAN runs the unbalanced one-way fit
   ## nested and crossed: W = V_F + every between-group variance component
   for (nm in c("nested", "crossed", "fixed_slope", "oneway_cov")) {
     fx <- F_b2[[nm]]
@@ -317,6 +319,7 @@ test_that("B2 (c): an arm not defined for the model or design is a no-op, with n
     list("rs_un",        list(ngm_method = "broad-inference")),
     list("rs_ind",       list(ngm_method = "hts")))
   for (cs in cases) {
+    if (startsWith(cs[[1]], "rs_")) skip_on_cran()   # CRAN runs the random-intercept cases
     fx <- F_b2[[cs[[1]]]]; info <- paste(cs[[1]], names(cs[[2]]), cs[[2]][[1]])
     ctl <- do.call(lmm_interval_control, cs[[2]])
     expect_identical(n_validation(r <- new_group_mean_lmm(fx$fit, newdata = fx$nd, control = ctl)), 0L,
@@ -504,6 +507,7 @@ test_that("B2 (f): random-intercept broad-inference on the simulated designs: re
 })
 
 test_that("B2 (f): reml random-slope NGM on the simulated designs: regression pins", {
+  skip_on_cran()   # numerical-Hessian intervals
   for (tag in names(reml_rs_pins)) {
     fm <- sim_ngm_fit(tag)
     ## explicit "reml" (old: the default; the 1.0.0 default is "fv-anova")
@@ -531,6 +535,7 @@ broad_rs_pins <- list(
                    df = c(4.131418643, 4.503133545,  3.58306299, 2.871804834, 2.564379944)))
 
 test_that("B2b: random-slope broad-inference on the simulated designs: regression pins", {
+  skip_on_cran()   # numerical-Hessian intervals
   for (tag in names(broad_rs_pins)) {
     fm <- sim_ngm_fit(tag)
     r <- quiet_arm(new_group_mean_lmm(fm, newdata = sim_ngm_nd(tag),
@@ -542,6 +547,10 @@ test_that("B2b: random-slope broad-inference on the simulated designs: regressio
 })
 
 test_that("B2b: random-slope broad-inference recomputes from its formula; SE == reml, df >= reml", {
+  ## df >= reml df on the simulated designs (the whole-W df adds the V_F information)
+  for (tag in names(broad_rs_pins))
+    expect_true(all(broad_rs_pins[[tag]]$df >= reml_rs_pins[[tag]]$df), info = tag)
+  skip_on_cran()   # numerical-Hessian intervals; test-ngm-independent.R covers the arm on CRAN
   for (nm in c("rs_un", "rs_ind")) {
     fx <- F_b2[[nm]]; fm <- fx$fit
     for (sd in c("two.sided", "lower", "upper")) {
@@ -572,12 +581,10 @@ test_that("B2b: random-slope broad-inference recomputes from its formula; SE == 
       if (sd != "lower") expect_equal(r$upper, r$estimate + tq * d$se, tolerance = 1e-12)
     }
   }
-  ## df >= reml df on the simulated designs (the whole-W df adds the V_F information)
-  for (tag in names(broad_rs_pins))
-    expect_true(all(broad_rs_pins[[tag]]$df >= reml_rs_pins[[tag]]$df), info = tag)
 })
 
 test_that("B2b: random-slope broad-inference: NA limits when the df fails", {
+  skip_on_cran()   # numerical-Hessian intervals
   fx <- F_b2$rs_un
   local_mocked_bindings(.vfun_df_satterthwaite = function(value, grad_vec, vc_cov) NA_real_)
   r <- ngm(fx, slope_ngm_method = "broad-inference")
@@ -587,6 +594,7 @@ test_that("B2b: random-slope broad-inference: NA limits when the df fails", {
 })
 
 test_that("B2b: random-slope broad-inference uses a positive df below 1 as is (fractional qt)", {
+  skip_on_cran()   # numerical-Hessian intervals
   fx <- F_b2$rs_un
   local_mocked_bindings(.ngm_rs_broad_df = function(parsed, phi, cov, t0, W = NULL)
     c(W = W, df = 0.4))
@@ -618,17 +626,18 @@ test_that("B2b: random-slope broad-inference accepts a lot with one time point, 
   ss <- ss[!(ss$Subject == "308" & ss$Days > 0), ]           # lot 308: Day 0 only
   fm <- suppressMessages(lme4::lmer(Reaction ~ Days + (1 + Days | Subject), data = ss))
   nd <- data.frame(Days = c(0, 5))
+  expect_error(quiet(new_group_mean_lmm(fm, newdata = nd)), class = "reintervals_error_time_points")
+  expect_error(quiet_arm(new_group_mean_lmm(fm, newdata = nd,
+                 control = lmm_interval_control(slope_ngm_method = "fv-anova"))),
+               class = "reintervals_error_time_points")
+  skip_on_cran()   # numerical-Hessian intervals
   ## "reml" explicitly (old: the default; the 1.0.0 default "fv-anova" refuses it)
   b <- quiet_arm(new_group_mean_lmm(fm, newdata = nd,
                  control = lmm_interval_control(slope_ngm_method = "reml")))
-  expect_error(quiet(new_group_mean_lmm(fm, newdata = nd)), class = "reintervals_error_time_points")
   r <- quiet_arm(new_group_mean_lmm(fm, newdata = nd,
                  control = lmm_interval_control(slope_ngm_method = "broad-inference")))
   expect_identical(attr(r, "diagnostics")$se, attr(b, "diagnostics")$se)
   expect_true(all(is.finite(c(r$lower, r$upper))))
-  expect_error(quiet_arm(new_group_mean_lmm(fm, newdata = nd,
-                 control = lmm_interval_control(slope_ngm_method = "fv-anova"))),
-               class = "reintervals_error_time_points")
 })
 
 test_that("B2 (g): a non-default NGM arm is reported by its validation class, with one warning per session", {
@@ -646,17 +655,6 @@ test_that("B2 (g): a non-default NGM arm is reported by its validation class, wi
   ctl <- lmm_interval_control(ngm_method = "classical")
   expect_identical(n_validation(x <- new_group_mean_lmm(F_b2$oneway_bal$fit, control = ctl)), 0L)
   expect_identical(cls(x), "a")
-  for (a in c("broad-inference", "gpq", "reml")) {
-    ctl <- lmm_interval_control(slope_ngm_method = a, seed = 1L)
-    expect_identical(n_validation(x <- new_group_mean_lmm(F_b2$rs_un$fit,
-      newdata = data.frame(Days = c(0, 5)), control = ctl)), 1L, info = a)
-    expect_identical(cls(x), "b", info = a)
-  }
-  ## a non-default M on the GPQ arm: not validated (class c; the class-b arm
-  ## warning and the M warning)
-  expect_identical(n_validation(x <- new_group_mean_lmm(F_b2$rs_un$fit, newdata = data.frame(Days = 5),
-    control = lmm_interval_control(slope_ngm_method = "gpq", seed = 1L, M = 2000))), 2L)
-  expect_identical(cls(x), "c")
   ## defaults are silent and class a here (the balanced one-way model is
   ## outside the fixed-slope limitation region of ngm_method = "package")
   expect_identical(n_validation(x <- new_group_mean_lmm(F_b2$oneway_bal$fit)), 0L)
@@ -677,6 +675,18 @@ test_that("B2 (g): a non-default NGM arm is reported by its validation class, wi
   expect_length(note, 1L)
   expect_match(note, "The default, ngm_method = \"package\"", fixed = TRUE)
   for (q in quoted_regions("ngm_method:hts", "two.sided")) expect_match(note, q, fixed = TRUE)
+  skip_on_cran()   # the random-slope arms
+  for (a in c("broad-inference", "gpq", "reml")) {
+    ctl <- lmm_interval_control(slope_ngm_method = a, seed = 1L)
+    expect_identical(n_validation(x <- new_group_mean_lmm(F_b2$rs_un$fit,
+      newdata = data.frame(Days = c(0, 5)), control = ctl)), 1L, info = a)
+    expect_identical(cls(x), "b", info = a)
+  }
+  ## a non-default M on the GPQ arm: not validated (class c; the class-b arm
+  ## warning and the M warning)
+  expect_identical(n_validation(x <- new_group_mean_lmm(F_b2$rs_un$fit, newdata = data.frame(Days = 5),
+    control = lmm_interval_control(slope_ngm_method = "gpq", seed = 1L, M = 2000))), 2L)
+  expect_identical(cls(x), "c")
 })
 
 test_that("claims: lme4's default convergence moves the nested-fixture limits by about 1e-4 of the half-width; tight settings remove it", {

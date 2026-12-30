@@ -56,6 +56,7 @@ test_that("random-slope GPQ tolerance interval (auto route and ti_gpq_raw): 'app
                                   control = gpq_ctl(ts)))
       r <- ind_gpq_limits(dru, 0.9, 0.95, 1, s, ts)
       expect_equal(c(raw$lower, raw$upper), r, tolerance = 1e-8, info = paste("raw", t0, ts, s))
+      skip_on_cran()   # CRAN runs t0 = 0, "approx", two-sided
     }
   }
   ## the unbalanced fit exercises the boundary of the between-lot variance pivot
@@ -81,6 +82,7 @@ test_that("random-intercept GPQ tolerance interval (method = 'gpq'; q = 0 and q 
                               control = gpq_ctl(ts)))
         r <- ind_gpq_limits(dr, 0.9, 0.95, as.numeric(over == "observation"), s, ts)
         expect_equal(c(x$lower, x$upper), r, tolerance = 1e-8, info = paste(k, ts, s, over))
+        if (over == "group_mean") skip_on_cran()   # CRAN runs q = 0, "approx", two-sided
       }
   }
 })
