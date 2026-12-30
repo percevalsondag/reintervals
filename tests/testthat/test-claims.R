@@ -785,3 +785,51 @@ test_that("claims: a tolerance interval at P = 0.667 is class c, with one messag
   expect_no_message(ti_lmm(hk, P = 0.667))
   expect_identical(r$validation_class, "c")
 })
+
+## the shelf-life calculation of vignette choosing-an-interval, run from its source
+test_that("claims: the shelf lives of the vignette are where the lower bounds cross the criterion, inside the observed months", {
+  v <- testthat::test_path("..", "..", "vignettes", "choosing-an-interval.Rmd")
+  skip_if_not(file.exists(v), "vignette sources are not available")
+  l <- readLines(v, warn = FALSE)
+  i <- which(l == "```{r which-shelf}"); expect_length(i, 1L)
+  j <- min(which(l == "```" & seq_along(l) > i))
+  env <- new.env(parent = environment())
+  env$fit_rs <- which_fits()$rs
+  expect_no_message(expect_no_warning(
+    out <- eval(parse(text = l[(i + 1L):(j - 1L)], keep.source = FALSE), env)))
+  shelf <- env$shelf; crit <- env$criterion
+  expect_named(shelf, c("process_mean", "future_lot"))
+  expect_equal(out, floor(shelf))
+  expect_true(all(shelf > min(stability_rs$month) & shelf < max(stability_rs$month)))
+  expect_lt(out[["future_lot"]], out[["process_mean"]])
+  low <- function(f, m) f(env$fit_rs, data.frame(month = m), sides = "lower")$lower
+  grid <- seq(0, 24, by = 0.25)
+  for (k in names(shelf)) {
+    f <- if (k == "process_mean") ci_lmm else new_group_mean_lmm
+    expect_equal(low(f, shelf[[k]]), crit, tolerance = 1e-5)
+    ## the only crossing: the bound is above the criterion before it and below after it
+    expect_identical(low(f, grid) >= crit, grid <= shelf[[k]])
+    ## the rounded month meets the criterion and the next one does not
+    expect_gte(low(f, out[[k]]), crit)
+    expect_lt(low(f, out[[k]] + 1), crit)
+  }
+})
+
+test_that("claims: the covariate of a random-intercept model: constant within groups or a two-level factor is studied, a three-level factor is class c", {
+  set.seed(4)
+  d <- data.frame(g = factor(rep(1:8, each = 6)), f2 = factor(rep(c("a", "b"), 24)),
+                  f3 = factor(rep(c("a", "b", "c"), 16)))
+  d$z <- c(3, 8, 1, 6, 2, 9, 4, 7)[d$g]
+  d$h2 <- factor(ifelse(as.integer(d$g) %% 2 == 0, "u", "v"))   # two levels, constant within groups
+  d$y <- 10 + rnorm(8)[d$g] + rnorm(48)
+  run <- function(x) {
+    m <- lmer_q(stats::reformulate(c(x, "(1 | g)"), "y"), d)
+    nd <- d[1, x, drop = FALSE]
+    lapply(list(ci_lmm, pi_lmm, new_group_mean_lmm, ti_lmm), function(f) caught(f(m, nd)))
+  }
+  design_warn <- function(r) any(vapply(r$warn, inherits, TRUE, "reintervals_design_warning"))
+  for (x in c("z", "f2", "h2")) for (r in run(x)) {
+    expect_false(design_warn(r), info = x); expect_true(r$class %in% c("a", "b"), info = x)
+  }
+  for (r in run("f3")) { expect_true(design_warn(r)); expect_identical(r$class, "c") }
+})
