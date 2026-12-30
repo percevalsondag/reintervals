@@ -1057,6 +1057,30 @@ num$rule55 <- read_study(root, inputs[["rule55"]])
 ## the step-13 headline (units and strata)
 num$study13 <- data.frame(units = nrow(u13), pass = sum(u13$PASS), strata = nrow(s13))
 num$study13b <- data.frame(units = nrow(u13b), pass = sum(u13b$PASS), strata = nrow(s13b))
+## the same counts, split into the units of the package defaults (the default
+## option values of `cls`; method = "auto" for the tolerance intervals) and the
+## others; each unit counts once. Step 13c recomputed the defaults only.
+num$study_split <- local({
+  d <- unique(umap[, c("option", "value")])
+  is_def <- mapply(function(o, v) any(cls$default[cls$option == o & cls$value == v]),
+                   d$option, d$value)
+  def <- unique(unlist(Map(function(o, v) units_of(o, v)$key, d$option[is_def], d$value[is_def])))
+  arms13c <- unique(paste(sub(":.*$", "", units13c$H), units13c$arm))
+  stopifnot(all(def %in% units$key), !anyDuplicated(units$key),
+            setequal(arms13c, c("H1 capped-kr", "H2 k-minus-1", "H3 fv-anova", "H4 package",
+                                "H6 capped", "PI-slope default", "PI-slope reml")))
+  one <- function(study, pass, is_default) data.frame(study = study,
+    default_units = sum(is_default), default_pass = sum(pass & is_default),
+    other_units = sum(!is_default), other_pass = sum(pass & !is_default))
+  out <- rbind(
+    do.call(rbind, lapply(c("13", "13b"), function(s) {
+      u <- units[units$study == s, ]; one(s, u$PASS, u$key %in% def)
+    })),
+    one("13c", units13c$PASS, rep(TRUE, nrow(units13c))))
+  stopifnot(out$default_units + out$other_units == c(nrow(u13), nrow(u13b), nrow(units13c)),
+            out$default_pass + out$other_pass == c(sum(u13$PASS), sum(u13b$PASS), sum(units13c$PASS)))
+  out
+})
 
 ## design facts and commits, read from the study files
 rd <- function(f) readLines(file.path(root, f), warn = FALSE)

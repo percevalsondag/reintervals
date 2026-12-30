@@ -371,7 +371,7 @@ test_that("claims: the vignettes have the sections NEWS lists", {
   h <- grep("^#+ [A-Z]", vs, value = TRUE)
   for (k in c("three studies", "efaults", "class", "imitations", "rrata", "pointwise"))
     expect_true(any(grepl(k, h)), info = k)
-  expect_true(any(grepl("A unit *passes*", vs, fixed = TRUE)))   # the decision rule
+  expect_true(any(grepl("A method *passes*", vs, fixed = TRUE)))   # the decision rule
   e <- which(grepl("^#+ .*rrata", vs))
   nxt <- c(which(grepl("^#+ [A-Z]", vs)), length(vs) + 1L)
   blk <- vs[(e + 1L):(min(nxt[nxt > e]) - 1L)]
@@ -813,6 +813,12 @@ test_that("claims: the shelf lives of the vignette are where the lower bounds cr
     expect_gte(low(f, out[[k]]), crit)
     expect_lt(low(f, out[[k]] + 1), crit)
   }
+})
+
+test_that("claims: the published interval at content 0.667 and confidence 0.90 is reproduced and class c", {
+  r <- caught(suppressMessages(ti_lmm(which_fits()$hk, P = 0.667, level = 0.90)))
+  expect_identical(sprintf("%.3f", c(r$val$lower, r$val$upper)), c("0.914", "1.046"))
+  expect_identical(r$class, "c")
 })
 
 test_that("claims: the covariate of a random-intercept model: constant within groups or a two-level factor is studied, a three-level factor is class c", {

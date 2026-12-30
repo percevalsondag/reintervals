@@ -741,14 +741,14 @@ classes and warnings of the options named here are those of *Validation classes 
   `reintervals_error_input` whose message names the argument and lists its
   allowed values (it was an unclassed `match.arg()` error). Valid values and
   partial matching are unchanged.
-* **Tests: no results from external commercial software.** The comparisons
-  against commercial-software runs (the registry rows of part 1 and the
+* **Tests: reference values that could not be redistributed were removed.** The
+  comparisons against those values (the registry rows of part 1 and the
   pending parts 2 and 3, the results file and its parser, and the program
   generator in `data-raw/`) are removed. The simulated data sets they
   used are kept in `tests/testthat/fixtures/sim_designs/`; the tests that lost
   their only reference value now pin the package's own values (regression
   pins), and the Kenward-Roger check against pbkrtest is kept
-  (`pbkrtest-kr-sim-fits`). The documentation no longer quotes commercial-software results.
+  (`pbkrtest-kr-sim-fits`). The documentation no longer quotes those values.
 * **Tests: independent references restored for the former pins.** The
   Satterthwaite CI df and SE (`ci_df = "satterthwaite"`) are compared with
   lmerTest (`contest1D()`, Suggests only) on non-singular random-intercept

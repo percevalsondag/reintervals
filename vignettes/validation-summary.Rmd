@@ -27,9 +27,18 @@ plain <- function(x) {
          "pilot regime E" = "negative intercept-slope correlation",
          "pilot regime F" = "strongly residual-dominant variance",
          "(W3 design)" = "(second set of designs)", "t0 within" = "evaluated within",
-         "single-obs" = "single-observation")
+         "t0 beyond" = "evaluated beyond", "single-obs " = "single-observation ",
+         "a within-cell factor" = "a covariate that varies within groups",
+         "a within-group factor" = "a covariate that varies within groups")
   for (i in seq_along(s)) x <- gsub(names(s)[i], s[[i]], x, fixed = TRUE)
   x
+}
+## the pass counts of the evidence table, "9/12 units pass", in words
+counts <- function(x) {
+  x <- gsub("([0-9]+)/([0-9]+) units pass", "\\1 of \\2 pass", x)
+  x <- sub("every GPQ unit ran at", "every GPQ interval was run at", x, fixed = TRUE)
+  x <- sub("every tolerance-interval unit ran at", "every tolerance interval was studied at", x, fixed = TRUE)
+  gsub("([0-9]+) units\\)", "\\1 results)", x)
 }
 is_cls <- function(o, v, k) all(cl$class[cl$option == o & cl$value %in% v] == k)
 ## the classes stated in the summary: building this vignette stops if one is false
@@ -75,7 +84,7 @@ At confidence 0.95 the default intervals are classed as follows.
 | Confidence interval for the mean | a | a |
 | Prediction interval | a | b |
 | New-group-mean interval | a; b for a fixed time slope with at most `r ngm_lots` lots | a |
-| Tolerance interval | a or b, depending on the design and the side | a or b, depending on the target and the side |
+| Tolerance interval | a or b, depending on the design and the side (details in section 5) | a or b, depending on the target and the side (details in section 5) |
 
 Class b does not mean that an interval is wrong in every use. It means that the
 true confidence can be lower than stated in some designs, and the package
@@ -106,6 +115,16 @@ The tests reproduce these published examples:
 * Oliva-Aviles & Hauser (2025), the closed-form content variance of their
   section 5 and the three shelf lives of their section 6.
 
+Reproducing a published example checks the arithmetic; the validation class reports the
+coverage evidence. For example, the Hoffman & Kringle (2007) interval at content 0.667
+and confidence 0.90 is reproduced exactly but is class c, because that pair was not
+studied.
+
+```{r pair-check, include = FALSE}
+stopifnot("0.667/0.90 is not a studied pair" =
+            !any(abs(ev$tested_pairs$P - 0.667) < 1e-6 & abs(ev$tested_pairs$level - 0.90) < 1e-6))
+```
+
 A few printed digits are not reproduced. Each one is explained in the tests,
 and the errors found in the publications are listed in Appendix A.
 
@@ -123,9 +142,9 @@ repository, on their stability data. Its results are stored as reference
 values, and the package agrees with them within Monte Carlo error. The code
 itself is not in the repository.
 
-The test suite runs on Linux, Windows and macOS on continuous integration. The
-comparisons with stored values run there with tolerances that allow for small
-differences between systems. The same comparisons run with tight tolerances
+The test suite runs on Linux and Windows on continuous integration, and on macOS on the
+development machine. The comparisons with stored values run on continuous integration
+with tolerances that allow for small differences between systems. The same comparisons run with tight tolerances
 only in one recorded environment: R 4.5.3 on macOS (Apple silicon) with the
 reference BLAS, lme4 2.1.0, pbkrtest 0.5.5, Matrix 1.7.4, nloptr 2.2.1 and
 numDeriv 2016.8.1.1.
@@ -186,26 +205,55 @@ stopifnot("the design blocks account for every simulated design" = sum(sz$n) == 
 tab(sz, col.names = c("Block", "Model", "Groups or lots simulated", "Designs"))
 ```
 
+The designs with a time covariate have one of these sampling schedules:
+
+* *full* or *balanced*: every lot is measured at every time point;
+* *staggered*: the lots entered the study at different times, so some lots have a
+  shorter series of measurements than others;
+* *single-observation*: some lots are measured only once, at release;
+* *unequal-leverage*: every second lot is measured at fewer time points.
+
 ### The three studies
 
 Each study had a protocol that was fixed before its results were computed
-(Appendix C). The results count **units**. A unit is one option for one
-interval type and one side (two-sided, lower or upper), and for tolerance
-intervals one content and confidence, over all the designs where it applies.
+(Appendix C). The table counts the results that meet the pass rule given below.
+*Defaults* are the options that the package uses when none is set. *Other options* are
+all the others that were studied.
 
 ```{r studies}
+sp <- n$study_split
+stopifnot("the study table counts every unit once" =
+            identical(sp$default_units + sp$other_units,
+                      c(n$study13$units, n$study13b$units, m$step13c$units)) &&
+            identical(sp$default_pass + sp$other_pass,
+                      c(n$study13$pass, n$study13b$pass, m$step13c$pass)))
+studied_c <- unique(cl$option[cl$class == "c" & grepl("units pass", cl$evidence)])
+stopifnot("the settings that failed and are class c belong to two options" =
+            setequal(studied_c, c("pi_df", "reroute")))
+capped_ev <- cl$evidence[cl$value %in% c("capped-kr", "capped")]
+stopifnot("the capped df rules were not in study 1" =
+            length(capped_ev) == 2L && !any(grepl("study 1", capped_ev)))
+of <- function(pass, total) ifelse(total == 0, "not studied", sprintf("%d of %d pass", pass, total))
 tab(data.frame(
-  study = c("1: methods as published", "2: the 1.0.0 defaults on fresh data", "3: confidence levels"),
+  study = c("1: methods as published", "2: revised methods on new data", "3: confidence levels"),
   question = c("Which of the published methods and package constructions reach their stated confidence, and where do they fall short?",
-               "Do the intervals revised after study 1 reach it on newly simulated data?",
+               "Which candidate revisions reach the stated confidence on newly simulated data?",
                paste("Do the defaults also reach it at confidence", paste0(and(sprintf("%.2f", m$step13c$levels)), "?"))),
-  result = c(sprintf("%d of %d units pass", n$study13$pass, n$study13$units),
-             sprintf("%d of %d units pass", n$study13b$pass, n$study13b$units),
-             sprintf("%d of %d units pass", m$step13c$pass, m$step13c$units))),
-  col.names = c("Validation study", "Question", "Result"))
+  defaults = of(sp$default_pass, sp$default_units),
+  other = of(sp$other_pass, sp$other_units)),
+  col.names = c("Validation study", "Question", "Defaults", "Other options"))
 ```
 
-These counts include every option, not only the defaults, and study 1 was
+A unit is one method for one interval, side and confidence (and content P for tolerance
+intervals), across every simulated design it applies to. It fails if coverage falls
+clearly below nominal in any single design; such methods are class b, with the designs
+named in the result. Some settings of two options are class c instead (see *Every option
+and its class*).
+
+Tolerance intervals for single measurements and for group means count separately. Study
+2 also counts some tolerance-interval options separately for different kinds of model.
+The random-intercept defaults for the confidence and prediction intervals were
+introduced after study 1, so they are counted in studies 2 and 3 only. Study 1 was
 designed to find where the published methods fall short.
 
 Studies 2 and 3 were planned after the results of study 1 were known. Study 2
@@ -219,7 +267,8 @@ data sets only where the pass rule asked for them.
 
 Simulated coverage varies by chance. The size of this
 variation is the Monte Carlo standard error, about 0.005 at confidence 0.95
-with 2,000 data sets. A unit *passes* when three conditions hold:
+with 2,000 data sets. A method *passes*, for one interval, side and confidence, when
+three conditions hold:
 
 * in no design is coverage more than three Monte Carlo standard errors below
   the stated confidence;
@@ -229,7 +278,7 @@ with 2,000 data sets. A unit *passes* when three conditions hold:
   `r format(m$design$R_rerun, big.mark = ",")` new data sets.
 
 In the rest of this vignette, *low coverage* and *low results* refer to the
-designs that made a unit fail. An option that passes can still show a lowest coverage slightly below 0.95
+designs that made a method fail. An option that passes can still show a lowest coverage slightly below 0.95
 in the tables, within the variation that this rule allows. Coverage above the stated confidence is not a failure; it shows
 as a wider interval.
 
@@ -287,7 +336,7 @@ low_ti <- function(id) {
   and(sprintf("%.3f at nominal %.2f", lo, as.numeric(names(lo))))
 }
 ti_ev <- function(v, id) sprintf("%s; lowest coverage %s",
-  gsub("validation study", "Study", cl$evidence[cl$value == v]), low_ti(id))
+  counts(gsub("validation study", "Study", cl$evidence[cl$value == v])), low_ti(id))
 d <- data.frame(
   interval = c("Confidence interval, random intercept", "Prediction interval, random intercept",
                "Confidence interval, random slope", "New-group mean, random slope",
@@ -328,7 +377,8 @@ tab(d, col.names = c("Interval", "Default", "Class", "Evidence at confidence 0.9
 
 *Worst* is the lowest coverage over all designs, for the two-sided, lower and
 upper intervals in that order. For tolerance intervals the lowest coverage is
-given with its nominal confidence. The width ratio divides the median width of
+given with its nominal confidence, and counts such as 9 of 12 are those of the table in
+section 4. The width ratio divides the median width of
 the default by that of the method named beside it, design by design. The capped
 confidence and prediction intervals are wider than the published ones where the
 cap applies, and identical elsewhere.
@@ -340,8 +390,8 @@ No option for the random-slope prediction interval passes, so `"reml"` was kept.
 
 ### Every option and its class
 
-A class b option has at least one unit that fails. Its rows are then class b as
-follows.
+A class b option fails the pass rule for at least one interval, side or confidence.
+Its rows are then class b as follows.
 
 * **An option requested in place of the default** is class b on every row,
   whatever the design. The only exception is a side of the interval, or a target
@@ -356,6 +406,7 @@ x <- cl[!is_design, c("option", "value", "default", "class", "evidence", "tested
 x$default <- ifelse(x$default, "yes", "")
 x$option <- sub("non-default arms", "non-default options", x$option, fixed = TRUE)
 x$evidence <- sub("no switching threshold met the criteria", "no threshold met the criteria", x$evidence, fixed = TRUE)
+x$evidence <- counts(x$evidence)
 x$tested <- gsub(" \\([0-9]+ strata\\)", "", x$tested)
 x$tested <- gsub("two.sided", "two-sided", x$tested, fixed = TRUE)
 tab(x, col.names = c("Option", "Value", "Default", "Class", "Evidence", "Where it was studied"))
@@ -497,7 +548,7 @@ Four limitations deserve a closer look.
   in study 2, coverage was
   `r paste(paste0(rng(g4$lo, g4$hi), " at confidence ", sprintf("%.2f", g4$level), " (", g4$n_cells, " results, ", g4$n_extrap, " beyond the observed times)"), collapse = "; ")`.
   The GPQ interval with `method = "gpq"` and `gpq_two_sided = "content"` passed
-  every unit for single observations on models with one grouping factor
+  in every case studied for single measurements on models with one grouping factor
   (`r sum(gc$n_pass)` of `r sum(gc$n_units)`; lowest coverage
   `r paste(paste0(f3(gc$worst_lo), " at confidence ", gc$levels), collapse = ", ")`).
   The option as a whole is class b, because it failed for group means.
@@ -554,10 +605,10 @@ coverage is reported as class a, at any confidence studied.
 
 ## 6. Scope and caveats
 
-### Intervals are pointwise in t0
+### Intervals are pointwise
 
 Every interval is computed, and was validated, at one evaluation point at a time.
-Coverage holds for each `t0` separately, not for a set of time points or a whole
+Coverage holds for each point separately, not for a set of time points or a whole
 curve together. Reading a shelf life where a pointwise limit crosses a
 specification is the usual practice in stability studies. A statement about the
 whole curve needs a simultaneous band, which the package does not provide.
@@ -706,7 +757,7 @@ Each departure from a protocol is recorded with its date and reason. Study 1
   study 2.
 * D5: study 2 was added to the plan.
 * D6: options that did not pass stay available, with their class.
-* D7: reference results from commercial software were removed from the package
+* D7: reference values that could not be redistributed were removed from the
   tests.
 * D8: the GPQ interval for random-intercept models and the `"content"` two-sided
   GPQ interval were added after study 1.
