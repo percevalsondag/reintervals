@@ -330,7 +330,7 @@ obs_design <- c(
                        "that varies within groups"))
 schedule_word <- c(full = "all lots at every time point", balanced = "all lots at every time point",
                    staggered = "staggered entry", single_obs = "some lots with a single observation",
-                   unequal_leverage = "lots followed for unequal periods")
+                   unequal_leverage = "every second lot measured only at months 0, 12 and 24")
 obs_block <- function(stratum) {
   b <- sub("[|].*$", "", stratum)
   ifelse(b != "G5-W3", b, ifelse(grepl("[|]sigma1=", stratum), "W3", "G5"))
