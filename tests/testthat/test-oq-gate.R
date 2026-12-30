@@ -61,6 +61,17 @@ test_that("the OQ gate is FALSE when a compared field is not recorded", {
   expect_false(oq_validated_environment(current = rec, file = tempfile(fileext = ".dcf")))
 })
 
+test_that("the OQ skip reason names the recorded environment and the fields that differ", {
+  rec <- oq_env_fixture()
+  f <- oq_write_dcf(rec)
+  cur <- rec
+  cur[c("R", "Matrix")] <- c("4.5.3", "1.7.5")
+  expect_identical(oq_skip_reason(current = cur, file = f),
+    paste0("not the validated environment; recorded: R 4.6.2, lme4 2.1.0, pbkrtest 0.5.5, Matrix 1.7.4, ",
+           "nloptr 2.2.1, numDeriv 2016.8.1.1, OS.family Darwin, arch aarch64, BLAS reference; ",
+           "here: R 4.5.3, Matrix 1.7.5"))
+})
+
 test_that("the BLAS identity is the implementation, not the path", {
   expect_identical(oq_blas_identity(""), "reference")
   expect_identical(oq_blas_identity("/Library/Frameworks/R.framework/Versions/4.6-arm64/Resources/lib/libRblas.0.dylib"), "reference")

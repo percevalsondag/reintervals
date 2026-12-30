@@ -761,6 +761,12 @@ classes and warnings of the options named here are those of *Validation classes 
   rows `lmertest-satterthwaite-ci`, `pbkrtest-kr-unbalanced`,
   `indep-ngm-ri-broad`, `indep-ngm-rs-reml-broad`; the regression pins are
   kept.
+* **Tests: the OQ tier was re-qualified on R 4.6.2** (Matrix 1.7.8; the other
+  recorded package versions are unchanged). The OQ tier compares the stored
+  values with tight tolerances and runs only in the recorded environment. All
+  225 pinned values were reproduced within their tolerances; the largest
+  relative difference was 2.9e-3, for a value stored to three digits with a
+  tolerance of 1e-2.
 * The GPQ tolerance interval warns (`reintervals_warning_limitation`) when the
   pooled within-lot residual sum of squares is zero (every lot's data on a
   straight line): the residual-variance pivot is then degenerate and the

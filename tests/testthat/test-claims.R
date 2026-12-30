@@ -711,6 +711,24 @@ test_that("claims: the validation summary states the recorded environment of the
                            " and numDeriv ", e[["numDeriv"]], "."), vs, fixed = TRUE))
 })
 
+test_that("claims: NEWS states the OQ re-qualification that the dcf and the fixture change log record", {
+  news <- testthat::test_path("..", "..", "NEWS.md")
+  skip_if_not(file.exists(news), "NEWS.md is not available")
+  nw <- gsub("[[:space:]]+", " ", paste(readLines(news, warn = FALSE), collapse = " "))
+  e <- read.dcf(testthat::test_path("oq-environment.dcf"))[1, ]
+  expect_true(grepl(paste0("the OQ tier was re-qualified on R ", e[["R"]], "** (Matrix ", e[["Matrix"]], ";"),
+                    nw, fixed = TRUE))
+  ## the run: its entry in the change log, dated as the dcf, with the same
+  ## counts and the same largest difference as NEWS
+  cl <- readLines(testthat::test_path("fixtures", "CHANGELOG.md"), warn = FALSE)
+  cl <- grep(paste0("- ", e[["Recorded"]], " | `tests/testthat/oq-environment.dcf`"), cl, fixed = TRUE, value = TRUE)
+  expect_length(cl, 1L)
+  expect_true(grepl("14 files, 225 pins (628 values), 0 failures; largest relative difference 2.9e-3 against a pin tolerance of 1e-2",
+                    cl, fixed = TRUE))
+  expect_true(grepl("All 225 pinned values were reproduced within their tolerances; the largest relative difference was 2.9e-3,",
+                    nw, fixed = TRUE))
+})
+
 ## the three fits of the section "Which interval answers which question?" of
 ## vignette choosing-an-interval
 which_fits <- function() list(

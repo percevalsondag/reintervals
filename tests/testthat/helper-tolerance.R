@@ -45,8 +45,9 @@
 #     tolerance, on the tight fixtures. expect_pin() records each pin;
 #     oq_pin_check() at the end of the file adds one test, "OQ: <file> pins at
 #     the validated-environment tolerance", which skips on CRAN and runs only
-#     when oq_validated_environment() is TRUE; otherwise it skips with the
-#     message "not the validated environment". The gate compares the fields
+#     when oq_validated_environment() is TRUE; otherwise it skips with a
+#     message that names the recorded environment (oq_skip_reason()). The gate
+#     compares the fields
 #     OQ_COMPARED of tests/testthat/oq-environment.dcf with the current
 #     environment, all of which must be equal: the R version; the versions of
 #     lme4, pbkrtest, Matrix, nloptr and numDeriv; the OS family
@@ -112,6 +113,19 @@ oq_validated_environment <- function(current = oq_current_environment(),
   rec <- read.dcf(file)[1, ]
   all(OQ_COMPARED %in% names(rec)) && all(OQ_COMPARED %in% names(current)) &&
     identical(unname(rec[OQ_COMPARED]), unname(current[OQ_COMPARED]))
+}
+
+## The reason the OQ tier gives when it skips: the recorded environment, and the
+## compared fields in which the current one differs.
+oq_skip_reason <- function(current = oq_current_environment(),
+                           file = oq_environment_file()) {
+  if (!file.exists(file)) return("not the validated environment (no environment is recorded)")
+  rec <- read.dcf(file)[1, ]
+  cur <- current[OQ_COMPARED]; ref <- rec[OQ_COMPARED]
+  d <- is.na(cur) | is.na(ref) | cur != ref
+  sprintf("not the validated environment; recorded: %s; here: %s",
+          paste(OQ_COMPARED, ref, collapse = ", "),
+          paste(OQ_COMPARED[d], cur[d], collapse = ", "))
 }
 
 ## the pins recorded for the validated-environment tier of the current file
@@ -212,7 +226,7 @@ oq_pin_check <- function(file) {
   .oq_pins$list <- list()
   testthat::test_that(sprintf("OQ: %s pins at the validated-environment tolerance", file), {
     testthat::skip_on_cran()
-    testthat::skip_if_not(oq_validated_environment(), "not the validated environment")
+    testthat::skip_if_not(oq_validated_environment(), oq_skip_reason())
     testthat::expect_gt(length(pins), 0L)
     for (p in pins) {
       if (isTRUE(p$abs)) {
