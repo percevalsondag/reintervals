@@ -91,13 +91,19 @@ same.
 fit_rs <- lme4::lmer(assay ~ month + (month | lot), data = stability_rs)
 at12 <- data.frame(month = 12)
 ci_lmm(fit_rs, newdata = at12)
-pi_lmm(fit_rs, newdata = at12)
 new_group_mean_lmm(fit_rs, newdata = at12)
 ti_lmm(fit_rs, newdata = at12, P = 0.95, control = lmm_interval_control(seed = 1))
 ```
 
 The tolerance interval of a random-slope model is computed by Monte Carlo
 simulation. The `seed` makes the result reproducible.
+
+The prediction interval is class b on random-slope models at confidence 0.95;
+section 3 explains the classes.
+
+```{r rs-pi}
+pi_lmm(fit_rs, newdata = at12)
+```
 
 ## 3. Reading the output
 
@@ -124,6 +130,9 @@ p$validation_class
 strwrap(attr(p, "validation_notes"), width = 85)
 ```
 
+*Staggered entry* means that the lots entered the study at different times, so some
+lots have a shorter series of measurements than others.
+
 `vignette("validation-summary")` describes the studies and the class of every
 option.
 
@@ -141,6 +150,10 @@ ti <- ti_lmm(fit, newdata = data.frame(Month = 12), P = 0.99, level = 0.95)
 round(c(lower = ti$lower, upper = ti$upper), 2)
 ```
 
+The limits match the publication exactly. The result is class b because, for lots
+measured on different schedules, the studies found low coverage in some variance
+settings that the data cannot reveal.
+
 ```{r mbl-check, include = FALSE}
 limits <- sprintf("%.2f", c(ti$lower, ti$upper))
 stopifnot("the published limits are reproduced" = identical(limits, c("57.25", "75.41")))
@@ -148,6 +161,9 @@ stopifnot("the random-slope prediction interval is class b, the others class a" 
             p$validation_class == "b" &&
             ci_lmm(fit_rs, newdata = at12)$validation_class == "a" &&
             new_group_mean_lmm(fit_rs, newdata = at12)$validation_class == "a")
+note <- attr(ti, "validation_notes")
+stopifnot("the published tolerance interval is class b, for the reason given" =
+            ti$validation_class == "b" && any(grepl("the data cannot reveal", note)))
 ```
 
 The tests of the package reproduce more published examples. They are listed in
