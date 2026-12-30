@@ -1,7 +1,5 @@
 # reintervals 1.0.0
 
-Development version, not yet on CRAN; preview builds report version 0.2.0.9000.
-
 The 1.0.0 defaults and validation classes follow three simulation studies, each with
 its design and pass rule fixed in writing before its results were seen; studies 2 and
 3 were designed after the results of study 1. Study 1 covers the methods as published,

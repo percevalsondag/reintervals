@@ -687,17 +687,22 @@ test_that("claims: internal guard messages are classed errors and warnings", {
   expect_error(new_group_mean_lmm(nest), "is not available for this design", class = "reintervals_error_design")
 })
 
-test_that("claims: NEWS and cran-comments name the preview version that DESCRIPTION sets", {
+test_that("claims: DESCRIPTION, NEWS and cran-comments name the same version", {
   root <- testthat::test_path("..", "..")
   news <- file.path(root, "NEWS.md"); cc <- file.path(root, "cran-comments.md")
   skip_if_not(file.exists(news) && file.exists(cc), "NEWS.md / cran-comments.md are not available")
   ver <- as.character(utils::packageVersion("reintervals"))
-  expect_identical(ver, "0.2.0.9000")
-  n <- readLines(news, warn = FALSE)
-  expect_identical(n[1], "# reintervals 1.0.0")
-  expect_true(any(grepl(paste0("preview builds report version ", ver, "."), n, fixed = TRUE)))
-  expect_true(any(grepl(paste0("Preview builds before submission report version ", ver, ";"),
-                        readLines(cc, warn = FALSE), fixed = TRUE)))
+  expect_identical(readLines(news, warn = FALSE)[1], paste("# reintervals", ver))
+  expect_true(any(grepl(paste0("reintervals 0.2.0 (on CRAN) to ", ver), readLines(cc, warn = FALSE), fixed = TRUE)))
+})
+
+test_that("claims: the README installs the package from CRAN and the development version from the repository of DESCRIPTION", {
+  readme <- testthat::test_path("..", "..", "README.Rmd")
+  skip_if_not(file.exists(readme), "README.Rmd is not available")
+  r <- readLines(readme, warn = FALSE)
+  expect_true("install.packages(\"reintervals\")" %in% r)
+  repo <- sub("^https://github.com/", "", utils::packageDescription("reintervals")$URL)
+  expect_true(any(grepl(paste0("remotes::install_github(\"", repo, "\")"), r, fixed = TRUE)))
 })
 
 test_that("claims: the validation summary states the recorded environment of the tight-tolerance tests", {
