@@ -6,10 +6,10 @@ validation class reported on each result; see NEWS.
 ## Test environments
 
 - Local: macOS 27.0 (Apple silicon), R 4.6.2.
-- GitHub Actions: ubuntu-latest (R release, devel, oldrel-1), windows-latest (R release), macos-15 (R release).
-- win-builder: R-devel (results pending).
-- win-builder: R-release (results pending).
-- mac builder: R-release (results pending).
+- GitHub Actions: ubuntu-latest (R release, devel, oldrel-1), windows-latest (R release), macos-15 (R release):
+  all five jobs passed.
+- win-builder: R-devel (2026-12-27 r91164 ucrt): Status OK.
+- win-builder: R-release (R 4.6.2 ucrt): Status OK.
 
 ## R CMD check results
 
